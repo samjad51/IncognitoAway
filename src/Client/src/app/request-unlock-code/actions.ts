@@ -1,22 +1,26 @@
 "use server";
 
-import { sendUnlockCode } from "@/lib/send-unlock-code";
-import { createUnlockCode, normaliseEmail } from "@/lib/unlock-code";
+import { ApiError, sendUnlockCode } from "@/lib/api";
 
 export type RequestState = { status: "idle" | "sent" | "error"; email: string; message?: string };
 
-/** Never return the code: only the accountability partner should see it. */
 export async function requestUnlockCode(_previous: RequestState, formData: FormData): Promise<RequestState> {
   const input = formData.get("email");
-  const entered = typeof input === "string" ? input.slice(0, 254) : "";
-  const email = normaliseEmail(input);
-  if (!email) return { status: "error", email: entered, message: "Enter a full email address, such as name@example.com." };
+  const email = typeof input === "string" ? input.trim().slice(0, 254) : "";
 
   try {
-    await sendUnlockCode(email, await createUnlockCode(email));
+    await sendUnlockCode(email);
   } catch (error) {
-    console.error("[unlock-code] Couldn't send a code:", error);
-    return { status: "error", email: entered, message: "We couldn’t send the code. Please try again later." };
+    return { status: "error", email, message: explain(error) };
   }
   return { status: "sent", email };
+}
+
+function explain(error: unknown): string {
+  if (error instanceof ApiError && error.status === 400) return "Enter a full email address, such as name@example.com.";
+  if (error instanceof ApiError && error.status === 429) {
+    return "We’ve already sent several codes to that address today. Ask your partner to check their email, or try again tomorrow.";
+  }
+  console.error("[unlock-code] Couldn't send a code:", error);
+  return "We couldn’t send the code. Please try again later.";
 }

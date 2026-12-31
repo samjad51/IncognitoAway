@@ -5,7 +5,7 @@ import { SITE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Terms of use",
-  description: "The terms that apply when you use Incognito Away.",
+  description: "The terms that apply when you use Keep It Blocked.",
   alternates: { canonical: "/terms" },
 };
 
@@ -15,12 +15,12 @@ export default function Terms() {
       <PageHeader title="Terms of use" />
       <Container className="prose-ia max-w-[46rem]! pb-28 text-mist">
         <p>
-          These terms apply to Incognito Away, developed by {SITE.company} (&ldquo;the developer&rdquo;). By using the app, you
+          These terms apply to Keep It Blocked, developed by {SITE.company} (&ldquo;the developer&rdquo;). By using the app, you
           agree to them and to the <Link href="/privacy">privacy policy</Link>.
         </p>
         <h2>No guarantee</h2>
         <p>
-          The developer has put their best efforts into making Incognito Away work correctly, but does not guarantee that
+          The developer has put their best efforts into making Keep It Blocked work correctly, but does not guarantee that
           incognito tabs, websites or apps will always be blocked. The developer is not liable for any damages, losses or harm that
           may occur through the use of this application, or from the information it may display.
         </p>

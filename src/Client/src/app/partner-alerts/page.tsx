@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Container, PageHeader, Tile } from "@/components/ui";
-import { partnerAlerts } from "@/lib/partner-alerts";
-import type { PartnerStatus } from "@/lib/partner-alerts/store";
+import { getInvitation, type PartnerInvitation, type PartnerStatus } from "@/lib/api";
 import { respondToAlerts } from "./actions";
 
 export const metadata: Metadata = {
@@ -29,8 +28,14 @@ export default function PartnerAlertsPage({ searchParams }: PageProps<"/partner-
 
 async function Response({ searchParams }: Pick<PageProps<"/partner-alerts">, "searchParams">) {
   const { token } = await searchParams;
-  const phone = typeof token === "string" ? await partnerAlerts().lookup(token) : undefined;
-  if (!phone || typeof token !== "string") {
+  let invitation: PartnerInvitation | undefined;
+  try {
+    invitation = typeof token === "string" ? await getInvitation(token) : undefined;
+  } catch (error) {
+    console.error("[partner-alerts] Couldn't look up a link:", error);
+    return <p className="text-mist">We can&rsquo;t load this right now. Please try your link again later.</p>;
+  }
+  if (!invitation || typeof token !== "string") {
     return (
       <p className="text-mist">
         This link doesn&rsquo;t work any more. You may have been removed as a partner, or there may be a newer email with a new link.
@@ -40,10 +45,10 @@ async function Response({ searchParams }: Pick<PageProps<"/partner-alerts">, "se
   return (
     <form action={respondToAlerts}>
       <input type="hidden" name="token" value={token} />
-      <Message name={phone.name} status={phone.status} />
+      <Message name={invitation.name} status={invitation.status} />
       <div className="mt-6 flex flex-wrap gap-3">
-        {phone.status !== "confirmed" && <Answer value="confirmed">{phone.status === "pending" ? "Accept" : "Start alerts again"}</Answer>}
-        {phone.status !== "stopped" && <Answer value="stopped" quiet>{phone.status === "pending" ? "Decline" : "Stop alerts"}</Answer>}
+        {invitation.status !== "confirmed" && <Answer value="confirmed">{invitation.status === "pending" ? "Accept" : "Start alerts again"}</Answer>}
+        {invitation.status !== "stopped" && <Answer value="stopped" quiet>{invitation.status === "pending" ? "Decline" : "Stop alerts"}</Answer>}
       </div>
     </form>
   );

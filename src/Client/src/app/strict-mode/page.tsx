@@ -5,7 +5,7 @@ import { STRICT_EMAIL_URL } from "@/content/site";
 // The Google Play version of the app links here ("Get Strict protection"), so this path must not change.
 export const metadata: Metadata = {
   title: "Strict protection",
-  description: "Lock the adult filter, remove incognito from Chrome and stop Incognito Away being uninstalled.",
+  description: "Lock the adult filter, remove incognito from Chrome and stop Keep It Blocked being uninstalled.",
   alternates: { canonical: "/strict-mode" },
 };
 
@@ -69,7 +69,7 @@ export default function StrictMode() {
             <div className="prose-ia mt-6">
               <ol>
                 <li>Back up the phone.</li>
-                <li>Install the Strict version of Incognito Away and set an app password.</li>
+                <li>Install the Strict version of Keep It Blocked and set an app password.</li>
                 <li>Turn on Developer options and USB debugging, then connect the phone to the computer.</li>
                 <li>
                   Remove every account in Settings › Accounts, such as Google and Samsung. On Samsung, also remove Secure Folder

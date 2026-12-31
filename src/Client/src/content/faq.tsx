@@ -15,7 +15,7 @@ export const FAQ: FaqGroup[] = [
     items: [
       {
         id: "what-is-it",
-        question: "What does Incognito Away do?",
+        question: "What does Keep It Blocked do?",
         answer: (
           <p>
             It closes incognito tabs as soon as they open. You can also turn on a web filter that blocks adult sites and
@@ -72,7 +72,7 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              When you open an incognito tab, your browser shows a notification. Incognito Away looks for that notification, so
+              When you open an incognito tab, your browser shows a notification. Keep It Blocked looks for that notification, so
               it knows a tab is open and can close it straight away.
             </p>
             <p>
@@ -93,7 +93,7 @@ export const FAQ: FaqGroup[] = [
               open.
             </p>
             <p>
-              If Android says <strong>Restricted setting</strong> when you turn it on, open Settings › Apps › Incognito Away,
+              If Android says <strong>Restricted setting</strong> when you turn it on, open Settings › Apps › Keep It Blocked,
               tap the menu in the top corner and choose <strong>Allow restricted settings</strong>.
             </p>
           </>
@@ -122,7 +122,7 @@ export const FAQ: FaqGroup[] = [
         question: "Why doesn’t Activity show every website visited?",
         answer: (
           <p>
-            Android doesn&rsquo;t let apps read your browser history, so Incognito Away can&rsquo;t list every page. It can
+            Android doesn&rsquo;t let apps read your browser history, so Keep It Blocked can&rsquo;t list every page. It can
             record videos and music played, files downloaded and incognito tabs opened in supported browsers. You can turn this
             off under Activity.
           </p>

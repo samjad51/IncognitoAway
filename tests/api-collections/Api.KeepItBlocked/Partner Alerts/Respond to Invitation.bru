@@ -1,0 +1,25 @@
+meta {
+  name: Respond to Invitation
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{host}}/partner-alerts/invitation
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{linkToken}}
+}
+
+body:json {
+  {
+    "answer": "confirmed"
+  }
+}
+
+docs {
+  `answer`: confirmed, stopped.
+}

@@ -18,7 +18,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
     body: (
       <>
         <p>
-          The browser&rsquo;s notifications are probably turned off. Incognito Away finds incognito tabs through the
+          The browser&rsquo;s notifications are probably turned off. Keep It Blocked finds incognito tabs through the
           browser&rsquo;s notification, so without it there&rsquo;s nothing to detect.
         </p>
         <p>Open an incognito tab and swipe down. You should see a notification like this:</p>
@@ -51,7 +51,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         <p>Android only starts the filter by itself if it&rsquo;s set as the Always-on VPN.</p>
         <ol>
           <li>Open Settings › Network › VPN. On Samsung, it&rsquo;s Settings › Connections › More connection settings › VPN.</li>
-          <li>Tap the settings icon next to Incognito Away.</li>
+          <li>Tap the settings icon next to Keep It Blocked.</li>
           <li>Turn on <strong>Always-on VPN</strong>.</li>
         </ol>
         <p>
@@ -71,9 +71,9 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           to do this.
         </p>
         <ol>
-          <li>Open Settings › Apps › Incognito Away › Battery.</li>
+          <li>Open Settings › Apps › Keep It Blocked › Battery.</li>
           <li>Turn off battery optimisation for the app. The name of this setting varies by phone.</li>
-          <li>Open the Apps screen in Incognito Away and turn app blocking on again.</li>
+          <li>Open the Apps screen in Keep It Blocked and turn app blocking on again.</li>
         </ol>
       </>
     ),
@@ -85,7 +85,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
       <>
         <p>
           You can get a temporary password with your Google Play order number, which looks like{" "}
-          <code>GPA.1234-5678-9012-34567</code>. Search your email for &ldquo;Google Play receipt Incognito Away&rdquo;, or look
+          <code>GPA.1234-5678-9012-34567</code>. Search your email for &ldquo;Google Play receipt Keep It Blocked&rdquo;, or look
           in your <a href="https://payments.google.com">Google payments history</a>.
         </p>
         <p><a href={RECOVER_URL}>Request a temporary password</a></p>
@@ -170,7 +170,7 @@ export default function Help() {
             <p className="mt-3 mb-6 text-mist">
               Tell us your phone model, Android version and browser. We&rsquo;re at {SITE.email}.
             </p>
-            <ButtonLink href={`mailto:${SITE.email}?subject=${encodeURIComponent("Incognito Away help")}`}>Email us</ButtonLink>
+            <ButtonLink href={`mailto:${SITE.email}?subject=${encodeURIComponent("Keep It Blocked help")}`}>Email us</ButtonLink>
           </section>
         </div>
       </Container>

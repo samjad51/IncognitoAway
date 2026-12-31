@@ -1,0 +1,19 @@
+meta {
+  name: Get Invitation
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{host}}/partner-alerts/invitation
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{linkToken}}
+}
+
+docs {
+  `linkToken` is the token in the link of the partner's emails (http://localhost:8026).
+}

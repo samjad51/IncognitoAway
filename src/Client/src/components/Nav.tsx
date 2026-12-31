@@ -19,7 +19,7 @@ export function Nav() {
         <Link href="/" onClick={close} className="flex min-h-11 items-center gap-2.5 font-semibold">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/shield.png" alt="" width={20} height={24} className="h-6 w-auto" />
-          Incognito Away
+          Keep It Blocked
         </Link>
 
         <div className="flex items-center gap-2 sm:gap-7">

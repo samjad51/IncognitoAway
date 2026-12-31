@@ -32,8 +32,8 @@ const ROWS = [
 /** The app's home screen, redrawn from its dark theme. */
 export function HomeScreen() {
   return (
-    <PhoneFrame label="The Incognito Away home screen, with tab blocking, the web filter, app blocking and activity all switched on">
-      <p className="px-5 pt-6 text-xl font-bold">Incognito Away</p>
+    <PhoneFrame label="The Keep It Blocked home screen, with tab blocking, the web filter, app blocking and activity all switched on">
+      <p className="px-5 pt-6 text-xl font-bold">Keep It Blocked</p>
       <div className="relative mx-3 mt-4 overflow-hidden rounded-3xl bg-plum p-5">
         <svg viewBox="0 0 24 24" className="absolute -top-4 -right-5 size-24 fill-none stroke-edge stroke-[0.5] opacity-80">
           <path d={SHIELD} />

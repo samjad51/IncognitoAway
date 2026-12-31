@@ -1,0 +1,30 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Start Postgres and Mailpit",
+            "type": "shell",
+            "command": "docker compose up -d --wait",
+            "problemMatcher": []
+        },
+        {
+            "label": "Generate Idempotent SQL Script",
+            "type": "shell",
+            "command": "dotnet ef migrations script --idempotent --output ./script.sql",
+            "options": { "cwd": "${workspaceFolder}/src/Api" },
+            "problemMatcher": []
+        },
+        {
+            "label": "AWS SSO (Non Prod)",
+            "type": "shell",
+            "command": "aws sso login --profile default --region eu-central-1",
+            "problemMatcher": []
+        },
+        {
+            "label": "AWS SSO (Prod)",
+            "type": "shell",
+            "command": "aws sso login --profile prod --region eu-central-1",
+            "problemMatcher": []
+        }
+    ]
+}

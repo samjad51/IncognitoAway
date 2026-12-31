@@ -1,0 +1,40 @@
+name: keep-it-blocked
+
+services:
+  # Only starts with `docker compose --profile api up`. Otherwise run the API with `dotnet run`.
+  api:
+    profiles: [api]
+    build:
+      context: .
+      dockerfile: src/Api/Dockerfile
+    ports:
+      - "5080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Docker
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+  db:
+    image: postgres:17-alpine
+    ports:
+      - "5434:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=app
+      - POSTGRES_PASSWORD=P@ssw0rd01
+      - POSTGRES_DB=keepitblocked
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d keepitblocked"]
+      interval: 2s
+      retries: 15
+  # Catches every email. Read them at http://localhost:8026
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "8026:8025"
+
+volumes:
+  db:

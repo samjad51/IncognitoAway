@@ -4,7 +4,7 @@ import { DIAL_CODE, LAUNCH_INTENT } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Open the app",
-  description: "Hidden the app icon? Open Incognito Away from this page on your Android phone.",
+  description: "Hidden the app icon? Open Keep It Blocked from this page on your Android phone.",
   alternates: { canonical: "/launch" },
 };
 
@@ -13,7 +13,7 @@ export default function Launch() {
     <Container className="py-20 text-center sm:py-32">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/shield.png" alt="" width={100} height={120} className="mx-auto mb-8 h-30 w-auto" />
-      <h1 className="headline-lg">Open Incognito Away</h1>
+      <h1 className="headline-lg">Open Keep It Blocked</h1>
       <p className="lede mx-auto mt-4 max-w-lg">
         Use this on the Android phone where the app is installed, even if its icon is hidden.
       </p>

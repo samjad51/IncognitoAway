@@ -1,0 +1,63 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+Keep It Blocked blocks incognito tabs, adult websites and chosen apps on Android. This monorepo has the Android app, a .NET API, a Next.js website, and AWS CDK infrastructure.
+
+It used to be called Incognito Away. The website and API are now on `keepitblocked.com`. The old name remains in the Android package and application IDs, and in the unlock code issuer (`https://incognitoaway.com`) and audience. These must not change, because installed apps depend on them.
+
+## Repository Structure
+
+```
+src/
+├── Api/           # .NET 10 ASP.NET Core API (PostgreSQL, EF Core), hosted on AWS Lambda
+├── Client/        # Next.js 16 website (React 19, TypeScript, Tailwind). See its AGENTS.md
+├── MobileApp/     # Android app (Kotlin, Jetpack Compose)
+└── Dtos/          # The API's request and response types
+infrastructure/    # AWS CDK stacks (C#)
+tests/
+├── UnitTests/
+├── IntegrationTests/   # Need `docker compose up -d`
+└── api-collections/    # Bruno requests
+tools/
+```
+
+## Build and Run Commands
+
+```bash
+docker compose up -d --wait              # Postgres on 5434, Mailpit on 8026
+cd src/Api && dotnet run                 # API (localhost:5080, /swagger)
+cd src/Client && npm run dev             # Website (localhost:3000)
+cd src/MobileApp && ./gradlew installPlayDebug && adb reverse tcp:5080 tcp:5080
+
+dotnet test                              # From the repo root
+cd src/Client && npm run lint && npm run build
+cd src/MobileApp && ./gradlew testPlayDebugUnitTest testDirectDebugUnitTest
+
+cd infrastructure && cdk synth --context environment=development
+```
+
+## Architecture Notes
+
+- **API layering**: Controller → Service → Repository. Controllers are thin. Services own business logic, DTO mapping and validation. Repositories handle data access and timestamps. Everything is registered in `DependencyConfiguration.cs`.
+- **The website has no API routes or database.** Its server calls the API through `src/Client/src/lib/api.ts`. Browsers never call the API directly.
+- **Lambda**: nothing runs between requests, so don't rely on background services or memory shared between requests. Scheduled work goes in `src/Api/Jobs`, with a schedule in `LambdaApiStack.cs`.
+- **Settings**: `appsettings.*.json`, user secrets locally, and SSM parameters under `/keep-it-blocked` on AWS.
+- **Email**: Mailpit locally, SES on AWS.
+- **Kept in step by hand**: event names (`PartnerEvent.kt` and `PartnerEvent.cs`), name and email rules, unlock code claims (`PartnerToken.kt` and `UnlockCodesService.cs`), and public keys (`UnlockKeys.kt` and `UnlockPublicKeys.cs`).
+- **Package versions**: Centralized in `Directory.Packages.props`.
+- **Privacy**: sites visited and app names must never be sent to the API. If what's sent or stored changes, update the privacy policy, FAQ and `privacy_answer` together.
+
+## Code Comments
+
+- Only write comments and XML docs that describe what the subject actually does.
+- Don't include design decisions or commentary about iterations made during development.
+- Don't write redundant comments that restate the name, signature or code. If the code is already clear, leave the comment out.
+- Keep them direct and concise.
+
+# General Rules
+* For .NET, never do boxed in awaits - such as do not do `(await GetValues).ToList()`. Do this on 2 separate lines instead.
+
+* Never do if statements without braces in .NET. Always use braces, even for single-line statements.

@@ -1,8 +1,8 @@
 export const SITE = {
-  name: "Incognito Away",
-  url: "https://incognitoaway.com",
+  name: "Keep It Blocked",
+  url: "https://keepitblocked.com",
   description:
-    "Incognito Away closes incognito tabs the moment they open, filters adult websites and blocks the apps you choose on Android.",
+    "Keep It Blocked closes incognito tabs the moment they open, filters adult websites and blocks the apps you choose on Android.",
   email: "smajenterprise@gmail.com",
   company: "Smaj Enterprise",
 } as const;
@@ -18,7 +18,7 @@ export const LAUNCH_INTENT = `intent://LauncherActivity/#Intent;action=android.i
 
 export const DIAL_CODE = "*#*#20017#*#*";
 
-export const STRICT_EMAIL_URL = `mailto:${SITE.email}?subject=${encodeURIComponent("Incognito Away: Strict version")}`;
+export const STRICT_EMAIL_URL = `mailto:${SITE.email}?subject=${encodeURIComponent("Keep It Blocked: Strict version")}`;
 
 export const NAV = [
   { href: "/features", label: "Features" },

@@ -4,7 +4,7 @@ import { SITE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "What Incognito Away stores on your phone, and what the optional web filter sends to a filter service.",
+  description: "What Keep It Blocked stores on your phone, and what the optional web filter sends to a filter service.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -14,7 +14,7 @@ export default function Privacy() {
       <PageHeader title="Privacy policy">Last updated December 2026</PageHeader>
       <Container className="prose-ia max-w-[46rem]! pb-28 text-mist">
         <p>
-          This policy covers the Incognito Away app for Android and this website. Both are run by {SITE.company}, which is bound
+          This policy covers the Keep It Blocked app for Android and this website. Both are run by {SITE.company}, which is bound
           by the Privacy Act 1988 (Cth).
         </p>
         <p>
@@ -64,7 +64,8 @@ export default function Privacy() {
         </p>
         <p>
           We delete these details when you remove your partner, or after the app hasn&rsquo;t checked in for 30 days. Emails already
-          sent stay in your partner&rsquo;s inbox.
+          sent stay in your partner&rsquo;s inbox. We also keep your IP address in server logs for up to a month, to run the
+          service and prevent misuse.
         </p>
 
         <h2>Permissions</h2>
@@ -86,8 +87,8 @@ export default function Privacy() {
         <h2>Requesting an unlock code</h2>
         <p>
           If you request an unlock code on this website, we use the email address you enter to send the code to your accountability
-          partner. The address is also included in the code, and may be kept in our server logs. Only enter the address of someone
-          who has agreed to be your partner.
+          partner. The address is also included in the code. To limit how many codes are sent, we keep a scrambled form of the
+          address for about a day. Only enter the address of someone who has agreed to be your partner.
         </p>
 
         <h2>This website</h2>

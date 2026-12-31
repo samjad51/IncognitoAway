@@ -14,7 +14,7 @@ export default function Home() {
         <Container>
           <h1 className="headline-xl">Incognito ends here.</h1>
           <p className="lede mx-auto mt-6 max-w-2xl">
-            Incognito Away closes private tabs the moment they open, filters adult websites and blocks the apps you choose.
+            Keep It Blocked closes private tabs the moment they open, filters adult websites and blocks the apps you choose.
             For your child&rsquo;s Android phone, or your own.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-2">
@@ -108,7 +108,7 @@ export default function Home() {
           <div className="rise rounded-tile bg-[linear-gradient(160deg,#5b2280,#2a0f3b_70%)] px-7 py-16 text-center sm:px-16 sm:py-24">
             <h2 className="headline-lg">Need it to stay put? Go Strict.</h2>
             <p className="lede mx-auto mt-5 max-w-2xl text-white/80!">
-              Strict takes incognito out of Chrome, locks the adult filter in place and stops Incognito Away being uninstalled.
+              Strict takes incognito out of Chrome, locks the adult filter in place and stops Keep It Blocked being uninstalled.
               It&rsquo;s set up once, from a computer.
             </p>
             <div className="mt-5"><MoreLink href="/strict-mode">Learn about Strict</MoreLink></div>

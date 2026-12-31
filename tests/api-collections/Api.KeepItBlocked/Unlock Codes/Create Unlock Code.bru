@@ -1,0 +1,27 @@
+meta {
+  name: Create Unlock Code
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{host}}/unlock-codes
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "partnerEmail": "partner@example.com"
+  }
+}
+
+tests {
+  test("Unlock code sent", function () {
+      expect(res.getStatus()).to.equal(202);
+  });
+}
+
+docs {
+  Emails the code. Limited to 5 a day for each address.
+}

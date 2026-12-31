@@ -3,7 +3,7 @@ import { Container, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Release history",
-  description: "What’s changed in each version of Incognito Away.",
+  description: "What’s changed in each version of Keep It Blocked.",
   alternates: { canonical: "/releases" },
 };
 

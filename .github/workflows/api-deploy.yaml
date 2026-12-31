@@ -1,0 +1,66 @@
+name: Deploy API to Lambda
+
+# Only runs when started by hand, so a push never deploys.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy to'
+        required: true
+        default: 'development'
+        type: choice
+        options:
+          - development
+          - production
+
+env:
+  AWS_REGION: eu-central-1
+  ECR_REPOSITORY: keep-it-blocked-api-ecr-repository
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+    - run: dotnet test tests/UnitTests
+
+  deploy:
+    runs-on: ubuntu-24.04-arm
+    needs: test
+    environment: ${{ inputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+        aws-region: ${{ env.AWS_REGION }}
+
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v2
+
+    - name: Build and push image
+      env:
+        IMAGE: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
+      run: |
+        # Lambda can't use images that have provenance attached.
+        docker build --platform linux/arm64 --provenance=false -t $IMAGE:${{ github.sha }} -t $IMAGE:latest -f src/Api/lambda.Dockerfile .
+        docker push $IMAGE:${{ github.sha }}
+        docker push $IMAGE:latest
+
+    - name: Update both functions
+      env:
+        IMAGE: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
+      run: |
+        for function in keep-it-blocked-api-lambda keep-it-blocked-api-silent-phones-lambda; do
+          aws lambda update-function-code --function-name $function --image-uri $IMAGE:${{ github.sha }} --query LastUpdateStatus
+          aws lambda wait function-updated-v2 --function-name $function
+        done
