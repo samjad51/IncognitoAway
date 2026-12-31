@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import { Container, PageHeader } from "@/components/ui";
+import { SITE } from "@/content/site";
+
+export const metadata: Metadata = {
+  title: "Privacy policy",
+  description: "What Incognito Away stores on your phone, and what the optional web filter sends to a DNS filter.",
+  alternates: { canonical: "/privacy" },
+};
+
+export default function Privacy() {
+  return (
+    <>
+      <PageHeader title="Privacy policy">Last updated December 2026</PageHeader>
+      <Container className="prose-ia max-w-[46rem]! pb-28 text-mist">
+        <p>
+          This policy covers the Incognito Away app for Android and this website. Both are run by {SITE.company}, which is bound
+          by the Privacy Act 1988 (Cth).
+        </p>
+        <p><strong>The app has no accounts, ads or analytics, and doesn&rsquo;t send your information to us.</strong></p>
+
+        <h2>What stays on your phone</h2>
+        <ul>
+          <li>Your settings, app password, blocked sites and blocked apps.</li>
+          <li>
+            If Activity is on: videos and music played, files downloaded and incognito tabs opened in supported browsers. You can
+            delete this record or turn it off.
+          </li>
+        </ul>
+
+        <h2>What the web filter sends</h2>
+        <p>
+          The web filter is off until you turn it on. While it&rsquo;s on, the addresses of the websites and services your phone
+          looks up are sent to the DNS filter you choose, so it can block adult sites. The same applies to the locked filter in
+          Strict protection.
+        </p>
+        <p>
+          The DNS filter doesn&rsquo;t see the pages you view or anything you type into them. It&rsquo;s run by another company,
+          under its own privacy policy: CleanBrowsing by default, or AdGuard, Control D, Cloudflare or a server you enter.
+        </p>
+
+        <h2>Permissions</h2>
+        <ul>
+          <li><strong>Notification access</strong> finds incognito tabs. Only notifications from supported browsers are checked.</li>
+          <li><strong>VPN</strong> runs the web filter on your phone. Your browsing isn&rsquo;t routed through our servers.</li>
+          <li><strong>Accessibility access</strong> shows which app was opened, so blocked apps can be covered. It can&rsquo;t read your screen or what you type.</li>
+        </ul>
+
+        <h2>If you set it up on someone else&rsquo;s phone</h2>
+        <p>Tell them it&rsquo;s there and what it records. You&rsquo;re responsible for having the right to install it.</p>
+
+        <h2>Contacting us and password recovery</h2>
+        <p>
+          If you email us, we use your message and address to reply. If you ask for a temporary password, we check the order number
+          you enter against our Google Play sales records.
+        </p>
+
+        <h2>This website</h2>
+        <p>This website doesn&rsquo;t use analytics or advertising cookies. Our hosting provider may keep standard server logs.</p>
+
+        <h2>Your rights and changes</h2>
+        <p>
+          You can ask to see or correct personal information we hold about you. If this policy changes, we&rsquo;ll update this
+          page. For either, or any question, email <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.
+        </p>
+      </Container>
+    </>
+  );
+}

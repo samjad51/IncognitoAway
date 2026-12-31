@@ -1,0 +1,187 @@
+@import "tailwindcss";
+
+/* Black and purple, taken from the app's shield. Cyan is the shield's edge: only used inside the phone illustrations. */
+@theme {
+  --color-ink: #000000;
+  --color-tile: #141217;
+  --color-tile-2: #1f1b24;
+  --color-line: #2f2a36;
+  --color-snow: #f5f5f7;
+  --color-mist: #a9a4b0;
+  --color-violet: #8f35bd;
+  --color-violet-hover: #a044d0;
+  --color-lilac: #d6a4f5;
+  --color-plum: #451b5e;
+  --color-edge: #00d5ff;
+
+  /* San Francisco on Apple devices, Inter everywhere else. */
+  --font-sans: -apple-system, BlinkMacSystemFont, var(--font-inter), "Helvetica Neue", Arial, sans-serif;
+
+  --radius-tile: 1.75rem;
+}
+
+html {
+  background: var(--color-ink);
+  color-scheme: dark;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  color: var(--color-snow);
+  font-size: 1.0625rem;
+  line-height: 1.47;
+  letter-spacing: -0.022em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-lilac);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--color-violet);
+  color: white;
+}
+
+@utility headline-xl {
+  font-size: clamp(2.75rem, 7.5vw, 6rem);
+  line-height: 1.04;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+@utility headline-lg {
+  font-size: clamp(2.125rem, 4.6vw, 3.5rem);
+  line-height: 1.07;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+@utility headline-md {
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  line-height: 1.14;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+@utility lede {
+  font-size: clamp(1.1875rem, 1.9vw, 1.5rem);
+  line-height: 1.36;
+  font-weight: 500;
+  color: var(--color-mist);
+  text-wrap: pretty;
+}
+
+/* Long-form text: FAQ answers, help and legal pages. */
+@layer components {
+  .prose-ia > * + * {
+    margin-top: 1em;
+  }
+  .prose-ia h2 {
+    margin-top: 2.25em;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    font-weight: 600;
+    color: var(--color-snow);
+  }
+  .prose-ia h3 {
+    margin-top: 1.75em;
+    font-weight: 600;
+    color: var(--color-snow);
+  }
+  .prose-ia ul {
+    list-style: disc;
+    padding-left: 1.25em;
+  }
+  .prose-ia ol {
+    list-style: decimal;
+    padding-left: 1.4em;
+  }
+  .prose-ia li + li {
+    margin-top: 0.4em;
+  }
+  .prose-ia li::marker {
+    color: var(--color-lilac);
+  }
+  .prose-ia a {
+    color: var(--color-lilac);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .prose-ia strong {
+    font-weight: 600;
+    color: var(--color-snow);
+  }
+  .prose-ia code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.875em;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The incognito tab that opens, then gets closed. The resting state is "closed". */
+.demo-tab,
+.demo-page {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo-tab {
+    animation: demo-tab 6s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+  }
+  .demo-page {
+    animation: demo-page 6s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+  }
+  .demo-toast {
+    animation: demo-toast 6s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+  }
+
+  /* Tiles rise into place as they scroll in, where the browser supports it. */
+  @supports (animation-timeline: view()) {
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0.2;
+    transform: translateY(2.5rem);
+  }
+}
+
+@keyframes demo-tab {
+  0%, 12% { opacity: 0; transform: translateX(-0.5rem) scale(0.96); }
+  20%, 40% { opacity: 1; transform: none; }
+  46%, 100% { opacity: 0; transform: scale(0.8); }
+}
+
+@keyframes demo-page {
+  0%, 14% { opacity: 0; }
+  22%, 40% { opacity: 1; }
+  46%, 100% { opacity: 0; }
+}
+
+@keyframes demo-toast {
+  0%, 44% { opacity: 0; transform: translateY(1rem); }
+  52%, 92% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
