@@ -113,20 +113,20 @@ private fun DelayTokenPrompt(
     fun submit() {
         error = when (val result = DelayTokens(context.applicationContext).check(token)) {
             DelayToken.Result.Valid -> null
-            is DelayToken.Result.NotYet -> "This token doesn't work yet. Try again from ${dateTime(context, result.readyAt)}."
-            DelayToken.Result.Expired -> "This token has expired. Create a new one."
-            DelayToken.Result.Invalid -> "This isn't a token from this phone. Check that you copied all of it."
+            is DelayToken.Result.NotYet -> "This code isn't ready yet. Try again from ${dateTime(context, result.readyAt)}."
+            DelayToken.Result.Expired -> "This code has expired. Create a new one and wait 3 days."
+            DelayToken.Result.Invalid -> "That code isn't right. Check that you copied all of it, and that you created it on this phone."
             DelayToken.Result.ClockNotAutomatic -> CLOCK_MESSAGE
         }
         if (error == null) onApproved()
     }
     AppSheet(title, confirmLabel, ::submit, onDismiss, confirmEnabled = token.isNotBlank(), destructive = destructive) {
                 Text(message, style = MaterialTheme.typography.bodyMedium)
-                Text("Paste a token you created at least 3 days ago.", style = MaterialTheme.typography.bodyMedium)
+                Text("Paste an unlock code you created at least 3 days ago.", style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(
                     value = token,
                     onValueChange = { token = it; error = null },
-                    label = { Text("Delay token") },
+                    label = { Text("Unlock code") },
                     maxLines = 3,
                     isError = error != null,
                     supportingText = error?.let { { Text(it) } },
@@ -134,7 +134,7 @@ private fun DelayTokenPrompt(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     TextButton(onClick = { token = clipboardText(context) ?: token; error = null }) { Text("Paste") }
-                    TextButton(onClick = { creating = true }) { Text("Create a token") }
+                    TextButton(onClick = { creating = true }) { Text("Create a code") }
                 }
     }
 }
@@ -160,10 +160,10 @@ fun CreateTokenSheet(onDismiss: () -> Unit) {
     }
     val readyAt = createdAt + DelayToken.DELAY_MS
     // The token can't be shown again, so don't lose it to a stray tap or swipe.
-    AppSheet("Your delay token", "Done", onConfirm = onDismiss, onDismiss = onDismiss, dismissLabel = null, dismissible = false) {
+    AppSheet("Your unlock code", "Done", onConfirm = onDismiss, onDismiss = onDismiss, dismissLabel = null, dismissible = false) {
                 Text(
-                    "Works from ${dateTime(context, readyAt)} until ${dateTime(context, readyAt + DelayToken.VALID_MS)}, on this phone only.\n\n" +
-                            "Save it somewhere, such as a note. It won't be shown again.",
+                    "Save this now, such as in a note. You won't see it again.\n\n" +
+                            "It works from ${dateTime(context, readyAt)} until ${dateTime(context, readyAt + DelayToken.VALID_MS)}, on this phone only.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
@@ -173,19 +173,19 @@ fun CreateTokenSheet(onDismiss: () -> Unit) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     TextButton(onClick = {
-                        clipboard(context)?.setPrimaryClip(ClipData.newPlainText("Delay token", token))
+                        clipboard(context)?.setPrimaryClip(ClipData.newPlainText("Unlock code", token))
                         copied = true
                     }) { Text(if (copied) "Copied" else "Copy") }
                     TextButton(onClick = {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, token)
-                        context.startActivity(Intent.createChooser(send, "Save your token"))
+                        context.startActivity(Intent.createChooser(send, "Save your code"))
                     }) { Text("Share") }
                 }
     }
 }
 
 private const val CLOCK_MESSAGE =
-    "Delay tokens only work while Android sets the date and time automatically. Turn that on in Android's date and time settings."
+    "Unlock codes only work when your phone sets its date and time automatically. Turn that on in Android's settings first."
 
 private fun dateTime(context: Context, time: Long): String = DateUtils.formatDateTime(
     context, time, DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL

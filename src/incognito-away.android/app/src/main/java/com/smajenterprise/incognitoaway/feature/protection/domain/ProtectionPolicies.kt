@@ -91,7 +91,7 @@ abstract class ProtectionPolicies(context: Context) {
     @WorkerThread
     open fun changeDnsHost(host: String): String? {
         if (DnsProvider.forHost(host).plainAddresses.isEmpty() && !UpstreamDns.test(host)) {
-            return "$host didn't respond as a DNS-over-TLS server. Check the address and your internet connection."
+            return "We couldn't connect to $host. Check the address and your internet connection."
         }
         AppPreferences(context).dnsFilterHost = host
         return null

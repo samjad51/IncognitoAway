@@ -12,9 +12,9 @@ import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 fun AccessibilityAccessSheet(onAgree: () -> Unit, onDismiss: () -> Unit) {
     ConfirmSheet(
         title = "Allow accessibility access",
-        message = "${AppConstants.APP_NAME} uses Android's Accessibility API to block apps. It sees which app is opened, " +
-                "and if that app is on your blocked list, covers it with a block screen.\n\n" +
-                "It can't read what's on your screen or what you type. Which apps you open isn't stored or sent anywhere.\n\n" +
+        message = "To block apps, ${AppConstants.APP_NAME} uses Android's Accessibility API. It sees which app is opened, " +
+                "and covers it with a block screen if you've blocked it.\n\n" +
+                "It can't read your screen or what you type, and it never stores or sends which apps you open.\n\n" +
                 "If you agree, find ${AppConstants.APP_NAME} on the next screen (it may be under Installed or Downloaded apps), switch it on, then come back.",
         confirmLabel = "Agree",
         dismissLabel = "Not now",

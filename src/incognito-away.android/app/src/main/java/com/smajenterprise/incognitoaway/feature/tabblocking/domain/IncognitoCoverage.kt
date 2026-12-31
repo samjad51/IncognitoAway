@@ -55,13 +55,13 @@ data class IncognitoCoverage(
     /** Issue shown for a browser whose incognito tabs can't be detected. */
     fun silencedIssue(browser: BrowserCheck): Pair<String, String> {
         val strictHint = if (!isDeviceOwner && DeviceOwnerManager.isStrictSupported() && browser.packageName in AppConstants.CHROME_PACKAGE_NAMES)
-            " Strict removes incognito from Chrome, so it doesn't rely on notifications." else ""
+            " Or use Strict protection, which removes incognito mode entirely from Chrome." else ""
         return if (browser.status == BrowserCheck.Status.NOT_DETECTED) {
-            "Incognito tabs aren't detected in ${browser.name}" to
-                    "Turn on the Incognito category in ${browser.name}'s notification settings, then test it again in Tab Blocking." + strictHint
+            "Incognito tabs aren't being closed in ${browser.name}" to
+                    "In ${browser.name}'s notification settings, turn on Incognito Notifications. Then test it again on the Incognito screen." + strictHint
         } else {
             "${browser.name}'s notifications are off" to
-                    "Incognito tabs in ${browser.name} can't be detected or closed until you turn its notifications on." + strictHint
+                    "Turn on ${browser.name}'s notifications so its incognito tabs can be closed." + strictHint
         }
     }
 
@@ -86,7 +86,7 @@ data class IncognitoCoverage(
             chromeAllowed -> "Other browsers aren't covered" to
                     "You've allowed incognito in Chrome. Allow notification access so incognito tabs in $tabBlockingScope are still closed."
             else -> "Allow notification access" to
-                    "Incognito tabs can't be detected or closed until you allow this."
+                    "Incognito tabs can't be closed until you allow this."
         }
 
     /** Issue shown when tab blocking is switched off. */

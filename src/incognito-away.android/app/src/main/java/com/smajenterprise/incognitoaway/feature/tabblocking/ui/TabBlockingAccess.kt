@@ -36,13 +36,13 @@ fun NotificationAccessSheet(onContinue: () -> Unit, onDismiss: () -> Unit, cover
         coverage?.chromeAllowed == true ->
             "You've allowed incognito in Chrome, so Chrome is left alone. Notification access lets ${AppConstants.APP_NAME} close incognito tabs in ${coverage.tabBlockingScope}.\n\n"
         else ->
-            "${AppConstants.APP_NAME} watches for your browser's \"incognito tab open\" notification so it can close the tab straight away.\n\n"
+            "When an incognito tab opens, the browser shows a notification. ${AppConstants.APP_NAME} uses it to close the tab.\n\n"
     }
     ConfirmSheet(
         title = "Allow notification access",
         message = why +
-                "It only looks at browser notifications. Nothing from other apps is read, stored or sent anywhere.\n\n" +
-                "On the next screen, find ${AppConstants.APP_NAME} and switch it on, then come back.",
+                "Only browser notifications are checked, and they never leave your phone.\n\n" +
+                "On the next screen, find ${AppConstants.APP_NAME}, turn it on, then come back.",
         confirmLabel = "Open settings",
         dismissLabel = "Not now",
         onConfirm = onContinue,

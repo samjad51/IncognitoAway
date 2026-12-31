@@ -79,7 +79,7 @@ class LogViewActivity : ScreenActivity() {
 
     private enum class Filter(val label: String, val types: Array<String>?) {
         ALL("All", null),
-        MEDIA("Media", arrayOf(EventLog.MULTIMEDIA_LOG_TYPE)),
+        MEDIA("Videos and music", arrayOf(EventLog.MULTIMEDIA_LOG_TYPE)),
         DOWNLOADS("Downloads", arrayOf(EventLog.DOWNLOAD_LOG_TYPE)),
         INCOGNITO("Incognito", arrayOf(EventLog.INCOGNITO_LOG_TYPE))
     }
@@ -184,9 +184,9 @@ class LogViewActivity : ScreenActivity() {
             null
         )
         is IncognitoTabLog -> if (log.wasClosed()) {
-            LogPresentation(Icons.Default.Block, "Incognito tab blocked", "Closed automatically", Tone.GOOD)
+            LogPresentation(Icons.Default.Block, "Incognito tab closed", "Closed automatically", Tone.GOOD)
         } else {
-            LogPresentation(Icons.Default.PauseCircle, "Incognito tab allowed", "Tab blocking was off or outside its hours", Tone.WARNING)
+            LogPresentation(Icons.Default.PauseCircle, "Incognito tab stayed open", "Tab blocking was off or outside its hours", Tone.WARNING)
         }
         else -> if (log.type == EventLog.DOWNLOAD_LOG_TYPE) {
             LogPresentation(Icons.Default.Download, log.secondaryText?.takeIf { it.isNotBlank() } ?: "File downloaded", "Download", null)
@@ -240,7 +240,7 @@ class LogViewActivity : ScreenActivity() {
                     EmptyState(
                         icon = Icons.Default.History,
                         title = if (filter == Filter.ALL) "No activity yet" else "No ${filter.label.lowercase()} activity",
-                        message = "Videos, music, downloads and blocked incognito tabs will appear here."
+                        message = "Videos, music, downloads and incognito tabs will appear here."
                     )
                 }
             }
@@ -275,14 +275,14 @@ class LogViewActivity : ScreenActivity() {
                 )
                 !loggingAllowed -> InfoBanner(
                     icon = Icons.Default.Info,
-                    title = "Activity logging is off",
+                    title = "Activity history is off",
                     message = "New activity isn't being recorded.",
                     tone = Tone.WARNING,
                     actionLabel = "Turn on",
                     onAction = {
                         prefConfig.activityLoggingMode = ActivityLoggingMode.ALWAYS
                         refresh()
-                        showMessage("Activity logging is on")
+                        showMessage("Activity history is on")
                     }
                 )
                 showLimitations -> InfoBanner(
@@ -329,7 +329,7 @@ class LogViewActivity : ScreenActivity() {
         pendingDelete?.let { delete ->
             PasswordPromptSheet(
                 title = "Delete activity?",
-                message = "Deleting activity needs the app password. You can't undo this.",
+                message = "Enter your app password to delete this. You can't undo it.",
                 confirmLabel = "Delete",
                 destructive = true,
                 onSubmit = { input ->

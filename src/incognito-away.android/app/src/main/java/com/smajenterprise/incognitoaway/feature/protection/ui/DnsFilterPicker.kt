@@ -27,7 +27,7 @@ import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerMan
 class DnsFilterPicker(
     private val activity: ScreenActivity,
     /** What this screen calls the setting. */
-    private val title: String = "DNS filter",
+    private val title: String = "Filter type",
     private val onChanged: () -> Unit
 ) {
     /** The host being checked, while a change is in progress. */

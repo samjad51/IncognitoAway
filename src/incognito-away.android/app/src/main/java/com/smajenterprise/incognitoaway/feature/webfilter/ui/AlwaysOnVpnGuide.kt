@@ -37,8 +37,7 @@ fun AlwaysOnVpnSheet(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
     val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
     AppSheet("Keep the filter on after a restart", "Open VPN settings", onOpenSettings, onDismiss, dismissLabel = "Not now") {
                 Text(
-                    "Set ${AppConstants.APP_NAME} as your Always-on VPN. Android will then start the web filter " +
-                            "when the phone restarts, and bring it back if it stops.",
+                    "With this setting on, Android restarts the web filter for you.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 GuideStep(1, "Tap Open VPN settings below.")

@@ -50,8 +50,8 @@ object ProtectionHealth {
             if (strictStatus == null) {
                 val filter = ContentFilterVpnService.status(prefs)
                 if (filter.stopped) {
-                    val reason = if (filter == WebFilterStatus.TURNED_OFF_OUTSIDE) "Its VPN was turned off outside this app, or another VPN replaced it."
-                    else "Its VPN isn't running. This can happen after a restart or if the app was stopped." +
+                    val reason = if (filter == WebFilterStatus.TURNED_OFF_OUTSIDE) "It was turned off in Android's settings, or another VPN app took over."
+                    else "This can happen after a restart, or if the app was stopped." +
                             if (ContentFilterVpnService.alwaysOn(prefs) == AlwaysOnVpn.ON) "" else " Always-on VPN helps prevent this."
                     val strictHint = if (prefs.protectionLevel == ProtectionLevel.BASIC && DeviceOwnerManager.isStrictSupported())
                         " Strict locks web filtering on, so it can't be switched off like this." else ""
@@ -67,7 +67,7 @@ object ProtectionHealth {
             if (prefs.protectionLevel == ProtectionLevel.STRICT && strictStatus?.allApplied != true) {
                 add(ProtectionProblem(
                     ProtectionProblem.Kind.STRICT_INCOMPLETE, "Strict protection needs attention",
-                    if (strictStatus == null) "Device Owner setup hasn't been finished." else "Some Strict protections are missing.",
+                    if (strictStatus == null) "The computer setup isn't finished yet." else "Some protections have been turned off.",
                     Tone.CRITICAL
                 ))
             }

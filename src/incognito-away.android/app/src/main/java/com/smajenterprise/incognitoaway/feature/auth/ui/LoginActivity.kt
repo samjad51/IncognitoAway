@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.smajenterprise.incognitoaway.BuildConfig
 import com.smajenterprise.incognitoaway.R
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
@@ -71,7 +72,9 @@ class LoginActivity : ScreenActivity() {
                 if (showForgotDialog) {
                     ConfirmSheet(
                         title = "Forgot your password?",
-                        message = "You can get a temporary password from the ${AppConstants.APP_NAME} recovery website.",
+                        message = "Get a temporary password on our website." +
+                                // The direct build isn't on Google Play, so there's no order number.
+                                if (BuildConfig.STRICT_MODE) "" else " Have your Google Play order number ready.",
                         confirmLabel = "Open website",
                         onConfirm = {
                             showForgotDialog = false

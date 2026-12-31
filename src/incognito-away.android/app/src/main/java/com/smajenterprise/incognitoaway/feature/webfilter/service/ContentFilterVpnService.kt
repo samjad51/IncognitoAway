@@ -79,7 +79,7 @@ class ContentFilterVpnService : VpnService() {
     private fun establishVpn() {
         try {
             vpnInterface = Builder()
-                .setSession("IncognitoAway Content Filter")
+                .setSession("Incognito Away web filter")
                 .addAddress(VPN_ADDRESS, 32)
                 .addRoute(VPN_DNS, 32) // only DNS packets enter the VPN
                 .addDnsServer(VPN_DNS)

@@ -194,7 +194,7 @@ class SettingsActivity : ScreenActivity() {
                 } else {
                     SettingsRow(
                         icon = Icons.Default.Tune,
-                        title = "Upgrade to Strict mode",
+                        title = "Get Strict protection",
                         summary = "Lock your protection in place. Tap to find out more.",
                         onClick = {
                             if (!Links.open(this@SettingsActivity, AppConstants.STRICT_MODE_WEBSITE)) showMessage("No browser found")
@@ -205,8 +205,8 @@ class SettingsActivity : ScreenActivity() {
                 SwitchRow(
                     icon = Icons.Default.NotificationsActive,
                     title = "Protection alerts",
-                    summary = if (alertsOn && !alertsAllowed) "Can't be shown. Allow notifications for this app, including \"Protection status\"."
-                    else "Notify on this phone if protection stops working. The alert doesn't say what's wrong.",
+                    summary = if (alertsOn && !alertsAllowed) "Allow notifications for this app, including \"Protection status\"."
+                    else "Get a notification on this phone if something stops working.",
                     checked = alertsOn && alertsAllowed,
                     onCheckedChange = ::updateAlerts
                 )
@@ -218,11 +218,11 @@ class SettingsActivity : ScreenActivity() {
                 GroupDivider()
                 SettingsRow(
                     icon = Icons.Default.LockClock,
-                    title = "Changing settings",
+                    title = "Disabling protection",
                     summary = when {
-                        changeMethod == ChangeMethod.DELAY -> "Weakening protection needs a token created 3 days earlier"
-                        hasPassword -> "Weakening protection always needs your app password"
-                        else -> "Not protected. No app password is set."
+                        changeMethod == ChangeMethod.DELAY -> "Needs an unlock code created 3 days earlier"
+                        hasPassword -> "Needs your app password"
+                        else -> "Not protected. Set an app password."
                     },
                     onClick = { choosingMethod = true }
                 )
@@ -230,7 +230,7 @@ class SettingsActivity : ScreenActivity() {
                     GroupDivider()
                     SettingsRow(
                         icon = Icons.Default.HourglassEmpty,
-                        title = "Create a delay token",
+                        title = "Create an unlock code",
                         summary = "Works in 3 days, for 24 hours",
                         onClick = { creatingToken = true }
                     )
@@ -246,7 +246,7 @@ class SettingsActivity : ScreenActivity() {
                     icon = Icons.Default.Key,
                     title = "App password",
                     summary = when {
-                        hasPassword && changeMethod == ChangeMethod.DELAY -> "On. Weakening protection needs a delay token instead."
+                        hasPassword && changeMethod == ChangeMethod.DELAY -> "On. Disabling protection needs an unlock code instead."
                         hasPassword -> "On. Always needed to turn off or unblock anything."
                         else -> "Off. We recommend setting one."
                     },
@@ -258,8 +258,8 @@ class SettingsActivity : ScreenActivity() {
                         icon = Icons.Default.Lock,
                         title = "Ask when opening the app",
                         summary = (if (askOnOpen) "The app opens with your password." else "The app opens without your password.") +
-                                if (changeMethod == ChangeMethod.DELAY) " Weakening protection always needs a delay token."
-                                else " Weakening protection always needs it.",
+                                if (changeMethod == ChangeMethod.DELAY) " Disabling protection always needs an unlock code."
+                                else " Disabling protection always needs it.",
                         checked = askOnOpen,
                         onCheckedChange = { on -> if (on) saveAskOnOpen(true) else confirmOpenWithoutPassword = true }
                     )
@@ -352,13 +352,13 @@ class SettingsActivity : ScreenActivity() {
         }
         if (choosingMethod) {
             ChoiceSheet(
-                title = "Changing settings",
+                title = "Disabling protection",
                 options = ChangeMethod.entries.map { Triple(it, it.title, it.summary) },
                 current = changeMethod,
                 note = {
                     val recommended = if (setupFor == SetupFor.SELF) ChangeMethod.DELAY else ChangeMethod.PASSWORD
-                    "This applies to turning things off or unblocking them. You can always add protection straight away.\n\n" +
-                            "Recommended when it's set up for ${if (setupFor == SetupFor.SELF) "you" else "someone else"}: ${recommended.title}."
+                    "You can always add protection straight away.\n\n" +
+                            "Best for ${if (setupFor == SetupFor.SELF) "you" else "someone else"}: ${recommended.title}."
                 },
                 onSave = { choosingMethod = false; if (it != changeMethod) newMethod = it },
                 onDismiss = { choosingMethod = false }
@@ -368,9 +368,9 @@ class SettingsActivity : ScreenActivity() {
             val delay = method == ChangeMethod.DELAY
             ApproveChangeSheet(
                 title = if (delay) "Turn on the 3-day delay?" else "Go back to the app password?",
-                message = if (delay) "To weaken your protection, or to turn this delay off, you'll need a token that you created 3 days earlier. Your app password and password recovery won't get around it."
-                else if (hasPassword) "Protection can then be weakened straight away with the app password."
-                else "Protection can then be weakened straight away. No app password is set.",
+                message = if (delay) "To turn off or unblock anything, including this delay, you'll need an unlock code you created 3 days earlier. Your password won't skip the wait."
+                else if (hasPassword) "You'll be able to turn things off straight away with your app password."
+                else "Anyone will be able to turn things off straight away, because no app password is set.",
                 confirmLabel = if (delay) "Turn on" else "Change",
                 onApproved = {
                     newMethod = null
@@ -386,7 +386,7 @@ class SettingsActivity : ScreenActivity() {
             PasswordPromptSheet(
                 title = "Open without the password?",
                 message = "Anyone using this phone will be able to open ${AppConstants.APP_NAME} and see its settings and recorded activity.\n\n" +
-                        (if (changeMethod == ChangeMethod.DELAY) "Turning off or unblocking anything will still need a delay token."
+                        (if (changeMethod == ChangeMethod.DELAY) "Turning off or unblocking anything will still need an unlock code."
                         else "Turning off or unblocking anything will still need the password, every time."),
                 confirmLabel = "Turn off",
                 onSubmit = { input ->
@@ -458,9 +458,8 @@ class SettingsActivity : ScreenActivity() {
             confirmEnabled = password.isNotEmpty()
         ) {
                     Text(
-                        if (changeMethod == ChangeMethod.DELAY) "You'll need this to open ${AppConstants.APP_NAME}. Weakening protection needs a delay token instead."
-                        else "You'll always need this to turn off or unblock anything" + (if (BuildConfig.STRICT_MODE) ", or to remove Strict protection" else "") +
-                                ". You can choose whether it's also asked for when the app opens.",
+                        if (changeMethod == ChangeMethod.DELAY) "You'll need this to open ${AppConstants.APP_NAME}. Disabling protection needs an unlock code instead."
+                        else "You'll need this to open the app, and to turn off or unblock anything. Keep it somewhere safe.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     PasswordField(password, { password = it; error = null }, "New password", imeAction = ImeAction.Next)

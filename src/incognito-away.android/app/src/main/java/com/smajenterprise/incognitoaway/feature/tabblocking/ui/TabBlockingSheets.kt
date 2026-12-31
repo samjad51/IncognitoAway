@@ -121,7 +121,7 @@ fun ClosedTabMessageSheet(
 @Composable
 fun ActivityLoggingSheet(mode: ActivityLoggingMode, onSave: (ActivityLoggingMode) -> Unit, onDismiss: () -> Unit) {
     var selected by remember { mutableStateOf(mode) }
-    AppSheet("Activity logging", "Save", { onSave(selected) }, onDismiss) {
+    AppSheet("Activity history", "Save", { onSave(selected) }, onDismiss) {
         Text(
             "Keeps a record of videos and music played, files downloaded and incognito tabs opened in supported browsers. It stays on this phone.",
             style = MaterialTheme.typography.bodyMedium

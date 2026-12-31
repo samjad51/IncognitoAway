@@ -184,12 +184,12 @@ class OnboardingActivity : ScreenActivity() {
     @Composable
     private fun WelcomePage() {
         Image(painter = painterResource(R.drawable.ia_shield), contentDescription = null, modifier = Modifier.height(132.dp))
-        PageTitle("Welcome to ${AppConstants.APP_NAME}", "Safer browsing on this phone, set up in under a minute.")
+        PageTitle("Welcome to ${AppConstants.APP_NAME}", "Let's make browsing safer on this phone.")
         Spacer(Modifier.height(Spacing.sm))
-        Feature(Icons.Default.Block, "Closes incognito tabs", "Private tabs in Chrome and other browsers are closed the moment they open.")
-        Feature(Icons.Default.Shield, "Filters websites", "Optional filter for adult sites and sites you choose, like Reddit or TikTok. Works in every app.")
-        Feature(Icons.Default.Lock, "Hard to switch off", if (BuildConfig.STRICT_MODE) "Protect your settings, or lock everything in place with Strict protection."
-            else "Protect your settings so they can't be changed in the moment.")
+        Feature(Icons.Default.Block, "Closes incognito tabs", "Closes private tabs in Chrome, Edge, Brave and some other browsers as soon as they open.")
+        Feature(Icons.Default.Shield, "Filters websites", "Blocks adult sites, plus any others you choose. Optional.")
+        Feature(Icons.Default.Lock, "Harder to switch off", if (BuildConfig.STRICT_MODE) "Add a password, or lock everything in place with Strict protection."
+            else "Add a password or a 3-day wait, so settings here can't be changed on impulse.")
     }
 
     @Composable
@@ -247,12 +247,12 @@ class OnboardingActivity : ScreenActivity() {
         IconBadge(Icons.Default.NotificationsActive)
         PageTitle(
             "Allow notification access",
-            "Browsers show a notification when an incognito tab is open. ${AppConstants.APP_NAME} uses it to find and close the tab."
+            "When an incognito tab opens, the browser shows a notification. ${AppConstants.APP_NAME} uses it to close the tab."
         )
         InfoBanner(
             icon = Icons.Default.Lock,
             title = "Your privacy",
-            message = "Only browser notifications are checked. Nothing from other apps is read, and nothing leaves your phone.",
+            message = "Only browser notifications are checked, and they never leave your phone.",
             tone = Tone.NEUTRAL
         )
         if (hasNotificationAccess) {

@@ -176,14 +176,14 @@
         <activity
             android:name=".feature.tabblocking.ui.TabBlockingActivity"
             android:excludeFromRecents="true"
-            android:label="Tab Blocking"
+            android:label="Incognito"
             android:screenOrientation="portrait"
             android:theme="@style/AppTheme.NoActionBar" />
 
         <activity
             android:name=".feature.webfilter.ui.ContentFilterActivity"
             android:excludeFromRecents="true"
-            android:label="Content Filter"
+            android:label="Websites"
             android:screenOrientation="portrait"
             android:theme="@style/AppTheme.NoActionBar" />
 

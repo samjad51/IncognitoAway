@@ -7,7 +7,7 @@
             android:name=".feature.protection.ui.ProtectionLevelActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:label="Protection Level"
+            android:label="Protection level"
             android:screenOrientation="portrait"
             android:theme="@style/AppTheme.NoActionBar" />
 

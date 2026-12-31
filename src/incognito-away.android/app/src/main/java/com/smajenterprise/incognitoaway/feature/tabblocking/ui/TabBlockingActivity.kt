@@ -85,7 +85,7 @@ class TabBlockingActivity : ScreenActivity() {
         refresh()
         showMessage(
             if (granted) "Closed tab message is on"
-            else "Android won't show the message until you allow notifications for this app",
+            else "To see the message, allow notifications for this app",
             long = !granted
         )
     }
@@ -98,7 +98,7 @@ class TabBlockingActivity : ScreenActivity() {
             IncognitoAwayTheme {
                 AppScaffold(
                     activity = this,
-                    title = "Tab Blocking",
+                    title = "Incognito",
                     destination = TopLevelDestination.BLOCKING,
                     snackbarHostState = snackbarHostState
                 ) {
@@ -123,7 +123,7 @@ class TabBlockingActivity : ScreenActivity() {
         loggingMode = prefConfig.activityLoggingMode
         messageSummary = when {
             !prefConfig.closedTabMessageEnabled -> "Off"
-            !ClosedTabMessage.canBeShown(this) -> "Can't be shown. Notifications are off for this app."
+            !ClosedTabMessage.canBeShown(this) -> "Turn on notifications for this app to see it."
             else -> "\"${prefConfig.closedTabMessage}\"" + if (prefConfig.closedTabVibrate) " · vibrates" else ""
         }
     }
@@ -141,7 +141,7 @@ class TabBlockingActivity : ScreenActivity() {
         // A toast stays visible over the browser, unlike a snackbar.
         Toast.makeText(
             applicationContext,
-            "Now open an incognito tab, and then press back to return to ${AppConstants.APP_NAME}",
+            "Open an incognito tab, then come back to ${AppConstants.APP_NAME}",
             Toast.LENGTH_LONG
         ).show()
     }
@@ -258,9 +258,9 @@ class TabBlockingActivity : ScreenActivity() {
                         title = "Other browsers",
                         summary = when {
                             !hasNotificationAccess -> "Needs notification access"
-                            !monitoringEnabled -> "Not blocked. Edge, Brave, Samsung Internet and others."
-                            cov?.silencedNames != null -> "Not working in ${cov.silencedNames}. Incognito tabs can't be detected."
-                            else -> "Blocked${hours()}. Incognito tabs in Edge, Brave, Samsung Internet and others are closed."
+                            !monitoringEnabled -> "Off. Works in Edge, Brave and some other browsers."
+                            cov?.silencedNames != null -> "Not working in ${cov.silencedNames}. Incognito tabs there stay open."
+                            else -> "On${hours()}. Closes incognito tabs in Edge, Brave and some other browsers."
                         },
                         checked = monitoringEnabled && hasNotificationAccess,
                         onCheckedChange = { on -> if (on && !hasNotificationAccess) showNotificationDialog = true else setMonitoring(on) }
@@ -271,9 +271,9 @@ class TabBlockingActivity : ScreenActivity() {
                         title = "All supported browsers",
                         summary = when {
                             !hasNotificationAccess -> "Needs notification access"
-                            !monitoringEnabled -> "Not blocked. Chrome, Edge, Brave, Samsung Internet and others."
-                            cov?.silencedNames != null -> "Not working in ${cov.silencedNames}. Incognito tabs can't be detected."
-                            else -> "Blocked${hours()}. Incognito tabs in Chrome, Edge, Brave, Samsung Internet and others are closed."
+                            !monitoringEnabled -> "Off. Works in Chrome, Edge, Brave and some other browsers."
+                            cov?.silencedNames != null -> "Not working in ${cov.silencedNames}. Incognito tabs there stay open."
+                            else -> "On${hours()}. Closes incognito tabs in Chrome, Edge, Brave and some other browsers."
                         },
                         checked = monitoringEnabled && hasNotificationAccess,
                         onCheckedChange = { on -> if (on && !hasNotificationAccess) showNotificationDialog = true else setMonitoring(on) }
@@ -282,8 +282,8 @@ class TabBlockingActivity : ScreenActivity() {
             }
             if (strict) {
                 Text(
-                    "Chrome is controlled by Strict protection. " +
-                            "SafeSearch and the DNS filter work in every browser, incognito or not.",
+                    "Strict protection controls Chrome. " +
+                            "Adult sites are blocked in every browser, incognito or not.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = Spacing.lg)
@@ -299,7 +299,7 @@ class TabBlockingActivity : ScreenActivity() {
                     }
                 }
                 Text(
-                    "Android doesn't let this app see whether a browser's Incognito notifications are on, so test again if you change them.",
+                    "If you change a browser's notification settings, test it again.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = Spacing.lg)
@@ -328,7 +328,7 @@ class TabBlockingActivity : ScreenActivity() {
             SettingsGroup {
                 SettingsRow(
                     icon = Icons.Default.Assignment,
-                    title = "Activity logging",
+                    title = "Activity history",
                     summary = if (loggingMode == ActivityLoggingMode.SCHEDULED && cov?.schedule == null) "Recording all day, because no hours are scheduled"
                     else loggingMode.summary,
                     onClick = { optionDialog = OptionDialog.LOGGING }
@@ -350,7 +350,7 @@ class TabBlockingActivity : ScreenActivity() {
             BrowserCheck.Status.NOT_DETECTED -> Triple("The last test failed. Tap to test again.", "FAILED", Tone.CRITICAL)
             BrowserCheck.Status.UNCONFIRMED -> Triple("Not tested yet. Tap to test.", "TEST", Tone.WARNING)
             BrowserCheck.Status.CONFIRMED -> Triple(
-                "Last detected an incognito tab ${DateUtils.getRelativeTimeSpanString(browser.lastDetectedAt)}. Tap to test again.", "WORKING", Tone.GOOD
+                "Last worked ${DateUtils.getRelativeTimeSpanString(browser.lastDetectedAt)}. Tap to test again.", "WORKING", Tone.GOOD
             )
         }
         SettingsRow(
@@ -375,7 +375,7 @@ class TabBlockingActivity : ScreenActivity() {
                 icon = Icons.Default.NotificationsActive,
                 eyebrow = "Incognito blocking",
                 title = "Needs notification access",
-                description = "Incognito tabs can't be detected or closed until you allow this.",
+                description = "Incognito tabs can't be closed until you allow this.",
                 tone = Tone.CRITICAL
             ) { HeroButton("Allow access") { showNotificationDialog = true } }
             !monitoringEnabled -> StatusHero(
@@ -396,14 +396,14 @@ class TabBlockingActivity : ScreenActivity() {
                 icon = Icons.Default.Schedule,
                 eyebrow = "Incognito blocking",
                 title = "Paused until ${timeLabel(this, coverage!!.schedule!!.start)}",
-                description = "Incognito tabs can be used now. They're closed${hours()}.",
+                description = "Incognito tabs can be used until then.",
                 tone = Tone.NEUTRAL
             )
             coverage?.unconfirmedNames != null -> StatusHero(
                 icon = Icons.Default.Block,
                 eyebrow = "Incognito blocking",
                 title = "On, but not tested",
-                description = "No incognito tab has been detected in ${coverage?.unconfirmedNames} yet, so we can't be sure it's working. A test takes a few seconds.",
+                description = "Run a quick test to check that incognito tabs are closed in ${coverage?.unconfirmedNames}.",
                 tone = Tone.WARNING
             ) {
                 HeroButton("Test now") { testToStart = coverage?.browsers?.find { it.status == BrowserCheck.Status.UNCONFIRMED } }
@@ -411,7 +411,7 @@ class TabBlockingActivity : ScreenActivity() {
             else -> StatusHero(
                 icon = Icons.Default.CheckCircle,
                 eyebrow = "Incognito blocking",
-                title = "Blocking",
+                title = "Blocking incognito tabs",
                 description = "Incognito tabs are closed as soon as they're opened" +
                         (coverage?.schedule?.let { ", until ${timeLabel(this, it.end)}" } ?: "") + ".",
                 tone = Tone.GOOD
@@ -485,10 +485,10 @@ class TabBlockingActivity : ScreenActivity() {
         testToStart?.let { browser ->
             ConfirmSheet(
                 title = "Test ${browser.name}",
-                message = "1. Click Open Chrome below.\n" +
-                        "2. You open a new incognito (private) tab.\n" +
-                        "3. Press back to come back to this screen.\n\n" +
-                        if (coverage?.pausedBySchedule == true) "The tab will stay open because it's outside your scheduled hours, but we'll still check that it's detected."
+                message = "1. Tap Open ${browser.name} below.\n" +
+                        "2. Open a new incognito (private) tab.\n" +
+                        "3. Come back to this app.\n\n" +
+                        if (coverage?.pausedBySchedule == true) "The tab will stay open because it's outside your scheduled hours, but the test still works."
                         else "The tab should close by itself.",
                 confirmLabel = "Open ${browser.name}",
                 onConfirm = { testToStart = null; startTest(browser) },
@@ -497,9 +497,9 @@ class TabBlockingActivity : ScreenActivity() {
         }
         testToFinish?.let { browser ->
             ConfirmSheet(
-                title = "No incognito tab detected",
+                title = "The test didn't find a tab",
                 message = "Did you open an incognito tab in ${browser.name}?\n\n" +
-                        "If you did, its Incognito notifications are probably off, so tabs can't be closed.",
+                        "If you did, its incognito notifications are probably off. Tap Fix now on the next screen.",
                 confirmLabel = "Yes, I did",
                 dismissLabel = "No",
                 onConfirm = { finishTest(browser, tabOpened = true) },
@@ -516,7 +516,7 @@ class TabBlockingActivity : ScreenActivity() {
         if (confirmAllowChrome) {
             ApproveChangeSheet(
                 title = "Allow incognito in Chrome?",
-                message = "Chrome's incognito tabs will be available and won't be closed. SafeSearch, YouTube Restricted Mode and the DNS filter still apply inside them.",
+                message = "Incognito tabs in Chrome will stay open. Adult sites are still blocked in them, and SafeSearch stays on.",
                 confirmLabel = "Allow",
                 onApproved = { confirmAllowChrome = false; setChromeIncognitoAllowed(true) },
                 onDismiss = { confirmAllowChrome = false }

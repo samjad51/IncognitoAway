@@ -97,7 +97,6 @@ class ContentFilterActivity : ScreenActivity() {
     /** The filter is really running, not just switched on. */
     private val filterEnabled get() = filterStatus == WebFilterStatus.ON
     private var strict by mutableStateOf(false)
-    private var dnsLabel by mutableStateOf("")
     private var sites by mutableStateOf(emptyList<String>())
     private var blockedMedia by mutableStateOf(emptySet<MediaBlock>())
 
@@ -116,13 +115,13 @@ class ContentFilterActivity : ScreenActivity() {
     private var lockdown by mutableStateOf<Boolean?>(null)
     private var showAlwaysOnGuide by mutableStateOf(false)
     private var dnsHost by mutableStateOf("")
-    private val dnsPicker = DnsFilterPicker(this, title = "Block List") { refresh() }
+    private val dnsPicker = DnsFilterPicker(this, title = "Filter type") { refresh() }
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == RESULT_OK) startFilter()
-        else showMessage("The web filter needs VPN permission to work")
+        else showMessage("To use the web filter, allow the VPN when Android asks")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -134,7 +133,7 @@ class ContentFilterActivity : ScreenActivity() {
             IncognitoAwayTheme {
                 AppScaffold(
                     activity = this,
-                    title = "Web Filtering",
+                    title = "Websites",
                     destination = TopLevelDestination.FILTER,
                     snackbarHostState = snackbarHostState
                 ) {
@@ -174,7 +173,6 @@ class ContentFilterActivity : ScreenActivity() {
         lockdown = ContentFilterVpnService.isLockdown()
         strict = prefConfig.protectionLevel == ProtectionLevel.STRICT && DeviceOwnerManager(this).isDeviceOwner()
         dnsHost = prefConfig.dnsFilterHost
-        dnsLabel = DnsFilterPicker.label(dnsHost)
         sites = prefConfig.customBlockedSites.sorted()
         blockedMedia = prefConfig.blockedMedia
         forceSafeSearch = prefConfig.forceSafeSearch
@@ -260,9 +258,9 @@ class ContentFilterActivity : ScreenActivity() {
         refresh()
         showMessage(
             when {
-                !on -> "SafeSearch is no longer forced"
-                filterEnabled -> "SafeSearch is forced"
-                else -> "Turn on the web filter to force SafeSearch"
+                !on -> "SafeSearch is no longer locked on"
+                filterEnabled -> "SafeSearch is on"
+                else -> "Turn on the web filter to use SafeSearch"
             }
         )
     }
@@ -327,7 +325,7 @@ class ContentFilterActivity : ScreenActivity() {
                 icon = Icons.Default.Lock,
                 eyebrow = "Web filtering · Strict",
                 title = "Locked on",
-                description = "Adult sites are blocked by the locked DNS filter in every app." +
+                description = "Adult sites are blocked in every app, and this can't be turned off." +
                         (if (sites.isNotEmpty()) " Your blocked sites are blocked in Chrome." else ""),
                 tone = Tone.GOOD
             )
@@ -335,9 +333,9 @@ class ContentFilterActivity : ScreenActivity() {
                 icon = Icons.Default.CheckCircle,
                 eyebrow = "Web filtering",
                 title = "Filtering",
-                description = "Adult sites$siteText are blocked in every app and browser, on Wi-Fi and mobile data. Adult sites are identified by $dnsLabel." +
+                description = "Adult sites$siteText are blocked in every app and browser, on Wi-Fi and mobile data." +
                         (MediaBlock.names(blockedMedia)?.let { " Pictures and videos on $it are blocked too." } ?: "") +
-                        (if (forceSafeSearch) " SafeSearch is forced." else ""),
+                        (if (forceSafeSearch) " SafeSearch is on." else ""),
                 tone = Tone.GOOD
             )
             filterStatus.stopped -> StatusHero(
@@ -345,8 +343,8 @@ class ContentFilterActivity : ScreenActivity() {
                 eyebrow = "Web filtering",
                 title = "Stopped",
                 description = if (filterStatus == WebFilterStatus.TURNED_OFF_OUTSIDE)
-                    "The filter's VPN was turned off outside this app, or another VPN replaced it. Adult sites$siteText aren't being blocked."
-                else "The filter's VPN isn't running. This can happen after a restart or if the app was stopped. Adult sites$siteText aren't being blocked.",
+                    "It was turned off in Android's settings, or another VPN app took over. Adult sites$siteText aren't being blocked."
+                else "This can happen after a restart, or if the app was stopped. Adult sites$siteText aren't being blocked.",
                 tone = Tone.CRITICAL
             ) {
                 HeroButton("Turn back on") { onToggle(true) }
@@ -359,7 +357,7 @@ class ContentFilterActivity : ScreenActivity() {
                 description = when {
                     sites.isNotEmpty() -> "Your blocked sites aren't blocked until you turn on the web filter."
                     blockedMedia.isNotEmpty() -> "Pictures and videos on ${MediaBlock.names(blockedMedia)} aren't blocked until you turn on the web filter."
-                    else -> "SafeSearch isn't forced until you turn on the web filter."
+                    else -> "Turn on the web filter to use SafeSearch."
                 },
                 tone = Tone.WARNING
             ) { HeroButton("Turn on") { onToggle(true) } }
@@ -379,7 +377,7 @@ class ContentFilterActivity : ScreenActivity() {
             SwitchRow(
                 icon = Icons.Default.VpnKey,
                 title = "Web filter",
-                summary = "Blocks adult sites and your blocked sites in every app, using an on-device VPN",
+                summary = "Blocks adult sites and your blocked sites in every app and browser",
                 checked = filterEnabled,
                 onCheckedChange = ::onToggle
             )
@@ -389,7 +387,6 @@ class ContentFilterActivity : ScreenActivity() {
                 note = if (filterEnabled) "used in every app" else "used when the web filter is on"
             )
         }
-        if (DeviceOwnerManager.isStrictSupported()) Footnote("The same block list is used if you move to Strict, where it's locked in place.")
         if (filterEnabled || filterStatus.stopped) {
             AlwaysOnStatus()
             BlockConnectionsWarning()
@@ -398,7 +395,7 @@ class ContentFilterActivity : ScreenActivity() {
             InfoBanner(
                 icon = Icons.Default.Info,
                 title = "One VPN at a time",
-                message = "Android only allows one VPN. If you turn on another VPN app, the web filter stops."
+                message = "The web filter is a VPN, and Android only allows one. Turning on another VPN app stops the filter."
             )
         }
     }
@@ -411,15 +408,15 @@ class ContentFilterActivity : ScreenActivity() {
                 SettingsRow(
                     icon = Icons.Default.RestartAlt,
                     title = "Starts automatically",
-                    summary = if (filterStatus.stopped) "Always-on VPN was on when the filter last ran. Android can't restart the filter after a force stop, so turn it back on above."
-                    else "Always-on VPN is enabled, so Android restarts the filter for you.",
+                    summary = if (filterStatus.stopped) "Android couldn't restart the filter this time. Turn it back on above."
+                    else "The filter comes back on after a restart.",
                     onClick = { openVpnSettings(this@ContentFilterActivity) }
                 ) { StatusPill("ON", Tone.GOOD) }
             }
             alwaysOn == AlwaysOnVpn.UNKNOWN -> InfoBanner(
                 icon = Icons.Default.RestartAlt,
                 title = "Check Always-on VPN",
-                message = "The filter needs Always-on VPN to start by itself when the phone restarts. This app can't tell whether it's on at the moment.",
+                message = "This setting restarts the filter with your phone. We can't tell if it's on right now, so please check.",
                 actionLabel = "Show me how",
                 onAction = { showAlwaysOnGuide = true }
             )
@@ -427,7 +424,7 @@ class ContentFilterActivity : ScreenActivity() {
                 icon = Icons.Default.RestartAlt,
                 title = "Keep the filter on after a restart",
                 message = if (filterStatus.stopped) "Turn on Always-on VPN and Android will restart the filter for you, after a restart or if it stops."
-                else "At the moment the filter stops when the phone restarts. Turn on Always-on VPN and Android starts it for you.",
+                else "Right now, the filter stops when the phone restarts. Turn on Always-on VPN to fix that.",
                 tone = Tone.WARNING,
                 actionLabel = "Show me how",
                 onAction = { showAlwaysOnGuide = true }
@@ -445,8 +442,8 @@ class ContentFilterActivity : ScreenActivity() {
             InfoBanner(
                 icon = Icons.Default.Warning,
                 title = "Internet not working?",
-                message = "Block connections without VPN is on in Android's VPN settings. The web filter only handles website lookups, " +
-                        "so this stops everything from loading. Turn it off and leave Always-on VPN on.",
+                message = "An Android setting called Block connections without VPN is stopping everything from loading. " +
+                        "Turn it off, but leave Always-on VPN on.",
                 tone = Tone.CRITICAL,
                 actionLabel = "Open VPN settings",
                 onAction = { openVpnSettings(this) }
@@ -457,7 +454,7 @@ class ContentFilterActivity : ScreenActivity() {
     @Composable
     private fun StrictAdultSection() {
         SettingsGroup {
-            dnsPicker.FilterRow(host = dnsHost, note = "locked as Private DNS for every app")
+            dnsPicker.FilterRow(host = dnsHost, note = "locked on in every app")
         }
     }
 
@@ -467,7 +464,7 @@ class ContentFilterActivity : ScreenActivity() {
         SettingsGroup {
             sites.forEachIndexed { i, site ->
                 if (i > 0) GroupDivider()
-                SettingsRow(icon = Icons.Default.Public, title = site, summary = "Includes subdomains") {
+                SettingsRow(icon = Icons.Default.Public, title = site, summary = "Covers the whole site") {
                     IconButton(onClick = { siteToRemove = site }) { Icon(Icons.Default.Close, contentDescription = "Unblock $site") }
                 }
             }
@@ -491,15 +488,14 @@ class ContentFilterActivity : ScreenActivity() {
         when {
             sites.isEmpty() -> Unit
             strict -> Footnote(
-                "Blocked in Chrome, including incognito tabs. Other browsers can still open these sites, " +
-                        "so block any other browsers in App Blocking."
+                "Blocked in Chrome only. To stop them opening in other browsers, block those browsers on the Apps screen."
             )
             filterEnabled -> Footnote("Blocked in every app and browser. Pages that are already open may take a minute to stop loading.")
             else -> InfoBanner(
                 icon = Icons.Default.Warning,
                 title = "Not blocked yet",
-                message = if (filterStatus.stopped) "These sites are blocked by the web filter, which has stopped."
-                else "These sites are blocked by the web filter, which is off.",
+                message = if (filterStatus.stopped) "The web filter has stopped, so these sites can still be opened."
+                else "The web filter is off, so these sites can still be opened.",
                 tone = Tone.WARNING,
                 actionLabel = "Turn on",
                 onAction = { onToggle(true) }
@@ -515,8 +511,8 @@ class ContentFilterActivity : ScreenActivity() {
                 if (i > 0) GroupDivider()
                 SwitchRow(
                     icon = Icons.Default.HideImage,
-                    title = "Block media on ${media.site}",
-                    summary = "Hides pictures and videos. Posts and replies still work.",
+                    title = "Hide pictures and videos on ${media.site}",
+                    summary = "Posts and replies still work.",
                     checked = !strict && media in blockedMedia,
                     enabled = !strict,
                     onCheckedChange = { on -> if (on) blockMedia(media) else mediaToUnblock = media }
@@ -527,15 +523,12 @@ class ContentFilterActivity : ScreenActivity() {
             // Chrome's URLBlocklist policy only stops pages being opened, not the pictures inside them.
             strict -> InfoBanner(
                 icon = Icons.Default.Info,
-                title = "Not available at Strict",
-                message = "These switches need the web filter, which Strict replaces with a locked DNS filter. To block media at Strict, " +
-                        "choose a custom DNS filter such as NextDNS or Control D, turn on its adult content blocking, and add these to its deny list.\n\n" +
-                        MediaBlock.entries.joinToString("\n\n") { "${it.site}: ${it.hosts.joinToString(", ")}" }
+                title = "Not available with Strict",
+                message = "Strict protection can't hide just the pictures and videos on a site. You can block the whole site or app instead."
             )
             blockedMedia.isEmpty() -> Unit
             filterEnabled -> Footnote(
-                "Profile pictures and icons are hidden too. Pictures you've already seen may still show until the browser's or app's cache is cleared. " +
-                        "Media hosted on other sites isn't blocked."
+                "Profile pictures are hidden too. Pictures you've already seen, or that come from other sites, may still show."
             )
             else -> Footnote("Not blocked yet. Turn on the web filter above.")
         }
@@ -547,9 +540,9 @@ class ContentFilterActivity : ScreenActivity() {
         SettingsGroup {
             SwitchRow(
                 icon = Icons.AutoMirrored.Filled.ManageSearch,
-                title = "Force SafeSearch",
+                title = "Always use SafeSearch",
                 summary = if (strict) "Locked on by Strict for Google and YouTube in Chrome."
-                else "Hides explicit results on ${SafeSearch.SITES}. Yahoo Search is blocked, because it can't be forced.",
+                else "Hides explicit results on ${SafeSearch.SITES}. Yahoo Search is blocked, because it has no safe version we can use.",
                 checked = strict || forceSafeSearch,
                 enabled = !strict,
                 onCheckedChange = { on -> if (on) updateSafeSearch(true) else confirmSafeSearchOff = true }
@@ -557,12 +550,11 @@ class ContentFilterActivity : ScreenActivity() {
         }
         when {
             strict -> Footnote("Other search sites and apps depend on your DNS filter.")
-            forceSafeSearch && !filterEnabled -> Footnote("Not forced yet. Turn on the web filter above.")
+            forceSafeSearch && !filterEnabled -> Footnote("Not on yet. Turn on the web filter above.")
             forceSafeSearch -> Footnote(
-                "YouTube uses Restricted Mode, in its app too. It also hides comments and some ordinary videos, but suggestive ones can still appear. " +
-                        "Close and reopen apps and tabs that are already open. It may take a few minutes to start."
+                "YouTube switches to Restricted Mode, which also hides comments and some ordinary videos. It won't catch everything. " +
+                        "Give it a few minutes, then reopen your apps and tabs."
             )
-            else -> Footnote("")
         }
     }
 
@@ -575,7 +567,7 @@ class ContentFilterActivity : ScreenActivity() {
                 title = "Show notification",
                 summary = when {
                     !notificationShown -> "Hidden. The web filter works the same."
-                    !notificationAllowed -> "Can't be shown. Notifications are off for this app."
+                    !notificationAllowed -> "Turn on notifications for this app to see it."
                     else -> "Stays in the notification list while the web filter is on."
                 },
                 checked = visible,
@@ -619,9 +611,9 @@ class ContentFilterActivity : ScreenActivity() {
         if (showVpnExplainer) {
             ConfirmSheet(
                 title = "Allow the web filter",
-                message = "The filter works by running a small VPN on this phone that sends website address lookups to a DNS filter ($dnsLabel), which blocks adult sites. Your own blocked sites are blocked on the phone.\n\n" +
-                        "The DNS filter sees the addresses you look up, but not the pages you view or anything you type into them.\n\n" +
-                        "Android will ask you to approve the connection next.",
+                message = "To block sites, this app runs a small VPN on your phone, which blocks sites covered by the filter. The VPN will also block sites that you add yourself.\n\n" +
+                        "The service sees the addresses of the sites and services your phone uses, but not the pages you view or anything you type.\n\n" +
+                        "Next, Android will ask you to allow a VPN connection.",
                 confirmLabel = "Continue",
                 onConfirm = {
                     showVpnExplainer = false
@@ -637,7 +629,7 @@ class ContentFilterActivity : ScreenActivity() {
         siteToRemove?.let { site ->
             ApproveChangeSheet(
                 title = "Unblock $site?",
-                message = "$site and its subdomains will load again.",
+                message = "You'll be able to open $site again.",
                 confirmLabel = "Unblock",
                 destructive = true,
                 onApproved = { siteToRemove = null; removeSite(site) },
@@ -650,9 +642,9 @@ class ContentFilterActivity : ScreenActivity() {
     @Composable
     private fun UnblockMediaSheet(media: MediaBlock) {
         ApproveChangeSheet(
-            title = "Unblock media on ${media.site}?",
+            title = "Show pictures and videos on ${media.site}?",
             message = "Pictures and videos on ${media.site} will load again.",
-            confirmLabel = "Unblock",
+            confirmLabel = "Show",
             destructive = true,
             onApproved = { mediaToUnblock = null; unblockMedia(media) },
             onDismiss = { mediaToUnblock = null }
@@ -663,9 +655,9 @@ class ContentFilterActivity : ScreenActivity() {
     @Composable
     private fun SafeSearchOffSheet() {
         ApproveChangeSheet(
-            title = "Stop forcing SafeSearch?",
-            message = "SafeSearch can be turned off on ${SafeSearch.SITES}, unless your block list forces it. Yahoo Search is unblocked.",
-            confirmLabel = "Stop forcing",
+            title = "Turn off SafeSearch?",
+            message = "Explicit results may show on ${SafeSearch.SITES}. Yahoo Search will work again.",
+            confirmLabel = "Turn off",
             destructive = true,
             onApproved = { confirmSafeSearchOff = false; updateSafeSearch(false) },
             onDismiss = { confirmSafeSearchOff = false }
@@ -719,7 +711,7 @@ class ContentFilterActivity : ScreenActivity() {
                     singleLine = true,
                     isError = error != null,
                     supportingText = {
-                        Text(error ?: if (site != null) "Blocks $site and all its subdomains" else "A link works too, e.g. https://www.reddit.com/r/all")
+                        Text(error ?: if (site != null) "Blocks the whole of $site" else "You can paste a link too")
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { save() }),

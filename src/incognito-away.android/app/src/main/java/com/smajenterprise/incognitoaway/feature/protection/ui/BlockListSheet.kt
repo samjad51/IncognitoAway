@@ -111,14 +111,14 @@ fun BlockListSheet(title: String, currentHost: String, onConfirm: (String) -> Un
 
                 if (selected == DnsProvider.CUSTOM) {
                     val error = when {
-                        unfiltered -> "$customHost doesn't filter anything. Choose a filtering server."
+                        unfiltered -> "$customHost doesn't block anything. Choose a server that does."
                         showErrors || customInput.length > 3 -> parsed.exceptionOrNull()?.message
                         else -> null
                     }
                     OutlinedTextField(
                         value = customInput,
                         onValueChange = { customInput = it; showErrors = false },
-                        label = { Text("Server hostname") },
+                        label = { Text("Server address") },
                         placeholder = { Text("abc123.dns.nextdns.io") },
                         singleLine = true,
                         isError = error != null,
@@ -126,7 +126,7 @@ fun BlockListSheet(title: String, currentHost: String, onConfirm: (String) -> Un
                             Text(
                                 error ?: if (customHost != null && customHost != customInput.trim().lowercase())
                                     "Will use $customHost"
-                                else "A DNS-over-TLS hostname. NextDNS and Control D links are converted for you."
+                                else "Paste the address or link from your NextDNS or Control D account."
                             )
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
@@ -138,7 +138,7 @@ fun BlockListSheet(title: String, currentHost: String, onConfirm: (String) -> Un
                     InfoBanner(
                         icon = Icons.Default.Warning,
                         title = "Make sure it filters",
-                        message = "A custom server replaces the adult filter. If it doesn't block adult sites, they won't be blocked.",
+                        message = "This replaces our adult filter. Adult sites are only blocked if your server blocks them.",
                         tone = Tone.WARNING,
                         modifier = Modifier.padding(top = Spacing.sm)
                     )
@@ -151,7 +151,7 @@ fun BlockListSheet(title: String, currentHost: String, onConfirm: (String) -> Un
                     .fillMaxWidth()
                     .padding(horizontal = Spacing.xl, vertical = Spacing.lg)
                     .heightIn(min = 52.dp)
-            ) { Text("Use this block list") }
+            ) { Text("Use this filter") }
         }
     }
 }

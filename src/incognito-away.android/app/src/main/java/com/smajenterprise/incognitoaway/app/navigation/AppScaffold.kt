@@ -62,9 +62,9 @@ enum class TopLevelDestination(
     val target: Class<out Activity>
 ) {
     HOME("Home", Icons.Outlined.Home, Icons.Filled.Home, DashboardActivity::class.java),
-    BLOCKING("Tab Blocking", Icons.Outlined.Block, Icons.Filled.Block, TabBlockingActivity::class.java),
-    FILTER("Web Filtering", Icons.Outlined.Shield, Icons.Filled.Shield, ContentFilterActivity::class.java),
-    APPS("App Blocking", Icons.Outlined.Apps, Icons.Filled.Apps, BlockedAppsActivity::class.java)
+    BLOCKING("Incognito", Icons.Outlined.Block, Icons.Filled.Block, TabBlockingActivity::class.java),
+    FILTER("Websites", Icons.Outlined.Shield, Icons.Filled.Shield, ContentFilterActivity::class.java),
+    APPS("Apps", Icons.Outlined.Apps, Icons.Filled.Apps, BlockedAppsActivity::class.java)
 }
 
 /**

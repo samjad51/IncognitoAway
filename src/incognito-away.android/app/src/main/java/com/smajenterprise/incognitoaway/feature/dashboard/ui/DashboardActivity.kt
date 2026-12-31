@@ -231,14 +231,14 @@ class DashboardActivity : ScreenActivity() {
         if (strictStatus == null && filterStatus == WebFilterStatus.ON && ContentFilterVpnService.alwaysOn(prefConfig) == AlwaysOnVpn.OFF) {
             issues += Issue(
                 Icons.Default.RestartAlt, "Keep the web filter on after a restart",
-                "Turn on Always-on VPN so Android starts the filter for you.",
+                "Right now it stops when the phone restarts. Update one Android setting to fix it permanently.",
                 Tone.NEUTRAL, "Show me how"
             ) { showAlwaysOnGuide = true }
         }
         if (prefConfig.protectionAlertsEnabled && !HealthAlerts.canBeShown(this)) {
             issues += Issue(
-                Icons.Default.NotificationsNone, "Get told if protection stops",
-                "Allow notifications, including \"Protection status\", so this app can alert you when something needs fixing.",
+                Icons.Default.NotificationsNone, "Know if protection stops",
+                "Turn on push notifications, including \"Protection status\", and we'll tell you if something stops working.",
                 Tone.NEUTRAL, "Allow"
             ) {
                 // If only the alerts category is off, the permission is already granted and asking for it would do nothing.
@@ -251,7 +251,7 @@ class DashboardActivity : ScreenActivity() {
         if (!prefConfig.appPasswordExists() && !(prefConfig.changeMethod == ChangeMethod.DELAY && prefConfig.setupFor == SetupFor.SELF)) {
             issues += Issue(
                 Icons.Default.Key, "Set an app password",
-                "Recommended. Stops anyone else from changing your protection.",
+                "Recommended. Stops other people changing settings in this app.",
                 Tone.NEUTRAL, "Set password"
             ) {
                 startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.FLAG_OPEN_DIALOG, SettingsActivity.OPEN_PASSWORD_DIALOG))
@@ -264,7 +264,7 @@ class DashboardActivity : ScreenActivity() {
                 FeatureState("$chrome · other browsers not covered", "PARTIAL", Tone.WARNING)
             !coverage.tabBlockingWorking -> FeatureState("Not active", "OFF", Tone.CRITICAL)
             coverage.silencedNames != null ->
-                FeatureState("Not working in ${coverage.silencedNames}. Incognito tabs can't be detected.", "PARTIAL", coverage.gapTone)
+                FeatureState("Not working in ${coverage.silencedNames}. Incognito tabs there stay open.", "PARTIAL", coverage.gapTone)
             coverage.unconfirmedNames != null && !coverage.pausedBySchedule ->
                 FeatureState("On, but not tested in ${coverage.unconfirmedNames}", "TEST", Tone.WARNING)
             coverage.schedule != null -> {
@@ -282,22 +282,22 @@ class DashboardActivity : ScreenActivity() {
         val webFilter = when {
             strictStatus?.privateDnsSet == true -> FeatureState(
                 listOfNotNull(
-                    "Locked DNS filter (${prefConfig.dnsFilterProvider.let { if (it == DnsProvider.CUSTOM) prefConfig.dnsFilterHost else it.title }})",
+                    "Adult sites blocked and locked (${prefConfig.dnsFilterProvider.let { if (it == DnsProvider.CUSTOM) prefConfig.dnsFilterHost else it.title }})",
                     if (siteCount > 0) plural(siteCount, "site") + " blocked in Chrome" else null
                 ).joinToString(" · "),
                 "LOCKED", Tone.GOOD
             )
-            strictStatus != null -> FeatureState("DNS filter isn't set. Open Protection level to fix it.", "OFF", Tone.CRITICAL)
+            strictStatus != null -> FeatureState("Adult sites aren't being blocked. Open Protection level to fix it.", "OFF", Tone.CRITICAL)
             filterStatus.stopped -> FeatureState("Stopped. Adult sites aren't being blocked.", "STOPPED", Tone.CRITICAL)
             filterStatus == WebFilterStatus.ON -> FeatureState(
                 "Blocking adult sites" + (if (siteCount > 0) " and ${plural(siteCount, "site")} you chose" else "") +
                         (mediaNames?.let { " · No pictures or videos on $it" } ?: "") +
-                        (if (prefConfig.forceSafeSearch) " · SafeSearch forced" else ""),
+                        (if (prefConfig.forceSafeSearch) " · SafeSearch on" else ""),
                 "ON", Tone.GOOD
             )
             siteCount > 0 -> FeatureState("Web filter is off, so your ${plural(siteCount, "blocked site")} can still be opened", "OFF", Tone.WARNING)
             mediaNames != null -> FeatureState("Web filter is off, so pictures and videos on $mediaNames aren't blocked", "OFF", Tone.WARNING)
-            prefConfig.forceSafeSearch -> FeatureState("Web filter is off, so SafeSearch isn't being forced", "OFF", Tone.WARNING)
+            prefConfig.forceSafeSearch -> FeatureState("Turn on the web filter to use SafeSearch", "OFF", Tone.WARNING)
             else -> FeatureState("Optional. Block adult sites and sites you choose.", "OFF", Tone.NEUTRAL)
         }
 
@@ -312,7 +312,7 @@ class DashboardActivity : ScreenActivity() {
                 strictStatus == null && appBlockingStatus == AppBlockingStatus.OFF ->
                     if (appCount > 0) FeatureState("App blocking is off, so your ${plural(appCount, "blocked app")} can still be opened", "OFF", Tone.WARNING)
                     else FeatureState("Optional. Block apps like TikTok and Reddit.", "OFF", Tone.NEUTRAL)
-                strictStatus == null && appCount > 0 -> FeatureState("${plural(appCount, "app")} covered by a block screen", "ON", Tone.GOOD)
+                strictStatus == null && appCount > 0 -> FeatureState("${plural(appCount, "app")} blocked", "ON", Tone.GOOD)
                 appCount > 0 -> FeatureState("${plural(appCount, "app")} can't be opened", "ON", Tone.GOOD)
                 else -> FeatureState("No apps blocked yet", "OFF", Tone.NEUTRAL)
             },
@@ -376,8 +376,8 @@ class DashboardActivity : ScreenActivity() {
                     icon = Icons.Default.Warning,
                     eyebrow = levelName.replaceFirstChar { it.uppercase() },
                     title = "Action needed",
-                    description = if (blocking.size == 1) "1 thing needs your attention to get $levelName working."
-                    else "${blocking.size} things need your attention to get $levelName working.",
+                    description = if (blocking.size == 1) "Fix 1 item below to get protected."
+                    else "Fix ${blocking.size} items below to get protected.",
                     tone = if (blocking.any { it.tone == Tone.CRITICAL }) Tone.CRITICAL else Tone.WARNING
                 )
                 s.level == ProtectionLevel.BASIC -> BasicHero(s.webFilterOn, s.appBlockingOn, s.tabBlockingHours, s.tabBlockingUntested)
@@ -386,7 +386,7 @@ class DashboardActivity : ScreenActivity() {
                     eyebrow = "${s.level.title} protection",
                     title = "You're protected",
                     description = if (s.chromeIncognitoAllowed)
-                        "The DNS filter, SafeSearch and uninstall protection are locked on. You've allowed incognito in Chrome."
+                        "Adult sites are blocked, SafeSearch is on and this app can't be uninstalled. You've allowed incognito in Chrome."
                     else s.level.summary,
                     tone = Tone.GOOD
                 )
@@ -413,15 +413,15 @@ class DashboardActivity : ScreenActivity() {
 
             SectionHeader("Features")
             SettingsGroup {
-                FeatureRow(Icons.Default.Block, "Tab Blocking", s.tabBlocking) {
+                FeatureRow(Icons.Default.Block, "Incognito", s.tabBlocking) {
                     openTab(this@DashboardActivity, TopLevelDestination.BLOCKING)
                 }
                 GroupDivider()
-                FeatureRow(Icons.Default.Shield, "Web Filtering", s.webFilter) {
+                FeatureRow(Icons.Default.Shield, "Websites", s.webFilter) {
                     openTab(this@DashboardActivity, TopLevelDestination.FILTER)
                 }
                 GroupDivider()
-                FeatureRow(Icons.Default.Apps, "App Blocking", s.appBlocking) {
+                FeatureRow(Icons.Default.Apps, "Apps", s.appBlocking) {
                     openTab(this@DashboardActivity, TopLevelDestination.APPS)
                 }
                 GroupDivider()
@@ -433,10 +433,10 @@ class DashboardActivity : ScreenActivity() {
             if (!BuildConfig.STRICT_MODE) {
                 InfoBanner(
                     icon = Icons.Default.Shield,
-                    title = "Upgrade your protection with Strict mode",
+                    title = "Want stronger protection?",
                     modifier = Modifier.padding(top = Spacing.md),
-                    message = "Strict mode locks your protection in place, so it can't be switched off in Android's settings " +
-                            "and the app can't be uninstalled. Tap the link to find out more.",
+                    message = "Strict protection can't be uninstalled or turned off without your password. " +
+                            "It's a separate version that you set up from a computer.",
                     actionLabel = "Find out more",
                     onAction = {
                         if (!Links.open(this@DashboardActivity, AppConstants.STRICT_MODE_WEBSITE)) showMessage("No browser found")
@@ -455,8 +455,8 @@ class DashboardActivity : ScreenActivity() {
             icon = if (webFilterOn) Icons.Default.CheckCircle else Icons.Default.Warning,
             eyebrow = if (BuildConfig.STRICT_MODE) "Basic protection" else "Protection",
             title = if (webFilterOn) "Basics covered" else "Partly protected",
-            description = "$tabs. Web filter is ${if (webFilterOn) "enabled" else "off"}. " +
-                    "App blocking is ${if (appBlockingOn) "enabled" else "off"}." +
+            description = "$tabs. Web filter is ${if (webFilterOn) "on" else "off"}. " +
+                    "App blocking is ${if (appBlockingOn) "on" else "off"}." +
                     // Builds without Strict link to it from the banner at the bottom of this screen.
                     if (canUpgrade || !BuildConfig.STRICT_MODE) "" else "",
             tone = if (webFilterOn) Tone.GOOD else Tone.WARNING,

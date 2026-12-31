@@ -43,23 +43,23 @@ enum class DnsProvider(
     ),
     CLEANBROWSING_FAMILY(
         "CleanBrowsing Family",
-        "Adult + VPNs + mixed sites",
-        "Also blocks VPN and proxy sites that get around filters, and sites with some adult content, like Reddit and Imgur.",
+        "Adult + sites with some adult content",
+        "Also blocks sites like Reddit and Imgur, and tools used to get around filters.",
         "family-filter-dns.cleanbrowsing.org",
         listOf("185.228.168.168", "185.228.169.168")
     ),
     CLOUDFLARE_FAMILY(
         "Cloudflare for Families",
-        "Adult content only (Cloudflare)",
-        "Similar to the first option, from a different provider. Try it if websites are slow to load.",
+        "Adult content only (backup)",
+        "Like the first option, but run by Cloudflare. Try it if websites load slowly.",
         "family.cloudflare-dns.com",
         listOf("1.1.1.3", "1.0.0.3"),
         isTier = false
     ),
     CUSTOM(
         "Custom",
-        "Custom",
-        "Use your own NextDNS or Control D profile to choose exactly what's blocked, such as adult, ads and VPNs together.",
+        "Custom (advanced)",
+        "For technical users. Use your own NextDNS or Control D account to choose exactly what's blocked.",
         null,
         isTier = false
     );
@@ -77,7 +77,7 @@ enum class DnsProvider(
          */
         fun parseCustom(input: String): Result<String> {
             var s = input.trim().lowercase()
-            if (s.isEmpty()) return Result.failure(IllegalArgumentException("Enter a DNS server address"))
+            if (s.isEmpty()) return Result.failure(IllegalArgumentException("Enter a server address"))
 
             val scheme = s.substringBefore("://", missingDelimiterValue = "")
             if (scheme.isNotEmpty()) s = s.substringAfter("://")
@@ -91,7 +91,7 @@ enum class DnsProvider(
                     "freedns.controld.com", "dns.controld.com" -> return validate("$path.dns.controld.com")
                 }
                 if (scheme == "https") return Result.failure(
-                    IllegalArgumentException("Android needs a DNS-over-TLS hostname, not an https:// address. Check your provider's \"Android\" or \"DoT\" setup page.")
+                    IllegalArgumentException("That link won't work here. Look for the \"Android\" or \"Private DNS\" address on your provider's setup page.")
                 )
             }
             return validate(host)
@@ -99,9 +99,9 @@ enum class DnsProvider(
 
         private fun validate(host: String): Result<String> = when {
             IPV4.matches(host) || host.contains(':') || host.startsWith('[') ->
-                Result.failure(IllegalArgumentException("Android needs a hostname, not an IP address"))
+                Result.failure(IllegalArgumentException("Use the server's name, not its number"))
             !HOSTNAME.matches(host) ->
-                Result.failure(IllegalArgumentException("That doesn't look like a valid hostname"))
+                Result.failure(IllegalArgumentException("That doesn't look like a server address"))
             else -> Result.success(host)
         }
 

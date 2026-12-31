@@ -567,7 +567,7 @@ fun PasswordPromptSheet(
     var error by remember { mutableStateOf<String?>(null) }
     val activity = LocalContext.current as? Activity
     val submit = {
-        if (!onSubmit(password)) error = "That password isn't right. Try again."
+        if (!onSubmit(password)) error = "Incorrect password. Try again."
     }
     AppSheet(title, confirmLabel, onConfirm = submit, onDismiss = onDismiss, confirmEnabled = password.isNotEmpty(), destructive = destructive) {
         Text(message, style = MaterialTheme.typography.bodyMedium)

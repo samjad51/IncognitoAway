@@ -15,7 +15,7 @@ class AdminReceiver : DeviceAdminReceiver() {
     }
 
     override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
-        return "Disabling Incognito Away as a device administrator will remove its protection."
+        return "This turns off Incognito Away's protection."
     }
 
     override fun onDisabled(context: Context, intent: Intent) {

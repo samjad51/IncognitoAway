@@ -122,7 +122,7 @@ class BlockedAppsActivity : ScreenActivity() {
             IncognitoAwayTheme {
                 AppScaffold(
                     activity = this,
-                    title = "App Blocking",
+                    title = "Apps",
                     destination = TopLevelDestination.APPS,
                     snackbarHostState = snackbarHostState
                 ) {
@@ -272,8 +272,8 @@ class BlockedAppsActivity : ScreenActivity() {
                     Gap {
                         InfoBanner(
                             icon = Icons.Default.NotificationsActive,
-                            title = "Catch new installs straight away",
-                            message = "With notification access, a blocked app is blocked the moment it's installed. Without it, it's blocked next time you open this app.",
+                            title = "Block new apps straight away",
+                            message = "Allow notification access to block a listed app the moment it's installed. Otherwise it's blocked the next time you open this app.",
                             tone = Tone.WARNING,
                             actionLabel = "Allow access",
                             onAction = { openNotificationAccessSettings(this@BlockedAppsActivity) }
@@ -386,7 +386,7 @@ class BlockedAppsActivity : ScreenActivity() {
                 icon = Icons.Default.CheckCircle,
                 eyebrow = if (canUpgrade) "App blocking · Basic" else "App blocking",
                 title = "Blocking",
-                description = "Discourages use: blocked apps are covered by a block screen when they're opened. Anyone using this phone can still turn this off in Android's settings." +
+                description = "Blocked apps are covered by a block screen. Anyone using this phone could still turn this off in Android's settings." +
                         if (canUpgrade) " Strict locks it on." else "",
                 tone = Tone.GOOD,
                 action = if (canUpgrade) {
@@ -397,7 +397,7 @@ class BlockedAppsActivity : ScreenActivity() {
                 icon = Icons.Default.Warning,
                 eyebrow = "App blocking",
                 title = "Stopped",
-                description = "Accessibility access was turned off, so your blocked apps can be opened. This can happen if ${AppConstants.APP_NAME} was force stopped.",
+                description = "Your blocked apps can be opened. Turn accessibility access back on to block them again.",
                 tone = Tone.CRITICAL
             ) {
                 HeroButton("Turn back on") { showAccessDialog = true }
