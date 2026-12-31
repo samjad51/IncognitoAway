@@ -43,6 +43,7 @@ export const FOOTER = [
       { href: "/faq", label: "FAQ" },
       { href: "/help", label: "Help" },
       { href: "/help#password", label: "Forgot password" },
+      { href: "/request-unlock-code", label: "Request an unlock code" },
       { href: `mailto:${SITE.email}`, label: "Email us" },
     ],
   },

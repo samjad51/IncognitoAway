@@ -23,12 +23,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
 import com.smajenterprise.incognitoaway.core.model.BlockingSchedule
+import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.theme.ThemeSetting
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.SheetSwitch
 import com.smajenterprise.incognitoaway.core.ui.components.SheetOption
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import java.util.Calendar
+import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
 
 /** A time in the phone's own 12 or 24-hour format. */
 fun timeLabel(context: Context, minuteOfDay: Int): String {
@@ -116,6 +118,20 @@ fun ClosedTabMessageSheet(
                     SheetSwitch("Vibrate too", buzz) { buzz = it }
                 }
     }
+}
+
+/** What's being recorded now, for the Activity history setting. */
+fun activityHistorySummary(prefs: AppPreferences): String {
+    val mode = prefs.activityLoggingMode
+    return if (mode == ActivityLoggingMode.SCHEDULED && prefs.activeSchedule == null) "Recording all day, because no hours are scheduled" else mode.summary
+}
+
+/** Saves a new Activity history choice. Recording less has to be approved, so it can't be used to hide something. */
+fun ChangeGate.changeActivityHistory(prefs: AppPreferences, mode: ActivityLoggingMode, onChanged: () -> Unit) {
+    fun save() { prefs.activityLoggingMode = mode; onChanged() }
+    // The modes are listed from most to least recorded.
+    if (mode <= prefs.activityLoggingMode) save()
+    else weaken("Record less activity?", mode.summary, "Change", ::save)
 }
 
 @Composable

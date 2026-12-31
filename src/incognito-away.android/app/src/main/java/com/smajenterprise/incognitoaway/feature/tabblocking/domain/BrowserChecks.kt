@@ -2,7 +2,9 @@ package com.smajenterprise.incognitoaway.feature.tabblocking.domain
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
@@ -37,6 +39,9 @@ data class BrowserCheck(
     }
 }
 
+/** An installed browser that tab blocking doesn't work in. It can only be blocked as an app. */
+data class UnsupportedBrowser(val packageName: String, val name: String)
+
 /**
  * Tab blocking relies on the browser's incognito notification. Android only lets companion-device apps read
  * another app's notification categories, so whether the Incognito category is on can't be checked. Instead we
@@ -60,6 +65,20 @@ object BrowserChecks {
                     detectedAt
                 )
             }
+    }
+
+    /** Installed browsers whose private tabs can't be closed, such as Samsung Internet and Firefox. */
+    fun unsupported(context: Context): List<UnsupportedBrowser> {
+        val pm = context.packageManager
+        val supported = (AppConstants.CHROME_PACKAGE_NAMES + AppConstants.EDGE_PACKAGE_NAMES + AppConstants.CHROMIUM_PACKAGE_NAMES).toSet()
+        // With no address, only apps that open every website match, not ones that open links to their own site.
+        val anyWebsite = Intent(Intent.ACTION_VIEW, Uri.fromParts("http", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
+        return pm.queryIntentActivities(anyWebsite, PackageManager.MATCH_ALL)
+            .map { it.activityInfo.applicationInfo }
+            .distinctBy { it.packageName }
+            .filter { it.packageName !in supported && it.packageName != context.packageName }
+            .map { UnsupportedBrowser(it.packageName, pm.getApplicationLabel(it).toString()) }
+            .sortedBy { it.name.lowercase() }
     }
 
     /** Whether the browser may send notifications at all. Can't be read below Android 13, so assumed true there. */

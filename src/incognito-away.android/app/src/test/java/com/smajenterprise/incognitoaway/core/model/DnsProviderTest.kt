@@ -27,8 +27,8 @@ class DnsProviderTest {
             "adult-filter-dns.cleanbrowsing.org" to "Adult content only",
             "family.adguard-dns.com" to "Adult + ads",
             "family.freedns.controld.com" to "Adult + ads + drugs",
-            "family-filter-dns.cleanbrowsing.org" to "Adult + VPNs + mixed sites",
-            "family.cloudflare-dns.com" to "Adult content only (Cloudflare)"
+            "family-filter-dns.cleanbrowsing.org" to "Adult + sites with some adult content",
+            "family.cloudflare-dns.com" to "Adult content only (backup)"
         ),
         DnsProvider.entries.filter { it.host != null }.associate { it.host to it.tier }
     )

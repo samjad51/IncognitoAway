@@ -1,6 +1,7 @@
 package com.smajenterprise.incognitoaway.feature.protection.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,9 +16,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -60,6 +64,7 @@ fun BlockListSheet(title: String, currentHost: String, onConfirm: (String) -> Un
     val current = DnsProvider.forHost(currentHost)
     var selected by remember { mutableStateOf(current) }
     var customInput by remember { mutableStateOf(if (current == DnsProvider.CUSTOM) currentHost else "") }
+    var showAdvanced by remember { mutableStateOf(current == DnsProvider.CUSTOM) }
     var showErrors by remember { mutableStateOf(false) }
 
     val parsed = remember(customInput) { DnsProvider.parseCustom(customInput) }
@@ -106,7 +111,10 @@ fun BlockListSheet(title: String, currentHost: String, onConfirm: (String) -> Un
                     val (tiers, others) = DnsProvider.entries.partition { it.isTier }
                     tiers.forEach { Option(it, it == selected, select) }
                     SectionHeader("Other options", Modifier.padding(start = Spacing.xs))
-                    others.forEach { Option(it, it == selected, select) }
+                    others.filter { it != DnsProvider.CUSTOM }.forEach { Option(it, it == selected, select) }
+                    AdvancedHeading(open = showAdvanced, onClick = { showAdvanced = !showAdvanced })
+                    // Never hide the option that's in use.
+                    if (showAdvanced || selected == DnsProvider.CUSTOM) Option(DnsProvider.CUSTOM, selected == DnsProvider.CUSTOM, select)
                 }
 
                 if (selected == DnsProvider.CUSTOM) {
@@ -153,6 +161,21 @@ fun BlockListSheet(title: String, currentHost: String, onConfirm: (String) -> Un
                     .heightIn(min = 52.dp)
             ) { Text("Use this filter") }
         }
+    }
+}
+
+@Composable
+private fun AdvancedHeading(open: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = if (open) "Hide advanced options" else "Show advanced options", role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.md),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Advanced", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
     }
 }
 

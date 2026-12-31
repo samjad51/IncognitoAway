@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.smajenterprise.incognitoaway.core.AppConstants
+import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.components.Shield
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
@@ -40,10 +41,11 @@ import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
 /** Shown over a blocked app. Every way out leads to the home screen, not back to the app. */
 class AppBlockedActivity : ComponentActivity() {
     private var appName by mutableStateOf("")
+    private var message by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        appName = readAppName(intent)
+        show(intent)
         setContent {
             IncognitoAwayTheme(brand = true) {
                 BackHandler { goHome() }
@@ -60,7 +62,7 @@ class AppBlockedActivity : ComponentActivity() {
                             Text("$appName is blocked", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
                             Spacer(Modifier.height(Spacing.sm))
                             Text(
-                                "Blocked by ${AppConstants.APP_NAME}.",
+                                message,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -77,7 +79,12 @@ class AppBlockedActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        show(intent)
+    }
+
+    private fun show(intent: Intent) {
         appName = readAppName(intent)
+        message = AppPreferences(applicationContext).blockedAppMessage.ifBlank { "Blocked by ${AppConstants.APP_NAME}." }
     }
 
     private fun readAppName(intent: Intent): String {

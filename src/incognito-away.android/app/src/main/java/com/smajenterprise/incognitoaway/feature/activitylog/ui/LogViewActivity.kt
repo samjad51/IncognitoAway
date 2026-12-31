@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -58,6 +59,7 @@ import com.smajenterprise.incognitoaway.core.ui.components.InfoBanner
 import com.smajenterprise.incognitoaway.core.ui.components.PasswordPromptSheet
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
+import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.colors
@@ -67,11 +69,15 @@ import com.smajenterprise.incognitoaway.feature.activitylog.data.ActivityLogData
 import com.smajenterprise.incognitoaway.feature.activitylog.domain.EventLog
 import com.smajenterprise.incognitoaway.feature.activitylog.domain.IncognitoTabLog
 import com.smajenterprise.incognitoaway.feature.activitylog.domain.MultiMediaLog
+import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
+import com.smajenterprise.incognitoaway.feature.tabblocking.ui.ActivityLoggingSheet
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.NotificationAccessSheet
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import com.smajenterprise.incognitoaway.feature.tabblocking.ui.activityHistorySummary
+import com.smajenterprise.incognitoaway.feature.tabblocking.ui.changeActivityHistory
 
 class LogViewActivity : ScreenActivity() {
     private lateinit var db: ActivityLogDatabase
@@ -92,6 +98,9 @@ class LogViewActivity : ScreenActivity() {
     private var selectedLog by mutableStateOf<EventLog?>(null)
     /** Waiting for the app password. */
     private var pendingDelete by mutableStateOf<(() -> Unit)?>(null)
+    private val gate = ChangeGate()
+    private var loggingSummary by mutableStateOf("")
+    private var choosingLogging by mutableStateOf(false)
     private var confirmClear by mutableStateOf(false)
     private var showNotificationDialog by mutableStateOf(false)
 
@@ -130,6 +139,7 @@ class LogViewActivity : ScreenActivity() {
         prefConfig = AppPreferences(this)
         hasNotificationAccess = prefConfig.checkAppHasNotificationAccess(applicationContext)
         loggingAllowed = prefConfig.activityLoggingMode != ActivityLoggingMode.OFF
+        loggingSummary = activityHistorySummary(prefConfig)
         showLimitations = prefConfig.displayLoggingContentLimitationsMsg()
         logs = runCatching {
             filter.types?.let { db.getAllLogs(it) } ?: db.allLogs
@@ -234,6 +244,11 @@ class LogViewActivity : ScreenActivity() {
             }
 
             item { Banners() }
+            item {
+                SettingsGroup {
+                    SettingsRow(Icons.Default.Assignment, "Activity history", loggingSummary, onClick = { choosingLogging = true })
+                }
+            }
 
             if (logs.isEmpty()) {
                 item {
@@ -326,6 +341,14 @@ class LogViewActivity : ScreenActivity() {
                 onDismiss = { showNotificationDialog = false }
             )
         }
+        if (choosingLogging) {
+            ActivityLoggingSheet(
+                mode = prefConfig.activityLoggingMode,
+                onSave = { mode -> choosingLogging = false; gate.changeActivityHistory(prefConfig, mode, ::refresh) },
+                onDismiss = { choosingLogging = false }
+            )
+        }
+        gate.Dialog()
         pendingDelete?.let { delete ->
             PasswordPromptSheet(
                 title = "Delete activity?",

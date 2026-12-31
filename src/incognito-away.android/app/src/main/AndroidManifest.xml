@@ -14,6 +14,12 @@
     <!-- Don't want to allow backups, in case app icon hidden problem -->
     <!-- Blocked apps: see launchable apps, the popular apps offered for blocking, and the essential apps that can't be blocked -->
     <queries>
+        <!-- Browsers, to list the ones whose incognito tabs can't be closed -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="http" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

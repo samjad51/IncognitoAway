@@ -30,7 +30,8 @@ data class StrictStatus(
                 chromeIncognitoAsChosen && chromeSafeSearchForced && uninstallBlocked
 }
 
-data class StrictResult(val success: Boolean, val errors: List<String>)
+/** [problems] are for the user. [details] is the technical side, for a support email. */
+data class StrictResult(val success: Boolean, val problems: List<String>, val details: List<String> = emptyList())
 
 /**
  * What the shared code can ask of the protection level, with the behaviour at Basic. Each flavour has its own

@@ -29,9 +29,13 @@ export const FAQ: FaqGroup[] = [
         question: "Which browsers does it work with?",
         answer: (
           <>
-            <p>Tab blocking works with:</p>
+            <p>Closing incognito tabs works in:</p>
             <ul>{BROWSERS.map((b) => <li key={b}>{b}</li>)}</ul>
-            <p>The web filter works in every browser and app.</p>
+            <p>
+              It doesn&rsquo;t work in other browsers, such as Firefox or Samsung Internet. You can block those browsers on the
+              Apps screen.
+            </p>
+            <p>The web filter blocks adult sites in every browser and app.</p>
           </>
         ),
       },
@@ -40,8 +44,9 @@ export const FAQ: FaqGroup[] = [
         question: "Will more browsers be supported?",
         answer: (
           <p>
-            Yes, when it becomes possible. Other browsers don&rsquo;t currently show when a private tab is open in a way the
-            app can detect. Until then, you can block those browsers under App Blocking.
+            We&rsquo;d like to add more. The app can only close incognito tabs in browsers that show a notification it can
+            recognise, and other browsers don&rsquo;t do that yet. Until then, you can block those browsers on the Apps screen,
+            so only supported ones can be used.
           </p>
         ),
       },
@@ -67,10 +72,13 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              Browsers show a notification while an incognito tab is open. Incognito Away uses that notification to find the
-              tab and close it.
+              When you open an incognito tab, your browser shows a notification. Incognito Away looks for that notification, so
+              it knows a tab is open and can close it straight away.
             </p>
-            <p>Only notifications from supported browsers are checked. Notifications from your other apps are never read.</p>
+            <p>
+              It only uses notifications from supported browsers. It ignores notifications from all your other apps, such as
+              messages and email.
+            </p>
           </>
         ),
       },
@@ -81,8 +89,8 @@ export const FAQ: FaqGroup[] = [
           <>
             <p>
               It&rsquo;s how the app knows a blocked app has been opened, so it can cover it with a block screen. It only sees
-              which app is opened. It can&rsquo;t read what&rsquo;s on your screen or what you type, and nothing is stored or
-              sent anywhere.
+              which app is opened. It can&rsquo;t read your screen or what you type, and it never stores or sends which apps you
+              open.
             </p>
             <p>
               If Android says <strong>Restricted setting</strong> when you turn it on, open Settings › Apps › Incognito Away,
@@ -97,9 +105,9 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              Your activity record, settings and block lists stay on your phone. If you turn on the web filter, the addresses
-              of the sites and services your phone looks up go to the DNS filter you choose, so it can block adult sites. It
-              doesn&rsquo;t see the pages you view or anything you type.
+              Your activity history, settings and blocked sites and apps stay on your phone. If you turn on the web filter, the
+              addresses of the websites and services your phone uses are checked by the filter service you choose, so it can
+              block adult sites. The service doesn&rsquo;t see the pages you view or anything you type.
             </p>
             <p>The <Link href="/privacy">privacy policy</Link> has the details.</p>
           </>
@@ -110,8 +118,9 @@ export const FAQ: FaqGroup[] = [
         question: "Why doesn’t Activity show every website visited?",
         answer: (
           <p>
-            Android doesn&rsquo;t let other apps read browser history. What Incognito Away can record is videos and music
-            played, files downloaded and incognito tabs opened in supported browsers. You can turn this off under Tab Blocking.
+            Android doesn&rsquo;t let apps read your browser history, so Incognito Away can&rsquo;t list every page. It can
+            record videos and music played, files downloaded and incognito tabs opened in supported browsers. You can turn this
+            off under Activity.
           </p>
         ),
       },
@@ -126,8 +135,8 @@ export const FAQ: FaqGroup[] = [
         question: "How do I block a specific website?",
         answer: (
           <p>
-            Open Web Filtering and add it under <strong>Your blocked sites</strong>, for example reddit.com. Its subdomains are
-            blocked too. It stays blocked in every app and browser while the web filter is on.
+            Open Websites and add it under <strong>Your blocked sites</strong>, for example reddit.com. The whole site is
+            blocked in every app and browser while the web filter is on.
           </p>
         ),
       },
@@ -136,8 +145,8 @@ export const FAQ: FaqGroup[] = [
         question: "How do I block an app?",
         answer: (
           <p>
-            Pick it in the App Blocking tab. It stays installed, but a block screen covers it whenever it&rsquo;s opened. It
-            stays blocked if it&rsquo;s updated or reinstalled.
+            Open Apps and turn on the app. It stays installed, but a block screen covers it when it&rsquo;s opened. It stays
+            blocked if it&rsquo;s updated or reinstalled.
           </p>
         ),
       },
@@ -146,18 +155,19 @@ export const FAQ: FaqGroup[] = [
         question: "Can I use Reddit or X without the pictures and videos?",
         answer: (
           <p>
-            Yes. With the web filter on, turn on <strong>Block media</strong> under Pictures and videos. Posts and replies
-            still work. Profile pictures are hidden too, and media hosted on other sites isn&rsquo;t blocked.
+            Yes. Open Websites, go to <strong>Pictures and videos</strong>, and turn on the site you want. The web filter needs
+            to be on. Posts and replies still work. Profile pictures are hidden too, but pictures from other sites may still
+            show.
           </p>
         ),
       },
       {
         id: "safesearch",
-        question: "Can it force SafeSearch?",
+        question: "Can it keep SafeSearch on?",
         answer: (
           <p>
             Yes, on Google, Bing, YouTube, DuckDuckGo, Brave Search and Yandex. Yahoo Search is blocked instead, because it
-            can&rsquo;t be forced. YouTube uses Restricted Mode, which also hides comments and some ordinary videos.
+            has no safe version we can use. YouTube uses Restricted Mode, which also hides comments and some ordinary videos.
           </p>
         ),
       },
@@ -166,8 +176,8 @@ export const FAQ: FaqGroup[] = [
         question: "Can I use another VPN at the same time?",
         answer: (
           <p>
-            Not with the web filter. Android allows one VPN at a time and the filter uses it, so turning on another VPN stops
-            the filter. Tab blocking and app blocking aren&rsquo;t affected.
+            Not with the web filter. The filter works as a VPN, and Android only allows one at a time, so turning on another VPN
+            stops the filter. Tab blocking and app blocking aren&rsquo;t affected.
           </p>
         ),
       },
@@ -200,12 +210,26 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              It gives you time to change your mind before you weaken your protection. Turn it on in Settings › Changing
-              settings.
+              It gives you time to change your mind before you turn something off or unblock it. To turn it on, go to Settings ›
+              Disabling protection and choose 3-day delay.
             </p>
             <p>
-              To make a change, you create a token and save it. It starts working 3 days later, then works for 24 hours on that
-              phone only. The app password can&rsquo;t be used instead. Adding protection never needs a token.
+              After that, when you want to turn something off, you create an unlock code and save it. It starts working 3 days
+              later, then works for 24 hours on that phone only. Your app password won&rsquo;t skip the wait. You never need a
+              code to turn protection on or block something new.
+            </p>
+            <p>
+              You can also add an accountability partner in Settings. When you{" "}
+              <Link href="/request-unlock-code">request an unlock code</Link>, we send it to them, and they decide whether to
+              share it with you. It works straight away, for 24 hours.
+            </p>
+            <p>
+              Make sure your partner&rsquo;s email is correct. Ask them to confirm it, and that they can open emails sent to it.
+            </p>
+            <p>
+              For the strictest option, choose Accountability partner only under Disabling protection. Then 3-day codes don&rsquo;t
+              work either, so if the email is wrong or your partner can&rsquo;t be reached, you won&rsquo;t be able to turn
+              anything off.
             </p>
             <p>
               The delay covers changes made in the app. It can&rsquo;t stop someone uninstalling it or removing its access in
@@ -217,7 +241,7 @@ export const FAQ: FaqGroup[] = [
       {
         id: "schedule",
         question: "Can I block incognito tabs only at certain times?",
-        answer: <p>Yes. Set daily hours under Tab Blocking, for example 9 pm to 7 am. Activity can follow the same hours.</p>,
+        answer: <p>Yes. Open Incognito and set Scheduled hours, for example 9 pm to 7 am. Activity can follow the same hours.</p>,
       },
       {
         id: "forgot-password",

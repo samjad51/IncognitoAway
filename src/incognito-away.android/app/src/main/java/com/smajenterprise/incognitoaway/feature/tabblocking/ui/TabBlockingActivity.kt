@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,14 +52,20 @@ import com.smajenterprise.incognitoaway.core.ui.components.StatusHero
 import com.smajenterprise.incognitoaway.core.ui.components.StatusPill
 import com.smajenterprise.incognitoaway.core.ui.components.SwitchRow
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
+import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
 import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
 import com.smajenterprise.incognitoaway.feature.activitylog.ui.LogViewActivity
+import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
+import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlockingStatus
+import com.smajenterprise.incognitoaway.feature.appblocking.ui.AccessibilityAccessSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.BrowserCheck
+import com.smajenterprise.incognitoaway.feature.tabblocking.domain.BrowserChecks
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoCoverage
+import com.smajenterprise.incognitoaway.feature.tabblocking.domain.UnsupportedBrowser
 
 class TabBlockingActivity : ScreenActivity() {
     private lateinit var prefConfig: AppPreferences
@@ -72,7 +79,7 @@ class TabBlockingActivity : ScreenActivity() {
 
     private enum class OptionDialog { SCHEDULE, MESSAGE, LOGGING }
     private var optionDialog by mutableStateOf<OptionDialog?>(null)
-    private val gate = ChangeGate(this)
+    private val gate = ChangeGate()
     private var messageSummary by mutableStateOf("")
 
     /** The browser whose test is being explained, before it's opened. */
@@ -80,6 +87,13 @@ class TabBlockingActivity : ScreenActivity() {
     /** The user came back from a test and no incognito tab was detected. */
     private var testToFinish by mutableStateOf<BrowserCheck?>(null)
     private var loggingMode by mutableStateOf(ActivityLoggingMode.ALWAYS)
+    private var loggingSummary by mutableStateOf("")
+
+    /** Tab blocking can't help in these, so the only cover is blocking the whole app. */
+    private var unsupported by mutableStateOf(emptyList<UnsupportedBrowser>())
+    private var blockedApps by mutableStateOf(emptySet<String>())
+    private var appBlockingOn by mutableStateOf(false)
+    private var showAccessibilityDialog by mutableStateOf(false)
 
     private val messagePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         refresh()
@@ -121,6 +135,11 @@ class TabBlockingActivity : ScreenActivity() {
         monitoringEnabled = prefConfig.monitoringEnabled()
         coverage = IncognitoCoverage.from(applicationContext)
         loggingMode = prefConfig.activityLoggingMode
+        loggingSummary = activityHistorySummary(prefConfig)
+        unsupported = BrowserChecks.unsupported(applicationContext)
+        blockedApps = prefConfig.blockedApps
+        appBlockingOn = DeviceOwnerManager(applicationContext).isDeviceOwner() ||
+                AppBlocking.status(applicationContext, prefConfig) == AppBlockingStatus.ON
         messageSummary = when {
             !prefConfig.closedTabMessageEnabled -> "Off"
             !ClosedTabMessage.canBeShown(this) -> "Turn on notifications for this app to see it."
@@ -173,10 +192,17 @@ class TabBlockingActivity : ScreenActivity() {
     }
 
     private fun onLoggingChosen(mode: ActivityLoggingMode) {
-        fun save() { prefConfig.activityLoggingMode = mode; refresh() }
-        // The modes are listed from most to least recorded.
-        if (mode <= prefConfig.activityLoggingMode) save()
-        else gate.weaken("Record less activity?", mode.summary, "Change", ::save)
+        gate.changeActivityHistory(prefConfig, mode, ::refresh)
+    }
+
+    private fun blockBrowser(browser: UnsupportedBrowser) {
+        val failed = DeviceOwnerManager(applicationContext).setAppsBlocked(listOf(browser.packageName), true)
+        refresh()
+        when {
+            failed.isNotEmpty() -> showMessage("${browser.name} can't be blocked, because the phone needs it")
+            appBlockingOn -> showMessage("${browser.name} is blocked")
+            else -> showAccessibilityDialog = true
+        }
     }
 
     private fun saveSchedule(enabled: Boolean, schedule: BlockingSchedule) {
@@ -306,6 +332,22 @@ class TabBlockingActivity : ScreenActivity() {
                 )
             }
 
+            if (unsupported.isNotEmpty()) {
+                SectionHeader("Not supported")
+                SettingsGroup {
+                    unsupported.forEachIndexed { i, browser ->
+                        if (i > 0) GroupDivider()
+                        UnsupportedRow(browser)
+                    }
+                }
+                Text(
+                    "Private tabs can't be closed in these browsers. Block them to stop them being used at all.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.lg)
+                )
+            }
+
             SectionHeader("Options")
             SettingsGroup {
                 SettingsRow(
@@ -329,8 +371,7 @@ class TabBlockingActivity : ScreenActivity() {
                 SettingsRow(
                     icon = Icons.Default.Assignment,
                     title = "Activity history",
-                    summary = if (loggingMode == ActivityLoggingMode.SCHEDULED && cov?.schedule == null) "Recording all day, because no hours are scheduled"
-                    else loggingMode.summary,
+                    summary = loggingSummary,
                     onClick = { optionDialog = OptionDialog.LOGGING }
                 )
                 GroupDivider()
@@ -362,6 +403,26 @@ class TabBlockingActivity : ScreenActivity() {
                 else testToStart = browser
             }
         ) { StatusPill(pill, tone) }
+    }
+
+    @Composable
+    private fun UnsupportedRow(browser: UnsupportedBrowser) {
+        val chosen = browser.packageName in blockedApps
+        SettingsRow(
+            icon = Icons.Default.Public,
+            title = browser.name,
+            summary = when {
+                !chosen -> "Private tabs stay open"
+                appBlockingOn -> "Can't be used. Unblock it on the Apps screen."
+                else -> "Not blocked yet. App blocking is off."
+            }
+        ) {
+            when {
+                !chosen -> TextButton(onClick = { blockBrowser(browser) }) { Text("Block this browser") }
+                appBlockingOn -> StatusPill("BLOCKED", Tone.GOOD)
+                else -> TextButton(onClick = { showAccessibilityDialog = true }) { Text("Turn on") }
+            }
+        }
     }
 
     /** " from 21:00 to 07:00", or nothing when blocking all day. */
@@ -511,6 +572,12 @@ class TabBlockingActivity : ScreenActivity() {
                 onContinue = { showNotificationDialog = false; openNotificationAccessSettings(this) },
                 onDismiss = { showNotificationDialog = false },
                 coverage = coverage
+            )
+        }
+        if (showAccessibilityDialog) {
+            AccessibilityAccessSheet(
+                onAgree = { showAccessibilityDialog = false; openAccessibilitySettings(this) },
+                onDismiss = { showAccessibilityDialog = false }
             )
         }
         if (confirmAllowChrome) {

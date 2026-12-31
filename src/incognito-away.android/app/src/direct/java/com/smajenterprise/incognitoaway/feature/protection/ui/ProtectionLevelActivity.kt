@@ -1,8 +1,6 @@
 package com.smajenterprise.incognitoaway.feature.protection.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
@@ -16,22 +14,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
 import com.smajenterprise.incognitoaway.app.navigation.TopLevelDestination
@@ -55,6 +50,7 @@ import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 import com.smajenterprise.incognitoaway.core.ui.components.IconBadge
+import com.smajenterprise.incognitoaway.core.ui.components.Links
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
@@ -66,6 +62,7 @@ import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAcces
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
+import com.smajenterprise.incognitoaway.feature.protection.domain.StrictResult
 import com.smajenterprise.incognitoaway.feature.protection.domain.StrictStatus
 import com.smajenterprise.incognitoaway.feature.settings.ui.SettingsActivity
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoCoverage
@@ -84,7 +81,7 @@ class ProtectionLevelActivity : ScreenActivity() {
     // Dialog state
     private var releaseTarget by mutableStateOf<ProtectionLevel?>(null)
     private var showPasswordRequired by mutableStateOf(false)
-    private var applyErrors by mutableStateOf<List<String>?>(null)
+    private var applyErrors by mutableStateOf<StrictResult?>(null)
     private var showNotificationDialog by mutableStateOf(false)
     private var dnsHost by mutableStateOf(DnsProvider.DEFAULT.host!!)
     private val dnsPicker = DnsFilterPicker(this) { refresh() }
@@ -145,7 +142,7 @@ class ProtectionLevelActivity : ScreenActivity() {
         refresh()
         showMessage(
             if (afterStrict && !prefConfig.contentFilterEnabled)
-                "Strict removed. To keep blocking adult and custom sites, turn on the web filter in Web Filtering."
+                "Strict removed. To keep blocking adult sites and your blocked sites, turn on the web filter on the Websites screen."
             else "Protection level set to Basic",
             long = afterStrict
         )
@@ -178,7 +175,7 @@ class ProtectionLevelActivity : ScreenActivity() {
                     prefConfig.protectionLevel = ProtectionLevel.STRICT
                     showMessage("Strict protection is on. Reopen Chrome to apply its settings.", long = true)
                 } else {
-                    applyErrors = result.errors
+                    applyErrors = result
                 }
                 refresh()
                 if (result.success) promptForNotificationAccessIfNeeded()
@@ -208,10 +205,10 @@ class ProtectionLevelActivity : ScreenActivity() {
         if (!prefConfig.checkAppHasNotificationAccess(applicationContext)) showNotificationDialog = true
     }
 
-    private fun copySetupCommand() {
-        getSystemService(ClipboardManager::class.java)
-            ?.setPrimaryClip(ClipData.newPlainText("Setup command", DeviceOwnerManager.SETUP_COMMAND))
-        showMessage("Command copied")
+    private fun emailErrors(result: StrictResult) {
+        val body = "\n\n---\n${AppConstants.APP_NAME} ${AppConstants.APP_VERSION}, Android ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}\n" +
+                (result.problems + result.details).joinToString("\n")
+        if (!Links.emailDeveloper(this, "Strict protection: ${AppConstants.APP_NAME}", body)) showMessage("No email app found")
     }
 
     // ---- UI ----
@@ -226,7 +223,7 @@ class ProtectionLevelActivity : ScreenActivity() {
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Text(
-                "Each level includes everything in the levels before it.",
+                "Choose how hard protection should be to turn off.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -298,7 +295,7 @@ class ProtectionLevelActivity : ScreenActivity() {
         SettingsGroup {
             dnsPicker.FilterRow(
                 host = dnsHost,
-                note = if (isDeviceOwner) "Private DNS is locked to it" else "Private DNS will be locked to it",
+                note = if (isDeviceOwner) "locked on this phone" else "will be locked on this phone",
                 enabled = busyMessage == null
             )
         }
@@ -312,29 +309,28 @@ class ProtectionLevelActivity : ScreenActivity() {
                     IconBadge(Icons.Default.Usb)
                     Column {
                         Text("One-time setup from a computer", style = MaterialTheme.typography.titleMedium)
-                        Text("About 5 minutes. You'll need a USB cable.", style = MaterialTheme.typography.bodySmall,
+                        Text("You'll need a USB cable. Allow extra time to back up your phone.", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Step(1, "Back up anything important on this phone.")
-                Step(2, "Turn on Developer options and USB debugging, then connect the phone to a computer with adb installed.")
-                Step(3, "Remove every account in Settings › Accounts (Google, Samsung…). On Samsung, also remove Secure Folder and Dual Messenger.")
-                Step(4, "On the computer, run tools/setup-device-owner, or this command:")
-                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Spacing.md)) {
-                        SelectionContainer(modifier = Modifier.weight(1f).padding(vertical = Spacing.md)) {
-                            Text(DeviceOwnerManager.SETUP_COMMAND, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                        }
-                        androidx.compose.material3.IconButton(onClick = ::copySetupCommand) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy command")
-                        }
+                Text(
+                    "Open our step-by-step guide on the computer:",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+                    SelectionContainer(modifier = Modifier.padding(Spacing.md)) {
+                        Text(StrictFeature.SETUP_GUIDE_WEBSITE.removePrefix("https://"), style = MaterialTheme.typography.titleMedium)
                     }
                 }
-                Step(5, "Come back here and tap Check again, then add your accounts back.")
+                OutlinedButton(
+                    onClick = { if (!Links.open(this@ProtectionLevelActivity, StrictFeature.SETUP_GUIDE_WEBSITE)) showMessage("No browser found") },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Open the guide on this phone") }
+                Text("When you've finished, come back here and tap Check again.", style = MaterialTheme.typography.bodyMedium)
                 Button(
                     onClick = {
                         refresh()
-                        if (isDeviceOwner) startStrictFlow() else showMessage("Not set up yet. Run the command on your computer first.")
+                        if (isDeviceOwner) startStrictFlow() else showMessage("Not set up yet. Finish the setup guide on your computer first.")
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Check again") }
@@ -343,31 +339,21 @@ class ProtectionLevelActivity : ScreenActivity() {
     }
 
     @Composable
-    private fun Step(number: Int, text: String) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
-                Text("$number", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
-            }
-            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        }
-    }
-
-    @Composable
     private fun StrictStatusCard() {
         val status = strictStatus
         SettingsGroup {
             Column(modifier = Modifier.padding(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                StatusLine("Device Owner", status?.isDeviceOwner == true)
-                StatusLine("DNS filter: $dnsHost", status?.privateDnsSet == true)
-                StatusLine("DNS settings locked", status?.dnsSettingsLocked == true)
-                StatusLine("VPN settings locked", status?.vpnSettingsLocked == true)
+                StatusLine("Computer setup", status?.isDeviceOwner == true)
+                StatusLine("Adult sites blocked", status?.privateDnsSet == true)
+                StatusLine("Filter locked", status?.dnsSettingsLocked == true)
+                StatusLine("VPN changes blocked", status?.vpnSettingsLocked == true)
                 if (status?.chromeIncognitoAllowed == true) {
                     StatusLine("Chrome incognito", status.chromeIncognitoAsChosen, okLabel = "Allowed", okTone = Tone.NEUTRAL)
                 } else {
                     StatusLine("Chrome incognito turned off", status?.chromeIncognitoDisabled == true)
                 }
-                StatusLine("SafeSearch and YouTube Restricted Mode", status?.chromeSafeSearchForced == true)
-                StatusLine("Uninstall blocked", status?.uninstallBlocked == true)
+                StatusLine("SafeSearch in Chrome", status?.chromeSafeSearchForced == true)
+                StatusLine("App can't be uninstalled", status?.uninstallBlocked == true)
                 coverage?.let { cov ->
                     StatusLine(
                         "Tab blocking for other browsers",
@@ -437,11 +423,11 @@ class ProtectionLevelActivity : ScreenActivity() {
             val appCount = prefConfig.blockedApps.size
             ApproveChangeSheet(
                 title = "Remove Strict protection?",
-                message = "This turns off the locked DNS filter, the Chrome settings and the uninstall block, and removes Device Owner.\n\n" +
-                        "• Incognito comes back in Chrome's menu. Tab blocking will close incognito tabs.\n" +
-                        (if (appCount > 0) "• Your $appCount blocked app${if (appCount == 1) "" else "s"} can be opened again, unless app blocking is on in App Blocking.\n" else "") +
-                        "• Adult and custom sites are only blocked if you turn on the web filter in Web Filtering.\n\n" +
-                        "Turning Strict back on later means running the computer setup again.",
+                message = "Your phone goes back to Basic protection, and this app can be uninstalled.\n\n" +
+                        "• Incognito comes back in Chrome, but tab blocking will close the tabs.\n" +
+                        (if (appCount > 0) "• Your $appCount blocked app${if (appCount == 1) "" else "s"} can be opened again, unless app blocking is on.\n" else "") +
+                        "• Adult sites and your blocked sites can be opened until you turn on the web filter.\n\n" +
+                        "To use Strict again, you'll need to repeat the computer setup.",
                 confirmLabel = "Remove",
                 destructive = true,
                 onApproved = { releaseTarget = null; releaseDevice() },
@@ -455,38 +441,44 @@ class ProtectionLevelActivity : ScreenActivity() {
                 confirmLabel = "Set password",
                 onConfirm = {
                     showPasswordRequired = false
-                    startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.FLAG_OPEN_DIALOG, SettingsActivity.OPEN_PASSWORD_DIALOG))
+                    startActivity(SettingsActivity.setPasswordIntent(this))
                 },
                 onDismiss = { showPasswordRequired = false }
             )
         }
-        applyErrors?.let { errors ->
+        applyErrors?.let { result ->
             AppSheet(
-                title = "Some protections weren't applied",
+                title = "Some protections aren't on",
                 confirmLabel = "Try again",
                 onConfirm = { applyErrors = null; applyStrict() },
                 onDismiss = { applyErrors = null },
                 dismissLabel = "Close"
-            ) { Text(errors.joinToString("\n\n"), style = MaterialTheme.typography.bodyMedium) }
+            ) {
+                Text(result.problems.joinToString("\n") { "• $it" }, style = MaterialTheme.typography.bodyMedium)
+                Text("If it keeps happening, email us. The email includes technical details that help us fix it.", style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { emailErrors(result) }) { Text("Email us") }
+            }
         }
         dnsPicker.Dialogs()
         if (showStrictConfirm) {
             val changes = buildList {
-                add("• Private DNS is locked to ${DnsProvider.forHost(dnsHost).let { if (it == DnsProvider.CUSTOM) dnsHost else it.title }} on Wi-Fi and mobile data")
-                if (prefConfig.contentFilterEnabled) add("• The on-device VPN web filter is switched off, because the DNS filter replaces it")
-                if (prefConfig.customBlockedSites.isNotEmpty()) add("• Your blocked sites are blocked in Chrome instead of by the web filter")
-                MediaBlock.names(prefConfig.blockedMedia)?.let { add("• Pictures and videos on $it are no longer blocked, because that needs the web filter") }
-                add("• Incognito is removed from Chrome. You can allow it again later in Tab Blocking")
-                add("• Tab blocking keeps closing incognito tabs in other browsers" +
-                        if (coverage?.hasNotificationAccess == false) " once you allow notification access" else "")
-                add("• SafeSearch and YouTube Restricted Mode are forced in Chrome" +
-                        if (prefConfig.forceSafeSearch) ". Other search sites and apps are left to your DNS filter, because forcing them needs the web filter" else "")
-                add("• Apps you block in App Blocking can't be opened at all, and blocking can't be switched off in Android's settings")
-                add("• DNS and VPN settings are locked, and ${AppConstants.APP_NAME} can't be uninstalled")
+                add("• Adult sites are blocked on Wi-Fi and mobile data, and this is locked on")
+                if (prefConfig.customBlockedSites.isNotEmpty()) add("• Your blocked sites are blocked in Chrome only")
+                MediaBlock.names(prefConfig.blockedMedia)?.let { add("• Pictures and videos on $it are no longer hidden") }
+                add("• Incognito is removed from Chrome")
+                add("• Incognito tabs are still closed in other supported browsers" +
+                        if (coverage?.hasNotificationAccess == false) ", once you allow notification access" else "")
+                add("• SafeSearch is always on in Chrome" + if (prefConfig.forceSafeSearch) ", but no longer in other browsers and apps" else "")
+                add("• Blocked apps can't be opened at all")
+                add("• Other VPNs can't be set up, and ${AppConstants.APP_NAME} can't be uninstalled")
             }
             ConfirmSheet(
                 title = "Turn on Strict protection?",
-                message = changes.joinToString("\n") + "\n\nYou can undo all of this with " + (if (prefConfig.changeMethod == ChangeMethod.DELAY) "a delay token." else "your app password."),
+                message = changes.joinToString("\n") + "\n\nYou can undo all of this with " + when (prefConfig.changeMethod) {
+                    ChangeMethod.PASSWORD -> "your app password."
+                    ChangeMethod.DELAY -> "an unlock code."
+                    ChangeMethod.PARTNER -> "a code sent to ${prefConfig.accountabilityPartner}. If that address is wrong, the only other way is a factory reset."
+                },
                 confirmLabel = "Turn on Strict",
                 onConfirm = { showStrictConfirm = false; applyStrict() },
                 onDismiss = { showStrictConfirm = false }

@@ -9,8 +9,8 @@ import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 
 /**
- * One description of how incognito browsing is handled, so Home, Tab Blocking and
- * Protection level all say the same thing.
+ * One description of how incognito browsing is handled, so the Home, Incognito and
+ * Protection level screens all say the same thing.
  *
  * Two mechanisms can be involved:
  *  - Tab blocking (every level): closes incognito tabs using notification access.

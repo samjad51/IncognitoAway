@@ -4,7 +4,7 @@ import { SITE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "What Incognito Away stores on your phone, and what the optional web filter sends to a DNS filter.",
+  description: "What Incognito Away stores on your phone, and what the optional web filter sends to a filter service.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -18,10 +18,14 @@ export default function Privacy() {
           by the Privacy Act 1988 (Cth).
         </p>
         <p><strong>The app has no accounts, ads or analytics, and doesn&rsquo;t send your information to us.</strong></p>
+        <p>
+          When you enter an accountability partner&rsquo;s unlock code, the app downloads our public key to check it. The code and
+          your partner&rsquo;s email address aren&rsquo;t sent.
+        </p>
 
         <h2>What stays on your phone</h2>
         <ul>
-          <li>Your settings, app password, blocked sites and blocked apps.</li>
+          <li>Your settings, app password, accountability partner&rsquo;s email address, blocked sites and blocked apps.</li>
           <li>
             If Activity is on: videos and music played, files downloaded and incognito tabs opened in supported browsers. You can
             delete this record or turn it off.
@@ -31,11 +35,11 @@ export default function Privacy() {
         <h2>What the web filter sends</h2>
         <p>
           The web filter is off until you turn it on. While it&rsquo;s on, the addresses of the websites and services your phone
-          looks up are sent to the DNS filter you choose, so it can block adult sites. The same applies to the locked filter in
+          uses are sent to the filter service you choose, so it can block adult sites. The same applies to the locked filter in
           Strict protection.
         </p>
         <p>
-          The DNS filter doesn&rsquo;t see the pages you view or anything you type into them. It&rsquo;s run by another company,
+          The filter service doesn&rsquo;t see the pages you view or anything you type into them. It&rsquo;s run by another company,
           under its own privacy policy: CleanBrowsing by default, or AdGuard, Control D, Cloudflare or a server you enter.
         </p>
 
@@ -53,6 +57,13 @@ export default function Privacy() {
         <p>
           If you email us, we use your message and address to reply. If you ask for a temporary password, we check the order number
           you enter against our Google Play sales records.
+        </p>
+
+        <h2>Requesting an unlock code</h2>
+        <p>
+          If you request an unlock code on this website, we use the email address you enter to send the code to your accountability
+          partner. The address is also included in the code, and may be kept in our server logs. Only enter the address of someone
+          who has agreed to be your partner.
         </p>
 
         <h2>This website</h2>

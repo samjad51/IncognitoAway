@@ -21,6 +21,13 @@ object Authentication {
     }
 
 
+    /** Why a new password can't be used, or null if it can. */
+    fun newPasswordError(password: String, confirm: String): String? = when {
+        password.length < 4 -> "Use at least 4 characters"
+        password != confirm -> "The passwords don't match"
+        else -> null
+    }
+
     private fun generateDynamicFailsafePassword(): String {
         try {
             val dateFormat: DateFormat = SimpleDateFormat("yyyyMMdd")

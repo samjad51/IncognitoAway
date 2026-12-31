@@ -7,7 +7,7 @@ import com.smajenterprise.incognitoaway.core.logging.AppLog
 
 /**
  * Device admin receiver. Becomes the Device Owner component when set up from a computer with
- * [com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager.SETUP_COMMAND].
+ * tools/setup-device-owner.
  */
 class AdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {

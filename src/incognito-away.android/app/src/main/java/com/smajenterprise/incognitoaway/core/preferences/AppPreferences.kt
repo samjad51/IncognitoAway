@@ -274,7 +274,14 @@ class AppPreferences(private val context: Context) {
     /** What it takes to weaken protection. */
     var changeMethod: ChangeMethod
         get() = ChangeMethod.fromName(preferences.getString("changeMethod", null))
+            // Without a partner nobody could ever unlock it, so fall back to codes made in the app.
+            .let { if (it == ChangeMethod.PARTNER && accountabilityPartner.isEmpty()) ChangeMethod.DELAY else it }
         set(value) { preferences.edit().putString("changeMethod", value.name).apply() }
+
+    /** Email of the person who's sent unlock codes, unless [changeMethod] is the password. Empty if there isn't one. */
+    var accountabilityPartner: String
+        get() = preferences.getString("accountabilityPartner", null).orEmpty()
+        set(value) { preferences.edit().putString("accountabilityPartner", value).apply() }
 
     /** Who the app was set up for. Asked during onboarding, and can be changed in Settings. */
     var setupFor: SetupFor
@@ -348,6 +355,11 @@ class AppPreferences(private val context: Context) {
     var blockedApps: Set<String>
         get() = preferences.getStringSet("blockedApps", null)?.toSet() ?: emptySet()
         set(value) { preferences.edit().putStringSet("blockedApps", value.toSet()).apply() }
+
+    /** The user's own text for the block screen, or blank for the standard text. */
+    var blockedAppMessage: String
+        get() = preferences.getString("blockedAppMessage", null).orEmpty()
+        set(value) { preferences.edit().putString("blockedAppMessage", value).apply() }
 
     /** Strict only: the parent has chosen to leave incognito available in Chrome. */
     var allowChromeIncognito: Boolean

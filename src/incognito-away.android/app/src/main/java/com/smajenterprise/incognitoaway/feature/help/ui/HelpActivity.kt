@@ -1,12 +1,16 @@
 package com.smajenterprise.incognitoaway.feature.help.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +45,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.smajenterprise.incognitoaway.R
 import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
+import com.smajenterprise.incognitoaway.app.navigation.TopLevelDestination
+import com.smajenterprise.incognitoaway.app.navigation.openTab
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.EmptyState
@@ -50,49 +57,87 @@ import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.colors
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.feature.activitylog.ui.LogViewActivity
 import com.smajenterprise.incognitoaway.feature.help.domain.Faq
+import com.smajenterprise.incognitoaway.feature.help.domain.FaqGroup
+import com.smajenterprise.incognitoaway.feature.help.domain.FaqLink
 import com.smajenterprise.incognitoaway.feature.protection.ui.StrictFeature
+import com.smajenterprise.incognitoaway.feature.settings.ui.SettingsActivity
 
 class HelpActivity : ScreenActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val faqs = buildFaqList()
+        val groups = buildFaqGroups()
 
         setContent {
             IncognitoAwayTheme {
                 AppScaffold(activity = this, title = "Help & FAQ", snackbarHostState = snackbarHostState) {
-                    HelpScreen(faqs)
+                    HelpScreen(groups)
                 }
             }
         }
     }
 
-    private fun buildFaqList(): List<Faq> {
-        val res = resources
-        return listOf(
-            Faq(res.getString(R.string.why_notification_access_question), res.getString(R.string.why_notification_access_answer)),
-            Faq(res.getString(R.string.privacy_question), res.getString(R.string.privacy_answer)),
-            Faq(res.getString(R.string.delay_token_question), res.getString(R.string.delay_token_answer)),
-            Faq(res.getString(R.string.activity_logging_question), res.getString(R.string.activity_logging_answer)),
-            Faq(res.getString(R.string.supported_browsers_question), res.getString(R.string.supported_browsers_answer)),
-            Faq(res.getString(R.string.additional_browsers_question), res.getString(R.string.additional_browsers_answer)),
-            Faq(res.getString(R.string.make_app_impenetrable_question), res.getString(R.string.make_app_impenetrable_answer)),
-            Faq(res.getString(R.string.block_sites_apps_question), res.getString(R.string.block_sites_apps_answer)),
-            Faq(res.getString(R.string.accessibility_access_question), res.getString(R.string.accessibility_access_answer)),
-            Faq(res.getString(R.string.filter_restart_question), res.getString(R.string.filter_restart_answer)),
-            *StrictFeature.faqs(this).toTypedArray(),
-            Faq(res.getString(R.string.app_still_not_work_question), res.getString(R.string.app_still_not_work_answer))
+    private fun buildFaqGroups(): List<FaqGroup> {
+        val home = tabLink("Open Home", TopLevelDestination.HOME)
+        val incognito = tabLink("Open Incognito", TopLevelDestination.BLOCKING)
+        val websites = tabLink("Open Websites", TopLevelDestination.FILTER)
+        val apps = tabLink("Open Apps", TopLevelDestination.APPS)
+        val activity = FaqLink("Open Activity") { it.startActivity(Intent(it, LogViewActivity::class.java)) }
+        val settings = FaqLink("Open Settings") { it.startActivity(Intent(it, SettingsActivity::class.java)) }
+
+        return listOfNotNull(
+            FaqGroup(
+                "Something isn't working", listOf(
+                    faq(R.string.app_still_not_work_question, R.string.app_still_not_work_answer, home, incognito),
+                    faq(R.string.filter_restart_question, R.string.filter_restart_answer, websites),
+                    faq(R.string.forgot_password_question, R.string.forgot_password_answer),
+                    faq(R.string.hidden_icon_question, R.string.hidden_icon_answer, settings)
+                )
+            ),
+            FaqGroup(
+                "Browsers and activity", listOf(
+                    faq(R.string.supported_browsers_question, R.string.supported_browsers_answer, apps),
+                    faq(R.string.additional_browsers_question, R.string.additional_browsers_answer, apps),
+                    faq(R.string.activity_logging_question, R.string.activity_logging_answer, activity)
+                )
+            ),
+            FaqGroup(
+                "Blocking sites and apps", listOf(
+                    faq(R.string.block_sites_apps_question, R.string.block_sites_apps_answer, websites, apps),
+                    faq(R.string.other_vpn_question, R.string.other_vpn_answer)
+                )
+            ),
+            FaqGroup(
+                "Keeping protection on", listOf(
+                    faq(R.string.make_app_impenetrable_question, R.string.make_app_impenetrable_answer, settings),
+                    faq(R.string.delay_token_question, R.string.delay_token_answer, settings)
+                )
+            ),
+            StrictFeature.faqs(this).takeIf { it.isNotEmpty() }?.let { FaqGroup("Strict protection", it) },
+            FaqGroup(
+                "Privacy and permissions", listOf(
+                    faq(R.string.why_notification_access_question, R.string.why_notification_access_answer),
+                    faq(R.string.privacy_question, R.string.privacy_answer, activity),
+                    faq(R.string.accessibility_access_question, R.string.accessibility_access_answer)
+                )
+            )
         )
     }
 
+    private fun faq(@StringRes question: Int, @StringRes answer: Int, vararg links: FaqLink) =
+        Faq(getString(question), getString(answer), links.toList())
+
+    private fun tabLink(label: String, to: TopLevelDestination) = FaqLink(label) { openTab(it, to) }
+
     @Composable
-    private fun HelpScreen(faqs: List<Faq>) {
+    private fun HelpScreen(groups: List<FaqGroup>) {
         var query by rememberSaveable { mutableStateOf("") }
         val results = remember(query) {
-            if (query.isBlank()) faqs
-            else faqs.filter {
-                (it.question ?: "").contains(query, ignoreCase = true) || (it.answer ?: "").contains(query, ignoreCase = true)
-            }
+            if (query.isBlank()) groups
+            else groups.map { group ->
+                FaqGroup(group.title, group.items.filter { it.question.contains(query, ignoreCase = true) || it.answer.contains(query, ignoreCase = true) })
+            }.filter { it.items.isNotEmpty() }
         }
 
         LazyColumn(
@@ -129,7 +174,10 @@ class HelpActivity : ScreenActivity() {
                 }
             }
 
-            items(results, key = { it.question ?: "" }) { faq -> FaqItem(faq, highlight = query.isNotBlank()) }
+            results.forEach { group ->
+                item(key = "group-${group.title}") { SectionHeader(group.title) }
+                items(group.items, key = { it.question }) { faq -> FaqItem(faq, highlight = query.isNotBlank()) }
+            }
 
             item {
                 SectionHeader("Still need help?")
@@ -147,6 +195,7 @@ class HelpActivity : ScreenActivity() {
         }
     }
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun FaqItem(faq: Faq, highlight: Boolean) {
         var expanded by rememberSaveable(faq.question) { mutableStateOf(false) }
@@ -166,16 +215,21 @@ class HelpActivity : ScreenActivity() {
                     .padding(Spacing.lg)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(faq.question ?: "", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(faq.question, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.rotate(rotation))
                 }
                 if (open) {
                     Text(
-                        faq.answer ?: "",
+                        faq.answer,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = Spacing.sm)
                     )
+                    if (faq.links.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.padding(top = Spacing.sm)) {
+                            faq.links.forEach { link -> OutlinedButton(onClick = { link.open(this@HelpActivity) }) { Text(link.label) } }
+                        }
+                    }
                 }
             }
         }

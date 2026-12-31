@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Apps
@@ -53,15 +54,16 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.lifecycleScope
 import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
 import com.smajenterprise.incognitoaway.app.navigation.TopLevelDestination
-import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
+import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.GroupDivider
 import com.smajenterprise.incognitoaway.core.ui.components.HeroButton
 import com.smajenterprise.incognitoaway.core.ui.components.IconBadge
 import com.smajenterprise.incognitoaway.core.ui.components.InfoBanner
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
+import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.StatusHero
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
@@ -87,6 +89,10 @@ import kotlinx.coroutines.launch
  */
 class BlockedAppsActivity : ScreenActivity() {
 
+    private companion object {
+        const val MAX_MESSAGE_LENGTH = 120
+    }
+
     /** One row: a popular app (possibly several package names) or one installed app. */
     private data class AppEntry(
         val key: String,
@@ -98,7 +104,7 @@ class BlockedAppsActivity : ScreenActivity() {
 
     private lateinit var prefConfig: AppPreferences
     private lateinit var dom: DeviceOwnerManager
-    private val gate = ChangeGate(this)
+    private val gate = ChangeGate()
 
     private var isDeviceOwner by mutableStateOf(true)
     /** Basic only. */
@@ -110,6 +116,8 @@ class BlockedAppsActivity : ScreenActivity() {
     private var blocked by mutableStateOf(emptySet<String>())
     private var popular by mutableStateOf(emptyList<AppEntry>())
     private var others by mutableStateOf<List<AppEntry>?>(null) // null while loading
+    private var blockMessage by mutableStateOf("")
+    private var editingMessage by mutableStateOf(false)
     private var toUnblock by mutableStateOf<AppEntry?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -130,6 +138,7 @@ class BlockedAppsActivity : ScreenActivity() {
                 }
                 toUnblock?.let { entry -> UnblockSheet(entry) }
                 gate.Dialog()
+                if (editingMessage) BlockMessageSheet()
                 if (showAccessDialog) {
                     AccessibilityAccessSheet(
                         onAgree = { showAccessDialog = false; triedSettings = true; openAccessibilitySettings(this) },
@@ -152,6 +161,7 @@ class BlockedAppsActivity : ScreenActivity() {
         isDeviceOwner = dom.isDeviceOwner()
         hasNotificationAccess = prefConfig.checkAppHasNotificationAccess(applicationContext)
         blocked = prefConfig.blockedApps
+        blockMessage = prefConfig.blockedAppMessage
         status = AppBlocking.status(applicationContext, prefConfig)
     }
 
@@ -201,8 +211,14 @@ class BlockedAppsActivity : ScreenActivity() {
 
     private fun onToggle(entry: AppEntry, block: Boolean) {
         if (block) {
+            val first = blocked.isEmpty()
             val failed = dom.setAppsBlocked(entry.packages, true)
             refresh()
+            // The switch turns on either way, so make sure people know that it does nothing without access.
+            if (first && failed.isEmpty() && !blockingActive) {
+                showAccessDialog = true
+                return
+            }
             showMessage(
                 when {
                     failed.isNotEmpty() -> "${entry.title} can't be blocked, because the phone needs it"
@@ -253,6 +269,16 @@ class BlockedAppsActivity : ScreenActivity() {
                 }
             } else {
                 item { Gap { BasicHero() } }
+                item {
+                    SettingsGroup {
+                        SettingsRow(
+                            icon = Icons.Default.ChatBubbleOutline,
+                            title = "Block screen message",
+                            summary = if (blockMessage.isBlank()) "Write your own, such as \"Go for a walk instead\"" else "\"$blockMessage\"",
+                            onClick = { editingMessage = true }
+                        )
+                    }
+                }
                 if (triedSettings && status != AppBlockingStatus.ON && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     item {
                         Gap {
@@ -413,6 +439,32 @@ class BlockedAppsActivity : ScreenActivity() {
                 else "You've chosen $count to block. Turn on app blocking to start.",
                 tone = if (blocked.isEmpty()) Tone.NEUTRAL else Tone.WARNING
             ) { turnOn() }
+        }
+    }
+
+    @Composable
+    private fun BlockMessageSheet() {
+        var text by rememberSaveable { mutableStateOf(blockMessage) }
+        AppSheet(
+            title = "Block screen message",
+            confirmLabel = "Save",
+            onConfirm = {
+                prefConfig.blockedAppMessage = text.trim()
+                editingMessage = false
+                refresh()
+                showMessage("Message saved")
+            },
+            onDismiss = { editingMessage = false }
+        ) {
+            Text("Shown when someone opens a blocked app. Leave it empty to use the standard message.", style = MaterialTheme.typography.bodyMedium)
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.take(MAX_MESSAGE_LENGTH) },
+                label = { Text("Message") },
+                placeholder = { Text("Go for a walk instead") },
+                maxLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 

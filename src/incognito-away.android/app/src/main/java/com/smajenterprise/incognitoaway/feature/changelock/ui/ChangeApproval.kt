@@ -21,24 +21,35 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ChangeMethod
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
+import com.smajenterprise.incognitoaway.core.ui.components.Links
 import com.smajenterprise.incognitoaway.core.ui.components.PasswordPromptSheet
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.feature.changelock.domain.DelayToken
 import com.smajenterprise.incognitoaway.feature.changelock.domain.DelayTokens
+import com.smajenterprise.incognitoaway.feature.changelock.domain.PartnerToken
+import com.smajenterprise.incognitoaway.feature.changelock.domain.PartnerTokens
+import com.smajenterprise.incognitoaway.feature.settings.ui.SettingsActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * Asks for whatever the user has chosen to need before protection is weakened: a delay token, the app
+ * Asks for whatever the user has chosen to need before protection is weakened: an unlock code, the app
  * password, or just a confirmation if there's no password. Use it for every change that weakens protection.
+ *
+ * @param offerPassword without a password, also suggest setting one.
  */
 @Composable
 fun ApproveChangeSheet(
@@ -46,12 +57,14 @@ fun ApproveChangeSheet(
     message: String,
     confirmLabel: String,
     destructive: Boolean = false,
+    offerPassword: Boolean = true,
     onApproved: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val prefs = AppPreferences(LocalContext.current.applicationContext)
+    val context = LocalContext.current
+    val prefs = AppPreferences(context.applicationContext)
     when {
-        prefs.changeMethod == ChangeMethod.DELAY -> DelayTokenPrompt(title, message, confirmLabel, destructive, onApproved, onDismiss)
+        prefs.changeMethod.needsCode -> UnlockCodePrompt(title, message, confirmLabel, destructive, onApproved, onDismiss)
         prefs.appPasswordExists() -> PasswordPromptSheet(
             title = title,
             message = message,
@@ -60,24 +73,27 @@ fun ApproveChangeSheet(
             onSubmit = { input -> Authentication.validatePassword(prefs.appPassword, input).also { ok -> if (ok) onApproved() } },
             onDismiss = onDismiss
         )
-        else -> ConfirmSheet(title, message, confirmLabel, destructive, onConfirm = onApproved, onDismiss = onDismiss)
+        else -> AppSheet(title, confirmLabel, onConfirm = onApproved, onDismiss = onDismiss, destructive = destructive) {
+            Text(message, style = MaterialTheme.typography.bodyMedium)
+            if (offerPassword) {
+                Text("Anyone using this phone can do this. An app password stops that.", style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { onDismiss(); context.startActivity(SettingsActivity.setPasswordIntent(context)) }) { Text("Set an app password") }
+            }
+        }
     }
 }
 
 /**
- * For changes that need no confirmation when there's nothing protecting them. If there's an app password or the
- * 3-day delay is on, they always need it, even if the password was just used to open the app. Show [Dialog] in
- * the screen's content.
+ * Holds a change that weakens protection until it's approved. If there's an app password or unlock codes are on,
+ * it's always needed, even if the password was just used to open the app. Show [Dialog] in the screen's content.
  */
-class ChangeGate(private val activity: Activity) {
+class ChangeGate {
     private class Request(val title: String, val message: String, val confirmLabel: String, val action: () -> Unit)
 
     private var request by mutableStateOf<Request?>(null)
 
     fun weaken(title: String, message: String, confirmLabel: String, action: () -> Unit) {
-        val prefs = AppPreferences(activity.applicationContext)
-        if (prefs.changeMethod == ChangeMethod.DELAY || prefs.appPasswordExists()) request = Request(title, message, confirmLabel, action)
-        else action()
+        request = Request(title, message, confirmLabel, action)
     }
 
     @Composable
@@ -93,7 +109,7 @@ class ChangeGate(private val activity: Activity) {
 }
 
 @Composable
-private fun DelayTokenPrompt(
+private fun UnlockCodePrompt(
     title: String,
     message: String,
     confirmLabel: String,
@@ -105,38 +121,85 @@ private fun DelayTokenPrompt(
     var token by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val partner = remember { AppPreferences(context.applicationContext).accountabilityPartner }
+    val partnerOnly = remember { AppPreferences(context.applicationContext).changeMethod == ChangeMethod.PARTNER }
 
     if (creating) {
         CreateTokenSheet(onDismiss = { creating = false })
         return
     }
     fun submit() {
-        error = when (val result = DelayTokens(context.applicationContext).check(token)) {
-            DelayToken.Result.Valid -> null
-            is DelayToken.Result.NotYet -> "This code isn't ready yet. Try again from ${dateTime(context, result.readyAt)}."
-            DelayToken.Result.Expired -> "This code has expired. Create a new one and wait 3 days."
-            DelayToken.Result.Invalid -> "That code isn't right. Check that you copied all of it, and that you created it on this phone."
-            DelayToken.Result.ClockNotAutomatic -> CLOCK_MESSAGE
+        val app = context.applicationContext
+        if (!PartnerToken.matches(token)) {
+            if (partnerOnly) {
+                error = "Only a code from your accountability partner works. Check that you copied all of it."
+                return
+            }
+            error = delayTokenError(context, DelayTokens(app).check(token))
+            if (error == null) onApproved()
+            return
         }
-        if (error == null) onApproved()
+        checking = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { PartnerTokens(app).check(token) }
+            checking = false
+            error = partnerTokenError(result)
+            if (error == null) onApproved()
+        }
     }
-    AppSheet(title, confirmLabel, ::submit, onDismiss, confirmEnabled = token.isNotBlank(), destructive = destructive) {
+    AppSheet(title, if (checking) "Checking…" else confirmLabel, ::submit, onDismiss, confirmEnabled = token.isNotBlank() && !checking, destructive = destructive) {
                 Text(message, style = MaterialTheme.typography.bodyMedium)
-                Text("Paste an unlock code you created at least 3 days ago.", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    when {
+                        partnerOnly -> "Paste a code from your accountability partner."
+                        partner.isNotEmpty() -> "Paste a code from your accountability partner, or one you created at least 3 days ago."
+                        else -> "Paste an unlock code you created at least 3 days ago."
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
                 OutlinedTextField(
                     value = token,
                     onValueChange = { token = it; error = null },
                     label = { Text("Unlock code") },
+                    enabled = !checking,
                     maxLines = 3,
                     isError = error != null,
                     supportingText = error?.let { { Text(it) } },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    TextButton(onClick = { token = clipboardText(context) ?: token; error = null }) { Text("Paste") }
-                    TextButton(onClick = { creating = true }) { Text("Create a code") }
+                    TextButton(onClick = { token = clipboardText(context) ?: token; error = null }, enabled = !checking) { Text("Paste") }
+                    if (!partnerOnly) TextButton(onClick = { creating = true }, enabled = !checking) { Text("Create a code") }
+                }
+                if (partner.isNotEmpty()) {
+                    Text("To request a code, enter your partner's email on our website exactly as it's saved here: $partner", style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = {
+                        val opened = (context as? Activity)?.let { Links.open(it, AppConstants.REQUEST_UNLOCK_CODE_WEBSITE) } ?: false
+                        if (!opened) error = "No browser found. Visit ${AppConstants.REQUEST_UNLOCK_CODE_WEBSITE}"
+                    }) { Text("Request a code from your partner") }
                 }
     }
+}
+
+/** Null if the code works. */
+private fun delayTokenError(context: Context, result: DelayToken.Result): String? = when (result) {
+    DelayToken.Result.Valid -> null
+    is DelayToken.Result.NotYet -> "This code isn't ready yet. Try again from ${dateTime(context, result.readyAt)}."
+    DelayToken.Result.Expired -> "This code has expired. Create a new one and wait 3 days."
+    DelayToken.Result.Invalid -> "That code isn't right. Check that you copied all of it. If you created it in the app, it only works on the same phone."
+    DelayToken.Result.ClockNotAutomatic -> CLOCK_MESSAGE
+}
+
+/** Null if the code works. */
+private fun partnerTokenError(result: PartnerToken.Result): String? = when (result) {
+    PartnerToken.Result.Valid -> null
+    PartnerToken.Result.Expired -> "This code has expired. Request a new one."
+    PartnerToken.Result.Invalid -> "That code isn't right. Check that you copied all of it."
+    PartnerToken.Result.WrongPartner -> "This code was sent to a different email from the accountability partner in Settings."
+    PartnerToken.Result.NoPartner -> "This code is from an accountability partner, but you haven't added one in Settings."
+    PartnerToken.Result.ClockNotAutomatic -> CLOCK_MESSAGE
 }
 
 /** Creates a token and offers to copy or share it. The app doesn't keep it. */

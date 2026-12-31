@@ -11,6 +11,10 @@ object AppConstants {
     const val DEV_WEBSITE: String = "http://www.smajenterprise.com"
     const val APP_PLAYSTORE_URL: String =
         "https://play.google.com/store/apps/details?id=com.smajenterprise.incognitoaway"
+    const val WEBSITE: String = "https://incognitoaway.com"
+    /** Sends an unlock code to the accountability partner. */
+    const val REQUEST_UNLOCK_CODE_WEBSITE: String = "$WEBSITE/request-unlock-code"
+    const val UNLOCK_KEYS_URL: String = "$WEBSITE/api/jwks"
     /** Play flavour only: explains Strict mode, which that build doesn't have. */
     const val STRICT_MODE_WEBSITE: String =
         "https://incognitoaway.com/strict-mode?ei=com.smajenterprise.incognitoaway"

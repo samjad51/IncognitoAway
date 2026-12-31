@@ -22,9 +22,9 @@ const FEATURES = [
     title: "Web filtering",
     intro: "Blocks adult sites in every app and browser, on Wi-Fi and mobile data.",
     points: [
-      ["Your blocked sites", "Add any website. Its subdomains are blocked too."],
+      ["Your blocked sites", "Add any website. The whole site is blocked."],
       ["Choice of filter", "Adult content only, or add ads, drugs, or VPN and proxy sites. You can also use your own NextDNS or Control D profile."],
-      ["SafeSearch", "Force it on Google, Bing, YouTube, DuckDuckGo, Brave Search and Yandex."],
+      ["SafeSearch", "Keep it on in Google, Bing, YouTube, DuckDuckGo, Brave Search and Yandex."],
       ["Pictures and videos", "Hide media on Reddit and X while posts and replies keep working."],
     ],
   },
@@ -34,6 +34,7 @@ const FEATURES = [
     points: [
       ["Popular apps first", "TikTok, Reddit, Instagram, Snapchat, Discord and others are listed at the top."],
       ["Stays blocked", "Updating or reinstalling an app doesn’t unblock it."],
+      ["Your own message", "Write what the block screen says, such as “Go for a walk instead”."],
     ],
   },
   {
@@ -46,10 +47,11 @@ const FEATURES = [
   },
   {
     title: "Staying on",
-    intro: "Adding protection is instant. Weakening it takes more.",
+    intro: "Adding protection is instant. Disabling it takes more.",
     points: [
       ["App password", "Needed to turn anything off or unblock it."],
-      ["3-day delay", "Swap the password for a token that only starts working three days after you create it."],
+      ["3-day delay", "Swap the password for an unlock code that only starts working three days after you create it."],
+      ["Accountability partner", "Someone you trust gets your unlock codes and decides whether to share them. You can make theirs the only codes that work."],
       ["Protection alerts", "A notification on the phone if something stops working."],
     ],
   },
@@ -84,7 +86,7 @@ export default function Features() {
             {BROWSERS.map((b) => <li key={b}>{b}</li>)}
           </ul>
           <p className="mt-6">
-            The web filter works in every browser. If you&rsquo;re setting up a child&rsquo;s phone, use App Blocking to block
+            The web filter works in every browser. If you&rsquo;re setting up a child&rsquo;s phone, use the Apps screen to block
             browsers that aren&rsquo;t on this list.
           </p>
           <MoreLink href="/strict-mode">Lock it all in place with Strict</MoreLink>

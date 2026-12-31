@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ButtonLink, Container, MoreLink, PageHeader } from "@/components/ui";
 import { STRICT_EMAIL_URL } from "@/content/site";
 
-// The Google Play version of the app links here ("Upgrade to Strict mode"), so this path must not change.
+// The Google Play version of the app links here ("Get Strict protection"), so this path must not change.
 export const metadata: Metadata = {
   title: "Strict protection",
   description: "Lock the adult filter, remove incognito from Chrome and stop Incognito Away being uninstalled.",
@@ -12,10 +12,10 @@ export const metadata: Metadata = {
 const COMPARISON = [
   ["Incognito in Chrome", "Tabs are closed when they open", "Removed from Chrome’s menu"],
   ["Incognito in other supported browsers", "Tabs are closed when they open", "Tabs are closed when they open"],
-  ["Adult filter", "Can be turned off in Android’s settings", "Locked, along with DNS and VPN settings"],
+  ["Adult filter", "Can be turned off in Android’s settings", "Locked on, and other VPNs can’t be set up"],
   ["Your blocked sites", "Blocked in every app and browser", "Blocked in Chrome"],
   ["Blocked apps", "Covered by a block screen", "Can’t be opened at all"],
-  ["SafeSearch", "Optional, on six search sites", "Forced on Google and YouTube in Chrome"],
+  ["SafeSearch", "Optional, on six search sites", "Always on for Google and YouTube in Chrome"],
   ["Hide pictures and videos on Reddit and X", "Yes", "No"],
   ["Uninstalling", "Can be uninstalled", "Blocked"],
   ["Needs", "Android 6.0 or later", "Android 10 or later, and a computer for setup"],
@@ -91,7 +91,7 @@ export default function StrictMode() {
         <section className="mb-24 rounded-tile border border-line p-7 sm:p-12">
           <h2 className="headline-md">Before you commit</h2>
           <p className="mt-4 text-mist">
-            You can remove Strict at any time under Protection level, with your app password or a delay token. After that, the
+            You can remove Strict at any time under Protection level, with your app password or an unlock code. After that, the
             app uninstalls normally. If you lose the password and can&rsquo;t recover it, the only other way out is a factory
             reset, so keep it somewhere safe.
           </p>

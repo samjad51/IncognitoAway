@@ -54,7 +54,7 @@ export default function Home() {
                   ["Adult websites", "Blocked"],
                   ["reddit.com", "Blocked"],
                   ["Pictures and videos on X", "Hidden"],
-                  ["SafeSearch", "Forced"],
+                  ["SafeSearch", "On"],
                 ].map(([name, state]) => (
                   <li key={name} className="flex justify-between gap-4 py-3.5">
                     <span>{name}</span>
@@ -92,11 +92,11 @@ export default function Home() {
             <div>
               <h3 className="headline-md">For yourself</h3>
               <p className="mt-4 text-mist">
-                Some decisions are easier to make ahead of time. Turn on the 3&#8209;day delay, and weakening your protection takes a
-                token you created three days earlier.
+                Some decisions are easier to make ahead of time. Turn on the 3&#8209;day delay, and disabling protection takes an
+                unlock code you created three days earlier.
               </p>
               <p className="mt-4 text-mist">
-                Adding protection is always instant. By the time a token works, the moment has usually passed.
+                Adding protection is always instant. By the time a code works, the moment has usually passed.
               </p>
             </div>
           </div>
@@ -125,7 +125,7 @@ export default function Home() {
               Only notifications from supported browsers are checked.
             </p>
             <p className="mt-4">
-              The web filter is optional. When it&rsquo;s on, website lookups go to the DNS filter you choose, which never sees
+              The web filter is optional. When it&rsquo;s on, website addresses are checked by the filter service you choose, which never sees
               the pages you view or what you type.
             </p>
             <div className="mt-2"><MoreLink href="/privacy">Read the privacy policy</MoreLink></div>

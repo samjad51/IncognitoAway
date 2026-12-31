@@ -23,10 +23,10 @@ export function PhoneFrame({ children, label }: { children: ReactNode; label: st
 }
 
 const ROWS = [
-  ["Tab blocking", "Incognito tabs are closed automatically"],
-  ["Web filter", "Blocking adult sites and 2 sites you chose"],
-  ["App blocking", "3 apps covered by a block screen"],
-  ["Activity", "Keeping history on media, downloads and incognito tabs"],
+  ["Incognito", "Incognito tabs are closed automatically"],
+  ["Websites", "Blocking adult sites and 2 sites you chose"],
+  ["Apps", "3 apps blocked"],
+  ["Activity", "Recording videos, music, downloads and incognito tabs"],
 ];
 
 /** The app's home screen, redrawn from its dark theme. */
@@ -41,7 +41,7 @@ export function HomeScreen() {
         <p className="text-[0.7rem] font-medium text-white/80">Protection</p>
         <p className="mt-10 text-2xl font-bold">Basics covered</p>
         <p className="mt-1.5 text-xs leading-snug text-white/80">
-          Incognito tabs are closed. Web filter is enabled. App blocking is enabled.
+          Incognito tabs are closed. Web filter is on. App blocking is on.
         </p>
       </div>
       <div className="mx-3 mt-3 rounded-3xl bg-[#222024] px-4">

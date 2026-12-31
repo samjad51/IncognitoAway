@@ -51,7 +51,6 @@ import com.smajenterprise.incognitoaway.app.navigation.TopLevelDestination
 import com.smajenterprise.incognitoaway.app.navigation.openTab
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
-import com.smajenterprise.incognitoaway.core.model.ChangeMethod
 import com.smajenterprise.incognitoaway.core.model.DnsProvider
 import com.smajenterprise.incognitoaway.core.model.MediaBlock
 import com.smajenterprise.incognitoaway.core.model.ProtectionLevel
@@ -102,7 +101,7 @@ import kotlinx.coroutines.launch
 class DashboardActivity : ScreenActivity() {
     private lateinit var prefConfig: AppPreferences
 
-    /** Something the user should do. Shown as a banner with a one-tap fix. */
+    /** Something the user should do. Shown as a banner with a one-tap fix. Neutral ones are only suggestions. */
     private data class Issue(
         val icon: ImageVector,
         val title: String,
@@ -128,6 +127,10 @@ class DashboardActivity : ScreenActivity() {
         val webFilterOn: Boolean = false,
         val appBlockingOn: Boolean = false
     )
+
+    private companion object {
+        const val MAX_SUGGESTIONS = 2
+    }
 
     private var state by mutableStateOf(HomeState())
     private var filterWatcher: Job? = null
@@ -221,6 +224,17 @@ class DashboardActivity : ScreenActivity() {
                 showMessage("Tab blocking is on")
             }
         }
+        // Suggestions, most useful first.
+        // With unlock codes, changes to your own phone are already held back without a password.
+        if (!prefConfig.appPasswordExists() && !(prefConfig.changeMethod.needsCode && prefConfig.setupFor == SetupFor.SELF)) {
+            issues += Issue(
+                Icons.Default.Key, "Set an app password",
+                "Recommended. Stops other people changing settings in this app.",
+                Tone.NEUTRAL, "Set password"
+            ) {
+                startActivity(SettingsActivity.setPasswordIntent(this))
+            }
+        }
         coverage.unconfirmedNames?.let { names ->
             issues += Issue(
                 Icons.Default.Block, "Test tab blocking",
@@ -247,17 +261,6 @@ class DashboardActivity : ScreenActivity() {
                 else openAppNotificationSettings(this, packageName)
             }
         }
-        // With the delay, changes to your own phone are already held back without a password.
-        if (!prefConfig.appPasswordExists() && !(prefConfig.changeMethod == ChangeMethod.DELAY && prefConfig.setupFor == SetupFor.SELF)) {
-            issues += Issue(
-                Icons.Default.Key, "Set an app password",
-                "Recommended. Stops other people changing settings in this app.",
-                Tone.NEUTRAL, "Set password"
-            ) {
-                startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.FLAG_OPEN_DIALOG, SettingsActivity.OPEN_PASSWORD_DIALOG))
-            }
-        }
-
         val chrome = coverage.chromeSummary
         val tabBlocking = when {
             !coverage.tabBlockingWorking && chrome != null ->
@@ -392,18 +395,16 @@ class DashboardActivity : ScreenActivity() {
                 )
             }
 
-            if (s.issues.isNotEmpty()) {
+            if (blocking.isNotEmpty()) {
                 SectionHeader("Needs attention")
-                s.issues.forEach { issue ->
-                    InfoBanner(
-                        icon = issue.icon,
-                        title = issue.title,
-                        message = issue.message,
-                        tone = issue.tone,
-                        actionLabel = issue.actionLabel,
-                        onAction = issue.action
-                    )
-                }
+                blocking.forEach { IssueBanner(it) }
+            }
+
+            // The rest come back as these are done, so the list never looks like a chore.
+            val suggestions = (s.issues - blocking.toSet()).take(MAX_SUGGESTIONS)
+            if (suggestions.isNotEmpty()) {
+                SectionHeader("Suggestions")
+                suggestions.forEach { IssueBanner(it) }
             }
 
             if (BuildConfig.STRICT_MODE) {
@@ -444,6 +445,18 @@ class DashboardActivity : ScreenActivity() {
                 )
             }
         }
+    }
+
+    @Composable
+    private fun IssueBanner(issue: Issue) {
+        InfoBanner(
+            icon = issue.icon,
+            title = issue.title,
+            message = issue.message,
+            tone = issue.tone,
+            actionLabel = issue.actionLabel,
+            onAction = issue.action
+        )
     }
 
     /** Basic is working, but it can be switched off on the phone, so it doesn't claim full protection. */

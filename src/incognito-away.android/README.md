@@ -91,7 +91,7 @@ feature/
 ├── health/               Checks protection is working, and alerts
 ├── help/                 Help and FAQ
 ├── onboarding/           First-run setup
-├── protection/           What each protection level does, and the DNS filter picker
+├── protection/           What each protection level does, and the filter type picker
 ├── settings/             Settings screen
 ├── tabblocking/          Closes incognito tabs
 └── webfilter/            Website filter, using an on-device VPN

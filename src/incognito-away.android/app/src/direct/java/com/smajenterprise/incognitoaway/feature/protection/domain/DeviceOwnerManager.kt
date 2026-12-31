@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
 import androidx.annotation.WorkerThread
-import com.smajenterprise.incognitoaway.BuildConfig
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
@@ -31,9 +30,12 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
     @SuppressLint("NewApi")
     @WorkerThread
     override fun applyStrictPolicies(): StrictResult {
-        val errors = mutableListOf<String>()
-        if (!isStrictSupported()) return StrictResult(false, listOf("Strict mode requires Android 10 or later."))
-        if (!isDeviceOwner()) return StrictResult(false, listOf("Incognito Away is not the Device Owner."))
+        if (!isStrictSupported()) return StrictResult(false, listOf("Strict protection needs Android 10 or later."))
+        if (!isDeviceOwner()) return StrictResult(false, listOf("The computer setup isn't finished yet."))
+
+        val problems = mutableSetOf<String>() // several details can be the same problem to the user
+        val details = mutableListOf<String>()
+        fun failed(problem: String, detail: String) { problems += problem; details += detail }
 
         // The VPN filter is replaced by Private DNS at this level.
         val prefConfig = AppPreferences(context)
@@ -42,29 +44,25 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
             ContentFilterVpnService.stop(context)
         }
 
-        try {
-            setPrivateDns(prefConfig.dnsFilterHost)?.let { errors.add(it) }
-        } catch (e: Exception) {
-            errors.add("Could not set Private DNS: ${e.message}")
-        }
+        setPrivateDns(prefConfig.dnsFilterHost)?.let { failed("Adult sites aren't blocked. ${it.message}", it.detail) }
 
-        for (restriction in STRICT_RESTRICTIONS) {
+        for ((restriction, problem) in STRICT_RESTRICTIONS) {
             runCatching { dpm.addUserRestriction(admin, restriction) }
-                .onFailure { errors.add("Could not apply $restriction: ${it.message}") }
+                .onFailure { failed(problem, "$restriction: ${it.message}") }
         }
 
         for (pkg in chromePackages()) {
             runCatching { dpm.setApplicationRestrictions(admin, pkg, chromePolicyBundle()) }
-                .onFailure { errors.add("Could not apply Chrome policy to $pkg: ${it.message}") }
+                .onFailure { failed("Chrome's incognito and SafeSearch settings weren't changed.", "Chrome policy for $pkg: ${it.message}") }
         }
 
         runCatching { dpm.setUninstallBlocked(admin, context.packageName, true) }
-            .onFailure { errors.add("Could not block uninstall: ${it.message}") }
+            .onFailure { failed("This app can still be uninstalled.", "Uninstall block: ${it.message}") }
 
         enforceBlockedApps()
 
-        errors.forEach { AppLog.w(TAG, it) }
-        return StrictResult(errors.isEmpty(), errors)
+        details.forEach { AppLog.w(TAG, it) }
+        return StrictResult(problems.isEmpty(), problems.toList(), details)
     }
 
     @SuppressLint("NewApi")
@@ -163,25 +161,29 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
         val error = setPrivateDns(host)
         if (error != null) {
             setPrivateDns(prefConfig.dnsFilterHost) // keep the device filtered
-            return error
+            AppLog.w(TAG, error.detail)
+            return error.message
         }
         prefConfig.dnsFilterHost = host
         AppLog.i(TAG, "Strict DNS changed to $host")
         return null
     }
 
-    /** Returns null on success, otherwise a message for the user. */
+    /** [message] is for the user, [detail] for logs and support emails. */
+    private class DnsError(val message: String, val detail: String)
+
+    /** Returns null on success. */
     @SuppressLint("NewApi")
     @WorkerThread
-    private fun setPrivateDns(host: String): String? = try {
+    private fun setPrivateDns(host: String): DnsError? = try {
         when (val result = dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, host)) {
             DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR -> null
             DevicePolicyManager.PRIVATE_DNS_SET_ERROR_HOST_NOT_SERVING ->
-                "$host didn't respond as a DNS-over-TLS server. Check the address and your internet connection."
-            else -> "Could not set Private DNS (error $result)."
+                DnsError("We couldn't connect to $host. Check the address and your internet connection.", "Private DNS: $host isn't serving")
+            else -> DnsError("The filter couldn't be turned on. Please try again.", "Private DNS: error $result")
         }
     } catch (e: Exception) {
-        "Could not set Private DNS: ${e.message}"
+        DnsError("The filter couldn't be turned on. Please try again.", "Private DNS: ${e.message}")
     }
 
     /**
@@ -198,7 +200,7 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
         for (pkg in chromePackages()) {
             runCatching { dpm.setApplicationRestrictions(admin, pkg, Bundle()) }
         }
-        for (restriction in STRICT_RESTRICTIONS) {
+        for (restriction in STRICT_RESTRICTIONS.keys) {
             runCatching { dpm.clearUserRestriction(admin, restriction) }
         }
         if (isStrictSupported()) {
@@ -234,13 +236,10 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
         private const val CHROME_INCOGNITO_KEY = "IncognitoModeAvailability"
         private const val CHROME_SAFESEARCH_KEY = "ForceGoogleSafeSearch"
 
-        // The class name is written in full because the application ID differs from the code's package.
-        const val SETUP_COMMAND =
-            "adb shell dpm set-device-owner ${BuildConfig.APPLICATION_ID}/com.smajenterprise.incognitoaway.feature.protection.receiver.AdminReceiver"
-
-        private val STRICT_RESTRICTIONS = listOf(
-            UserManager.DISALLOW_CONFIG_PRIVATE_DNS,
-            UserManager.DISALLOW_CONFIG_VPN
+        /** What Android is told to lock, and what to tell the user if that fails. */
+        private val STRICT_RESTRICTIONS = mapOf(
+            UserManager.DISALLOW_CONFIG_PRIVATE_DNS to "The filter can still be changed in Android's settings.",
+            UserManager.DISALLOW_CONFIG_VPN to "Other VPNs can still be set up."
         )
 
         fun isStrictSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q

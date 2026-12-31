@@ -73,7 +73,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         <ol>
           <li>Open Settings › Apps › Incognito Away › Battery.</li>
           <li>Turn off battery optimisation for the app. The name of this setting varies by phone.</li>
-          <li>Go back to App Blocking in Incognito Away and turn it on again.</li>
+          <li>Open the Apps screen in Incognito Away and turn app blocking on again.</li>
         </ol>
       </>
     ),
@@ -91,8 +91,23 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         <p><a href={RECOVER_URL}>Request a temporary password</a></p>
         <p>
           Once you&rsquo;re in, set a new password straight away. If your order number isn&rsquo;t recognised, email us. If you
-          use the 3-day delay, a password won&rsquo;t get around it.
+          use the 3-day delay or an accountability partner, a temporary password opens the app, but you&rsquo;ll still need an unlock code to turn anything off.
         </p>
+      </>
+    ),
+  },
+  {
+    id: "unlock-code",
+    title: "My partner’s unlock code doesn’t work",
+    body: (
+      <>
+        <ul>
+          <li>Check that you copied the whole code. It&rsquo;s long, and has two full stops in it.</li>
+          <li>Codes stop working 24 hours after you request them. <Link href="/request-unlock-code">Request a new one</Link>.</li>
+          <li>The email address you enter on our website must be the one saved in the app&rsquo;s settings.</li>
+          <li>Your phone needs to set its date and time automatically.</li>
+        </ul>
+        <p>If you use the 3-day delay, you can also create a code in the app and wait 3 days.</p>
       </>
     ),
   },

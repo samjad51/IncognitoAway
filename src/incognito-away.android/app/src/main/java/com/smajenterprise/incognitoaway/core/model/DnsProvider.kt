@@ -58,7 +58,7 @@ enum class DnsProvider(
     ),
     CUSTOM(
         "Custom",
-        "Custom (advanced)",
+        "Custom",
         "For technical users. Use your own NextDNS or Control D account to choose exactly what's blocked.",
         null,
         isTier = false

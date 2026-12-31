@@ -1,10 +1,14 @@
 package com.smajenterprise.incognitoaway.feature.settings.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Key
@@ -38,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
@@ -69,6 +75,8 @@ import com.smajenterprise.incognitoaway.feature.about.ui.AboutActivity
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
 import com.smajenterprise.incognitoaway.feature.changelock.ui.CreateTokenSheet
+import com.smajenterprise.incognitoaway.feature.changelock.ui.PartnerPurpose
+import com.smajenterprise.incognitoaway.feature.changelock.ui.PartnerSheet
 import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
 import com.smajenterprise.incognitoaway.feature.health.service.HealthCheckWorker
 import com.smajenterprise.incognitoaway.feature.help.ui.HelpActivity
@@ -78,7 +86,7 @@ import com.smajenterprise.incognitoaway.feature.protection.ui.StrictFeature
 class SettingsActivity : ScreenActivity() {
     private lateinit var prefConfig: AppPreferences
 
-    private enum class PasswordStep { NONE, VERIFY_CURRENT, SET_NEW }
+    private enum class PasswordStep { NONE, VERIFY_CURRENT, SET_NEW, CONFIRM_REMOVE }
 
     private var level by mutableStateOf(ProtectionLevel.BASIC)
     private var hasPassword by mutableStateOf(false)
@@ -88,13 +96,20 @@ class SettingsActivity : ScreenActivity() {
     private var alertsAllowed by mutableStateOf(true)
 
     private var passwordStep by mutableStateOf(PasswordStep.NONE)
-    private val gate = ChangeGate(this)
+    private val gate = ChangeGate()
     private var setupFor by mutableStateOf(SetupFor.SELF)
     private var changeMethod by mutableStateOf(ChangeMethod.PASSWORD)
     private var choosingSetupFor by mutableStateOf(false)
     private var choosingMethod by mutableStateOf(false)
     /** Chosen, but not approved yet. */
     private var newMethod by mutableStateOf<ChangeMethod?>(null)
+    private var partner by mutableStateOf("")
+    /** Why the partner's email is being asked for, or null if it isn't. */
+    private var partnerSheet by mutableStateOf<PartnerPurpose?>(null)
+    /** Entered, but not approved yet. */
+    private var newPartner by mutableStateOf<String?>(null)
+    /** The partner to switch to partner-only with, once the address has been checked. */
+    private var newOnlyPartner by mutableStateOf<String?>(null)
     private var creatingToken by mutableStateOf(false)
     private var askOnOpen by mutableStateOf(true)
     private var confirmOpenWithoutPassword by mutableStateOf(false)
@@ -117,6 +132,12 @@ class SettingsActivity : ScreenActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getStringExtra(FLAG_OPEN_DIALOG) == OPEN_PASSWORD_DIALOG) startPasswordFlow()
+    }
+
     override fun onResume() {
         super.onResume()
         refresh()
@@ -129,6 +150,7 @@ class SettingsActivity : ScreenActivity() {
         askOnOpen = prefConfig.askPasswordOnOpen
         setupFor = prefConfig.setupFor
         changeMethod = prefConfig.changeMethod
+        partner = prefConfig.accountabilityPartner
         iconHidden = prefConfig.appIconHidden()
         strictActive = DeviceOwnerManager(applicationContext).isDeviceOwner()
         alertsOn = prefConfig.protectionAlertsEnabled
@@ -137,6 +159,30 @@ class SettingsActivity : ScreenActivity() {
 
     private fun startPasswordFlow() {
         passwordStep = if (prefConfig.appPasswordExists()) PasswordStep.VERIFY_CURRENT else PasswordStep.SET_NEW
+    }
+
+    private fun removePassword() {
+        prefConfig.appPassword = ""
+        prefConfig.askPasswordOnOpen = true // the default for the next password
+        passwordStep = PasswordStep.NONE
+        refresh()
+        showMessage("Password removed")
+    }
+
+    private fun savePartner(email: String) {
+        prefConfig.accountabilityPartner = email
+        partnerSheet = null
+        newPartner = null
+        refresh()
+        showMessage(if (email.isEmpty()) "Accountability partner removed" else "Accountability partner saved")
+    }
+
+    private fun turnOnPartnerOnly(email: String) {
+        prefConfig.accountabilityPartner = email
+        prefConfig.changeMethod = ChangeMethod.PARTNER
+        newOnlyPartner = null
+        refresh()
+        showMessage("Only your partner's codes will work now")
     }
 
     private fun updateAlerts(on: Boolean) {
@@ -220,7 +266,8 @@ class SettingsActivity : ScreenActivity() {
                     icon = Icons.Default.LockClock,
                     title = "Disabling protection",
                     summary = when {
-                        changeMethod == ChangeMethod.DELAY -> "Needs an unlock code created 3 days earlier"
+                        changeMethod == ChangeMethod.PARTNER -> "Needs a code from your accountability partner"
+                        changeMethod == ChangeMethod.DELAY -> if (partner.isEmpty()) "Needs an unlock code created 3 days earlier" else "Needs an unlock code"
                         hasPassword -> "Needs your app password"
                         else -> "Not protected. Set an app password."
                     },
@@ -235,6 +282,15 @@ class SettingsActivity : ScreenActivity() {
                         onClick = { creatingToken = true }
                     )
                 }
+                if (changeMethod.needsCode) {
+                    GroupDivider()
+                    SettingsRow(
+                        icon = Icons.Default.Handshake,
+                        title = "Accountability partner",
+                        summary = partner.ifEmpty { "Not set. Someone who can give you an unlock code without the wait." },
+                        onClick = { partnerSheet = PartnerPurpose.EDIT }
+                    )
+                }
             }
 
             SectionHeader("Appearance")
@@ -246,7 +302,7 @@ class SettingsActivity : ScreenActivity() {
                     icon = Icons.Default.Key,
                     title = "App password",
                     summary = when {
-                        hasPassword && changeMethod == ChangeMethod.DELAY -> "On. Disabling protection needs an unlock code instead."
+                        hasPassword && changeMethod.needsCode -> "On. Disabling protection needs an unlock code instead."
                         hasPassword -> "On. Always needed to turn off or unblock anything."
                         else -> "Off. We recommend setting one."
                     },
@@ -258,7 +314,7 @@ class SettingsActivity : ScreenActivity() {
                         icon = Icons.Default.Lock,
                         title = "Ask when opening the app",
                         summary = (if (askOnOpen) "The app opens with your password." else "The app opens without your password.") +
-                                if (changeMethod == ChangeMethod.DELAY) " Disabling protection always needs an unlock code."
+                                if (changeMethod.needsCode) " Disabling protection always needs an unlock code."
                                 else " Disabling protection always needs it.",
                         checked = askOnOpen,
                         onCheckedChange = { on -> if (on) saveAskOnOpen(true) else confirmOpenWithoutPassword = true }
@@ -332,6 +388,16 @@ class SettingsActivity : ScreenActivity() {
                 onDismiss = { passwordStep = PasswordStep.NONE }
             )
             PasswordStep.SET_NEW -> NewPasswordSheet()
+            PasswordStep.CONFIRM_REMOVE -> ConfirmSheet(
+                title = "Turn off the password?",
+                message = "Anyone using this phone will be able to open ${AppConstants.APP_NAME} and see its settings and recorded activity.\n\n" +
+                        if (changeMethod.needsCode) "Turning off or unblocking anything will still need an unlock code."
+                        else "They'll also be able to turn off protection and unblock sites and apps.",
+                confirmLabel = "Turn off password",
+                destructive = true,
+                onConfirm = ::removePassword,
+                onDismiss = { passwordStep = PasswordStep.NONE }
+            )
             PasswordStep.NONE -> Unit
         }
 
@@ -358,35 +424,88 @@ class SettingsActivity : ScreenActivity() {
                 note = {
                     val recommended = if (setupFor == SetupFor.SELF) ChangeMethod.DELAY else ChangeMethod.PASSWORD
                     "You can always add protection straight away.\n\n" +
-                            "Best for ${if (setupFor == SetupFor.SELF) "you" else "someone else"}: ${recommended.title}."
+                            if (it == ChangeMethod.PARTNER) "Be careful: if your partner's email is wrong or they can't be reached, you won't be able to turn anything off."
+                            else "Best for ${if (setupFor == SetupFor.SELF) "you" else "someone else"}: ${recommended.title}."
                 },
-                onSave = { choosingMethod = false; if (it != changeMethod) newMethod = it },
+                onSave = {
+                    choosingMethod = false
+                    if (it == ChangeMethod.PARTNER) { if (it != changeMethod) partnerSheet = PartnerPurpose.PARTNER_ONLY }
+                    else if (it != changeMethod) newMethod = it
+                },
                 onDismiss = { choosingMethod = false }
             )
         }
         newMethod?.let { method ->
             val delay = method == ChangeMethod.DELAY
             ApproveChangeSheet(
-                title = if (delay) "Turn on the 3-day delay?" else "Go back to the app password?",
-                message = if (delay) "To turn off or unblock anything, including this delay, you'll need an unlock code you created 3 days earlier. Your password won't skip the wait."
+                title = if (delay && changeMethod == ChangeMethod.PARTNER) "Allow 3-day codes too?" else if (delay) "Turn on the 3-day delay?" else "Go back to the app password?",
+                message = if (delay) "To turn off or unblock anything, including this delay, you'll need an unlock code you created 3 days earlier, or one from an accountability partner. Your password won't skip the wait."
                 else if (hasPassword) "You'll be able to turn things off straight away with your app password."
                 else "Anyone will be able to turn things off straight away, because no app password is set.",
                 confirmLabel = if (delay) "Turn on" else "Change",
+                offerPassword = false,
                 onApproved = {
                     newMethod = null
+                    if (delay && changeMethod == ChangeMethod.PASSWORD) partnerSheet = PartnerPurpose.SET_UP_DELAY
                     prefConfig.changeMethod = method
                     refresh()
-                    showMessage(if (delay) "The 3-day delay is on" else "The 3-day delay is off")
+                    showMessage(if (delay) "The 3-day delay is on" else "Your app password is used now")
                 },
                 onDismiss = { newMethod = null }
             )
         }
+        partnerSheet?.let { purpose ->
+            PartnerSheet(
+                current = partner,
+                purpose = purpose,
+                onSave = { email ->
+                    partnerSheet = null
+                    when {
+                        purpose == PartnerPurpose.SET_UP_DELAY -> savePartner(email)
+                        purpose == PartnerPurpose.PARTNER_ONLY -> newOnlyPartner = email
+                        email != partner -> newPartner = email
+                    }
+                },
+                // Only makes unlocking harder, so it doesn't need approval. With partner-only it would make it impossible.
+                onRemove = { savePartner("") }.takeIf { purpose != PartnerPurpose.PARTNER_ONLY && changeMethod != ChangeMethod.PARTNER },
+                onDismiss = { partnerSheet = null }
+            )
+        }
+        newOnlyPartner?.let { email ->
+            val title = "Is this email correct?"
+            val message = "$email\n\nCheck every letter. This will be the only way to turn off or unblock anything, including this setting. " +
+                    "Your password and 3-day codes won't work.\n\n" +
+                    "If the address is wrong, or your partner can't open its emails, you'll be locked out of these changes" +
+                    if (strictActive) ". Because Strict is on, the only way out would be a factory reset." else "."
+            // Already a partner on the 3-day delay: this only takes a way out away, so it doesn't need approval.
+            if (changeMethod == ChangeMethod.DELAY && email == partner) {
+                ConfirmSheet(title, message, "Yes, turn on", onConfirm = { turnOnPartnerOnly(email) }, onDismiss = { newOnlyPartner = null })
+            } else {
+                ApproveChangeSheet(
+                    title = title, message = message, confirmLabel = "Yes, turn on", offerPassword = false,
+                    onApproved = { turnOnPartnerOnly(email) },
+                    onDismiss = { newOnlyPartner = null }
+                )
+            }
+        }
+        newPartner?.let { email ->
+            // Otherwise the delay could be skipped by entering your own address.
+            ApproveChangeSheet(
+                title = if (partner.isEmpty()) "Add this partner?" else "Change your partner?",
+                message = "New address: $email\n\nCheck every letter. Unlock codes sent here will work straight away on this phone." +
+                        if (changeMethod == ChangeMethod.PARTNER) " If it's wrong, you won't be able to turn anything off." else "",
+                confirmLabel = if (partner.isEmpty()) "Add" else "Change",
+                offerPassword = false,
+                onApproved = { savePartner(email) },
+                onDismiss = { newPartner = null }
+            )
+        }
         if (confirmOpenWithoutPassword) {
-            // Always the password, even with the 3-day delay: this is about who can open the app, not weakening protection.
+            // Always the password, even with unlock codes: this is about who can open the app, not weakening protection.
             PasswordPromptSheet(
                 title = "Open without the password?",
                 message = "Anyone using this phone will be able to open ${AppConstants.APP_NAME} and see its settings and recorded activity.\n\n" +
-                        (if (changeMethod == ChangeMethod.DELAY) "Turning off or unblocking anything will still need an unlock code."
+                        (if (changeMethod.needsCode) "Turning off or unblocking anything will still need an unlock code."
                         else "Turning off or unblocking anything will still need the password, every time."),
                 confirmLabel = "Turn off",
                 onSubmit = { input ->
@@ -398,16 +517,42 @@ class SettingsActivity : ScreenActivity() {
             )
         }
         if (confirmHideIcon) {
-            ConfirmSheet(
-                title = "Hide the app icon?",
-                message = "${AppConstants.APP_NAME} will disappear from your app list. To open it again, either:\n\n" +
+            HideIconSheet()
+        }
+    }
+
+    /** Neither way back in works on every phone, so it asks people to try one while the icon is still there. */
+    @Composable
+    private fun HideIconSheet() {
+        var copied by remember { mutableStateOf(false) }
+        val link = "https://${AppConstants.URL_TO_LAUNCH_APP}"
+        AppSheet(
+            title = "Hide the app icon?",
+            confirmLabel = "Hide icon",
+            onConfirm = { confirmHideIcon = false; updateIconHidden(true) },
+            onDismiss = { confirmHideIcon = false }
+        ) {
+            Text(
+                "${AppConstants.APP_NAME} will disappear from your app list. To open it again, either:\n\n" +
                         "• dial ${AppConstants.SECRET_CODE_TO_LAUNCH_APP} in the Phone app, or\n" +
-                        "• visit ${AppConstants.URL_TO_LAUNCH_APP}\n\n" +
-                        "Protection keeps working while the icon is hidden.",
-                confirmLabel = "Hide icon",
-                onConfirm = { confirmHideIcon = false; updateIconHidden(true) },
-                onDismiss = { confirmHideIcon = false }
+                        "• visit ${AppConstants.URL_TO_LAUNCH_APP}",
+                style = MaterialTheme.typography.bodyMedium
             )
+            Text(
+                "Try one of these now, before you hide the icon. The code doesn't work on some Samsung phones.",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                TextButton(onClick = {
+                    getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("${AppConstants.APP_NAME} link", link))
+                    copied = true
+                }) { Text(if (copied) "Copied" else "Copy link") }
+                TextButton(onClick = {
+                    if (!Links.open(this@SettingsActivity, link)) { confirmHideIcon = false; showMessage("No browser found") }
+                }) { Text("Try the link") }
+            }
+            Text("Protection keeps working while the icon is hidden.", style = MaterialTheme.typography.bodyMedium)
         }
     }
 
@@ -437,11 +582,7 @@ class SettingsActivity : ScreenActivity() {
         val exists = hasPassword
 
         fun save() {
-            error = when {
-                password.length < 4 -> "Use at least 4 characters"
-                password != confirm -> "The passwords don't match"
-                else -> null
-            }
+            error = Authentication.newPasswordError(password, confirm)
             if (error == null) {
                 prefConfig.appPassword = password
                 passwordStep = PasswordStep.NONE
@@ -458,7 +599,7 @@ class SettingsActivity : ScreenActivity() {
             confirmEnabled = password.isNotEmpty()
         ) {
                     Text(
-                        if (changeMethod == ChangeMethod.DELAY) "You'll need this to open ${AppConstants.APP_NAME}. Disabling protection needs an unlock code instead."
+                        if (changeMethod.needsCode) "You'll need this to open ${AppConstants.APP_NAME}. Disabling protection needs an unlock code instead."
                         else "You'll need this to open the app, and to turn off or unblock anything. Keep it somewhere safe.",
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -470,11 +611,7 @@ class SettingsActivity : ScreenActivity() {
                                 if (strictActive) {
                                     error = "Remove Strict protection before turning off the password"
                                 } else {
-                                    prefConfig.appPassword = ""
-                                    prefConfig.askPasswordOnOpen = true // the default for the next password
-                                    passwordStep = PasswordStep.NONE
-                                    refresh()
-                                    showMessage("Password removed")
+                                    passwordStep = PasswordStep.CONFIRM_REMOVE
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -488,5 +625,10 @@ class SettingsActivity : ScreenActivity() {
     companion object {
         const val FLAG_OPEN_DIALOG: String = "OpenDialog"
         const val OPEN_PASSWORD_DIALOG: String = "Password"
+
+        /** Opens Settings ready to set or change the app password, reusing the screen if it's already open. */
+        fun setPasswordIntent(context: Context): Intent = Intent(context, SettingsActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(FLAG_OPEN_DIALOG, OPEN_PASSWORD_DIALOG)
     }
 }

@@ -91,7 +91,7 @@ import kotlinx.coroutines.launch
  */
 class ContentFilterActivity : ScreenActivity() {
     private lateinit var prefConfig: AppPreferences
-    private val gate = ChangeGate(this)
+    private val gate = ChangeGate()
 
     private var filterStatus by mutableStateOf(WebFilterStatus.OFF)
     /** The filter is really running, not just switched on. */
@@ -549,7 +549,7 @@ class ContentFilterActivity : ScreenActivity() {
             )
         }
         when {
-            strict -> Footnote("Other search sites and apps depend on your DNS filter.")
+            strict -> Footnote("Other search sites and apps depend on your filter.")
             forceSafeSearch && !filterEnabled -> Footnote("Not on yet. Turn on the web filter above.")
             forceSafeSearch -> Footnote(
                 "YouTube switches to Restricted Mode, which also hides comments and some ordinary videos. It won't catch everything. " +
