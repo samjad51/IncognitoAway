@@ -44,6 +44,8 @@ public static class HostingExtensions
             .RegisterOptions(builder.Configuration)
             .RegisterApplicationServices(builder.Environment)
             .RegisterRepositories()
+            .RegisterIdentity()
+            .RegisterAuthentication()
             .RegisterMailProxy(builder.Configuration, builder.Environment)
             .ConfigureDatabase(builder.Configuration)
             .AddHealthChecks();
@@ -70,6 +72,8 @@ public static class HostingExtensions
             app.UseSwaggerUI();
         }
 
+        app.UseAuthentication();
+        app.UseAuthorization();
         app.MapControllers();
         app.MapHealthChecks("/health/live");
 

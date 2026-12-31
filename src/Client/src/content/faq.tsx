@@ -111,7 +111,7 @@ export const FAQ: FaqGroup[] = [
             </p>
             <p>
               If you add an accountability partner, the app sends us their email, your name, and when protection stops or is
-              turned off, so we can email them. It never sends the sites you visit or the apps you use.
+              turned off, so we can email them. We keep a record of those emails for 90 days. The app never sends the sites you visit or the apps you use.
             </p>
             <p>The <Link href="/privacy">privacy policy</Link> has the details.</p>
           </>

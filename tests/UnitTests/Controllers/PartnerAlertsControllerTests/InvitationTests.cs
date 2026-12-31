@@ -5,7 +5,7 @@ using FluentAssertions;
 using KeepItBlocked.Api.Exceptions;
 using KeepItBlocked.Dtos.PartnerAlerts;
 using Xunit;
-using static KeepItBlocked.UnitTests.Fixtures.SyncPhoneRequestFixtures;
+using static KeepItBlocked.UnitTests.Fixtures.SyncDeviceRequestFixtures;
 
 namespace KeepItBlocked.UnitTests.Controllers.PartnerAlertsControllerTests;
 
@@ -26,7 +26,7 @@ public class InvitationTests : PartnerAlertsControllerTestsBase
     [Fact]
     public async Task GetInvitation_WhenLinkIsUnknown_ThrowsNotFound()
     {
-        SetToken(PhoneToken);
+        SetToken("link-token-link-token-link-token-link-token");
 
         await Assert.ThrowsAsync<NotFoundException>(() => _controller.GetInvitation());
     }
@@ -39,14 +39,14 @@ public class InvitationTests : PartnerAlertsControllerTestsBase
         var stopped = await Respond(link, PartnerAnswer.Stopped);
         var sync = await Sync(Default(events: Event()));
         _timeProvider.Now += TimeSpan.FromHours(25);
-        await _silentPhonesService.Check();
+        await _silentDevicesService.Check();
 
         stopped.Status.Should().Be(PartnerAlertStatus.Stopped);
         sync.Status.Should().Be(PartnerAlertStatus.Stopped);
         _mailProxy.Sent.Should().BeEmpty();
 
         await Respond(link, PartnerAnswer.Confirmed);
-        await _silentPhonesService.Check();
+        await _silentDevicesService.Check();
 
         _mailProxy.Sent.Should().ContainSingle();
     }

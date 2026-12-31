@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text.Json;
 using System.Threading.Tasks;
-using KeepItBlocked.Api.Configuration.Constants;
 using KeepItBlocked.Api.Configuration.Options;
 using KeepItBlocked.Api.EmailTemplates;
 using KeepItBlocked.Api.Exceptions;
@@ -19,8 +16,7 @@ namespace KeepItBlocked.Api.Services;
 
 public class UnlockCodesService
 {
-    // The Android app checks all of these (PartnerToken.kt), so change them together.
-    private const string Issuer = "https://incognitoaway.com";
+    // The Android app checks these too (PartnerToken.kt), so change them together.
     private const string Audience = "incognito-away-unlock";
     private const string PartnerClaim = "accountability-partner";
 
@@ -44,21 +40,13 @@ public class UnlockCodesService
         _timeProvider = timeProvider;
     }
 
-    public static IReadOnlyList<PublicJsonWebKey> PublicKeys => UnlockPublicKeys.All;
-
     /// <summary>
-    /// Emails the partner a code that unlocks any phone with this partner for the next 24 hours. The code is never
+    /// Emails the partner a code that unlocks any device with this partner for the next 24 hours. The code is never
     /// returned or logged, because only the partner should see it.
     /// </summary>
     public async Task Send(CreateUnlockCodeRequest request)
     {
         var partnerEmail = request.PartnerEmail.NormaliseEmail();
-
-        if (partnerEmail == null)
-        {
-            throw new BadRequestException();
-        }
-
         var code = CreateCode(partnerEmail);
 
         if (!await _rateLimitsRepository.TryUse($"unlock-code:{partnerEmail}", CodesPerAddressPerDay, TimeSpan.FromDays(1)))
@@ -72,43 +60,29 @@ public class UnlockCodesService
     private string CreateCode(string partnerEmail)
     {
         var now = _timeProvider.GetUtcNow();
-        var payload = JsonSerializer.Serialize(new Dictionary<string, object>
-        {
-            [PartnerClaim] = partnerEmail,
-            [JwtRegisteredClaimNames.Iss] = Issuer,
-            [JwtRegisteredClaimNames.Aud] = Audience,
-            [JwtRegisteredClaimNames.Iat] = now.ToUnixTimeSeconds(),
-            [JwtRegisteredClaimNames.Exp] = (now + ValidFor).ToUnixTimeSeconds()
-        });
-
         var handler = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false };
-        return handler.CreateToken(payload, new SigningCredentials(GetPrivateKey(), SecurityAlgorithms.EcdsaSha256));
+
+        return handler.CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = _options.Value.Issuer,
+            Audience = Audience,
+            IssuedAt = now.UtcDateTime,
+            Expires = (now + ValidFor).UtcDateTime,
+            Claims = new Dictionary<string, object> { [PartnerClaim] = partnerEmail },
+            SigningCredentials = new SigningCredentials(GetPrivateKey(), SecurityAlgorithms.EcdsaSha256)
+        });
     }
 
     private JsonWebKey GetPrivateKey()
     {
-        if (string.IsNullOrWhiteSpace(_options.Value.PrivateKeyJwk))
-        {
-            throw new InvalidOperationException("UnlockCodeOptions:PrivateKeyJwk isn't set");
-        }
-
-        JsonWebKey key;
         try
         {
-            key = new JsonWebKey(_options.Value.PrivateKeyJwk);
+            return new JsonWebKey(_options.Value.PrivateKeyJwk);
         }
         catch (ArgumentException)
         {
             // The parser's own message can quote the key.
             throw new InvalidOperationException("UnlockCodeOptions:PrivateKeyJwk isn't a valid JWK");
         }
-
-        // Otherwise partners would be sent codes that no phone accepts.
-        if (!PublicKeys.Any(x => x.Kid == key.Kid && x.X == key.X && x.Y == key.Y))
-        {
-            throw new InvalidOperationException("UnlockCodeOptions:PrivateKeyJwk doesn't match a key in UnlockPublicKeys");
-        }
-
-        return key;
     }
 }

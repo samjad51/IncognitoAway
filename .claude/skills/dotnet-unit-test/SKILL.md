@@ -11,7 +11,7 @@ model: sonnet
 We test using **controllers as entry points**. This means our unit tests instantiate the actual controller with real service classes, but mock the infrastructure dependencies (repositories, external proxies). This approach tests the full request flow from controller → service → mocked repository.
 
 `PartnerAlertsControllerTests` is the example to follow in this repo. It uses hand-written fakes
-(`InMemoryPhonesRepository`, `FakeMailProxy`) where a test depends on what earlier calls saved, and
+(`InMemoryDevicesRepository`, `FakeMailProxy`) where a test depends on what earlier calls saved, and
 NSubstitute otherwise. The `Report` and `EmergencyContact` examples below are from Awaami. Queries and
 locking are tested against Postgres in `tests/IntegrationTests`.
 

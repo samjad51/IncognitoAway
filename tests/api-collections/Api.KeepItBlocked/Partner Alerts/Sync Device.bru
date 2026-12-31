@@ -1,0 +1,42 @@
+meta {
+  name: Sync Device
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{host}}/partner-alerts
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{deviceToken}}
+}
+
+body:json {
+  {
+    "partnerEmail": "partner@example.com",
+    "name": "Alex",
+    "events": [
+      {
+        "id": "event-0001",
+        "type": "PROTECTION_REDUCED",
+        "detail": "WEB_FILTER",
+        "at": 1798761600000
+      }
+    ],
+    "utcOffsetMinutes": 600
+  }
+}
+
+tests {
+  test("Device synced", function () {
+      expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  `deviceToken` is set by Register Device. An empty `partnerEmail` removes the partner.
+  Event types and details are listed in PartnerEvent.cs.
+}

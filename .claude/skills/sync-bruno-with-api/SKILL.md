@@ -34,7 +34,7 @@ The collection lives in `tests/api-collections/Api.KeepItBlocked`. The source of
 
 - Serialization is camelCase for properties **and enum values** (`JsonStringEnumConverter(JsonNamingPolicy.CamelCase)`),
   e.g. `"answer": "confirmed"`. List the allowed enum values in the request's `docs` block.
-- Requests set `auth: bearer` explicitly. Phone endpoints use `{{phoneToken}}` and partner endpoints use
+- Requests set `auth: bearer` explicitly. Device endpoints use `{{deviceToken}}` and partner endpoints use
   `{{linkToken}}`. Public endpoints use `auth: none`.
 - Create requests get a test asserting the status (201 for `CreatedAtAction`) that stores the new id
   with `bru.setEnvVar("<resource>Id", response.id)`, so later requests can use `{{<resource>Id}}`.
@@ -124,7 +124,7 @@ def indent(text, n=2):
     return "\n".join(pad + line if line else line for line in text.splitlines())
 
 
-def req(path, name, seq, method, url, *, body=None, auth="bearer", token="{{phoneToken}}",
+def req(path, name, seq, method, url, *, body=None, auth="bearer", token="{{deviceToken}}",
         query=None, headers=None, tests=None, docs=None, script_pre=None, raw_body=None):
     parts = [f"meta {{\n  name: {name}\n  type: http\n  seq: {seq}\n}}"]
     body_mode = "json" if (body is not None or raw_body is not None) else "none"
@@ -174,25 +174,38 @@ def status_test(label, code, var=None, field="id"):
 
 # ---------- Partner Alerts ----------
 folder("Partner Alerts", "Partner Alerts", 2)
-req("Partner Alerts", "Sync Phone", 1, "post", "{{host}}/partner-alerts", token="{{phoneToken}}", body={
+req("Partner Alerts", "Sync Device", 1, "post", "{{host}}/partner-alerts", token="{{deviceToken}}", body={
     "partnerEmail": "partner@example.com",
     "name": "Alex",
     "events": [{"id": "event-0001", "type": "PROTECTION_REDUCED", "detail": "WEB_FILTER", "at": 1798761600000}],
     "utcOffsetMinutes": 600,
-}, tests=status_test("Phone synced", 200),
-    docs="`phoneToken` is 32 random bytes in base64url (43 characters). An empty `partnerEmail` removes the partner.\n"
+}, tests=status_test("Device synced", 200),
+    docs="`deviceToken` is set by Register Device. An empty `partnerEmail` removes the partner.\n"
          "Event types and details are listed in PartnerEvent.cs.")
 req("Partner Alerts", "Get Invitation", 2, "get", "{{host}}/partner-alerts/invitation", token="{{linkToken}}",
     docs="`linkToken` is the token in the link of the partner's emails (http://localhost:8026).")
 req("Partner Alerts", "Respond to Invitation", 3, "put", "{{host}}/partner-alerts/invitation", token="{{linkToken}}",
     body={"answer": "confirmed"}, docs="`answer`: confirmed, stopped.")
 
+req("Partner Alerts", "Resend Invitation", 4, "post", "{{host}}/partner-alerts/invitation", token="{{deviceToken}}",
+    tests=status_test("Invitation sent", 200),
+    docs="Sends nothing if the partner has answered. An address gets at most 3 invitations a day.")
+
+# ---------- Devices ----------
+folder("Devices", "Devices", 5)
+req("Devices", "Register Device", 1, "post", "{{host}}/devices", auth="none",
+    tests=status_test("Device registered", 200, var="deviceToken", field="token"),
+    docs="Sets `deviceToken`, which the device's other requests use.")
+
 # ---------- Unlock Codes ----------
 folder("Unlock Codes", "Unlock Codes", 3)
 req("Unlock Codes", "Create Unlock Code", 1, "post", "{{host}}/unlock-codes", auth="none",
     body={"partnerEmail": "partner@example.com"}, tests=status_test("Unlock code sent", 202),
     docs="Emails the code. Limited to 5 a day for each address.")
-req("Unlock Codes", "Get Unlock Code Keys", 2, "get", "{{host}}/unlock-codes/keys", auth="none")
+
+# ---------- Jwks ----------
+folder("Jwks", "Jwks", 4)
+req("Jwks", "Get Keys", 1, "get", "{{host}}/jwks", auth="none")
 
 # ---------- Health ----------
 req("", "Health Check", 1, "get", "{{host}}/health/live", auth="none")

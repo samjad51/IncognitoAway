@@ -6,8 +6,8 @@ using KeepItBlocked.Dtos.PartnerAlerts;
 
 namespace KeepItBlocked.Api.Services;
 
-/// <summary>Something that happened on a phone, described for its partner.</summary>
-public partial record PartnerEvent(string Id, string Description, DateTimeOffset At)
+/// <summary>Something that happened on a device, described for its partner.</summary>
+public partial record PartnerEvent(string Id, string Type, string Detail, string Description, DateTimeOffset At)
 {
     private const int MaxEvents = 50;
 
@@ -39,11 +39,11 @@ public partial record PartnerEvent(string Id, string Description, DateTimeOffset
     private static partial Regex IdPattern();
 
     /// <summary>
-    /// The events in a request. Unknown ones are skipped, because the phone would keep sending them if they were refused.
-    /// Times are kept between <paramref name="earliest"/> and <paramref name="latest"/>, as a phone's clock can be wrong.
+    /// The events in a request. Unknown ones are skipped, because the device would keep sending them if they were refused.
+    /// Times are kept between <paramref name="earliest"/> and <paramref name="latest"/>, as a device's clock can be wrong.
     /// </summary>
     public static IReadOnlyList<PartnerEvent> Parse(
-        IEnumerable<SyncPhoneRequest.PhoneEvent> events,
+        IEnumerable<SyncDeviceRequest.Event> events,
         DateTimeOffset earliest,
         DateTimeOffset latest)
     {
@@ -52,6 +52,8 @@ public partial record PartnerEvent(string Id, string Description, DateTimeOffset
             .Where(x => IdPattern().IsMatch(x.Id) && Descriptions.ContainsKey((x.Type, x.Detail)))
             .Select(x => new PartnerEvent(
                 x.Id,
+                x.Type,
+                x.Detail,
                 Descriptions[(x.Type, x.Detail)],
                 DateTimeOffset.FromUnixTimeMilliseconds(
                     Math.Clamp(x.At, earliest.ToUnixTimeMilliseconds(), latest.ToUnixTimeMilliseconds()))))

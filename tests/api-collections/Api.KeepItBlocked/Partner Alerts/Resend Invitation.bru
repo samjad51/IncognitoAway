@@ -1,0 +1,25 @@
+meta {
+  name: Resend Invitation
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{host}}/partner-alerts/invitation
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{deviceToken}}
+}
+
+tests {
+  test("Invitation sent", function () {
+      expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  Sends nothing if the partner has answered. An address gets at most 3 invitations a day.
+}

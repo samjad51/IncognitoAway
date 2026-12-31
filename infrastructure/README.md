@@ -5,12 +5,14 @@ AWS CDK stacks in C#. Settings for each environment are in `Configuration.cs`.
 | Stack | Contains |
 |---|---|
 | `keep-it-blocked-shared-stack` | Docker image repository (ECR). Looks up the Route 53 zone |
-| `keep-it-blocked-api-stack` | API Gateway, the API function, the scheduled silent phones function, certificate, DNS record, alarms |
+| `keep-it-blocked-api-stack` | API Gateway, the API function, the scheduled silent devices function, certificate, DNS record, alarms |
 
 Both functions run the image built from `src/Api/lambda.Dockerfile`. They aren't in a VPC, so there's no NAT gateway to pay
 for. The Postgres database is hosted separately and must accept connections from the internet, over TLS.
 
 ## Before the first deployment
+
+Needs AWS CDK CLI 2.1152.0 or later: `npm install -g aws-cdk@latest`.
 
 ```bash
 # Dev: AWS_PROFILE=default, CDK_ENVIRONMENT=development. Prod: AWS_PROFILE=prod, CDK_ENVIRONMENT=production.
@@ -29,6 +31,9 @@ aws sso login --profile $AWS_PROFILE
 # With a connection pooler such as Supabase's, use its transaction mode address and add "No Reset On Close=true".
 aws ssm put-parameter --type SecureString --name "/keep-it-blocked/ConnectionStrings/Postgres" \
   --value "Host=<host>;Port=<port>;Database=<name>;Username=<user>;Password=<password>;SSL Mode=Require;Maximum Pool Size=5"
+
+# Signs device tokens. Don't change it later: see src/Api/README.md.
+aws ssm put-parameter --type SecureString --name "/keep-it-blocked/DeviceTokenOptions/SigningKey" --value "$(openssl rand -base64 48)"
 
 # unlock-key.json holds the private key. Delete the file afterwards.
 aws ssm put-parameter --type SecureString --name "/keep-it-blocked/UnlockCodeOptions/PrivateKeyJwk" --value file://unlock-key.json
@@ -53,12 +58,20 @@ cdk deploy keep-it-blocked-api-stack --context environment=$CDK_ENVIRONMENT
 Lambda rejects images with provenance attached, so `--provenance=false` is needed. Afterwards, confirm the alarm
 subscription that AWS emails you.
 
+## Database migrations
+
+Nothing applies migrations on AWS. Before deploying code that has a new one, run this from `src/Api`:
+
+```bash
+dotnet ef database update --connection "<connection string>"
+```
+
 ## Later deployments
 
 Use the **Deploy API to Lambda** workflow, or push a new image and run:
 
 ```bash
-for f in keep-it-blocked-api-lambda keep-it-blocked-api-silent-phones-lambda; do
+for f in keep-it-blocked-api-lambda keep-it-blocked-api-silent-devices-lambda; do
   aws lambda update-function-code --function-name $f --image-uri $IMAGE
 done
 ```
@@ -69,5 +82,5 @@ done
 
 ```bash
 aws logs tail keep-it-blocked-api-lambda-log-group --follow
-aws logs tail keep-it-blocked-api-silent-phones-lambda-log-group --follow
+aws logs tail keep-it-blocked-api-silent-devices-lambda-log-group --follow
 ```

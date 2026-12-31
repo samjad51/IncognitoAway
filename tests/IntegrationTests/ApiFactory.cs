@@ -2,10 +2,13 @@ using System.Collections.Concurrent;
 using System.Threading.Tasks;
 using KeepItBlocked.Api.EmailTemplates;
 using KeepItBlocked.Api.Proxies;
+using KeepItBlocked.Api.Repositories.Contexts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace KeepItBlocked.IntegrationTests;
 
@@ -23,6 +26,14 @@ public class ApiFactory : WebApplicationFactory<KeepItBlocked.Api.Controllers.Pa
         builder.UseSetting("ConnectionStrings:Postgres",
             "Host=localhost;Port=5434;Database=keepitblocked_tests;Username=app;Password=P@ssw0rd01");
         builder.ConfigureTestServices(services => services.AddSingleton<IMailProxy>(Mail));
+    }
+
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var host = base.CreateHost(builder);
+        using var scope = host.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+        return host;
     }
 
     public class RecordingMailProxy : IMailProxy

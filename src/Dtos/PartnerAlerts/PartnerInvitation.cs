@@ -5,7 +5,7 @@ namespace KeepItBlocked.Dtos.PartnerAlerts;
 /// <summary>What the link in a partner's emails is for.</summary>
 public class PartnerInvitationResponse
 {
-    /// <summary>The phone user's name.</summary>
+    /// <summary>The device user's name.</summary>
     public required string Name { get; set; }
     public required PartnerAlertStatus Status { get; set; }
 }

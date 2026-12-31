@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using KeepItBlocked.Api.Configuration;
 using KeepItBlocked.Api.Configuration.Options;
 using KeepItBlocked.Api.Controllers;
 using KeepItBlocked.Api.EmailTemplates;
@@ -21,37 +22,41 @@ namespace KeepItBlocked.UnitTests.Controllers.PartnerAlertsControllerTests;
 
 public abstract class PartnerAlertsControllerTestsBase
 {
-    protected const string PhoneToken = "phone-token-phone-token-phone-token-phone-t";
-
     protected readonly PartnerAlertsController _controller;
-    protected readonly SilentPhonesService _silentPhonesService;
-    protected readonly InMemoryPhonesRepository _phonesRepository = new();
+    protected readonly Device _device;
+    protected readonly IRequestContext _requestContext = RequestContextFakes.Default;
+    protected readonly SilentDevicesService _silentDevicesService;
+    protected readonly InMemoryDevicesRepository _devicesRepository = new();
+    protected readonly InMemoryDeviceEventsRepository _deviceEventsRepository = new();
     protected readonly IRateLimitsRepository _rateLimitsRepository = RateLimitsRepositoryFakes.Default;
     protected readonly ISilenceChecksRepository _silenceChecksRepository = Substitute.For<ISilenceChecksRepository>();
     protected readonly FakeMailProxy _mailProxy = new();
-    protected readonly FakeTimeProvider _timeProvider = new(SyncPhoneRequestFixtures.Now);
+    protected readonly FakeTimeProvider _timeProvider = new(SyncDeviceRequestFixtures.Now);
 
     protected PartnerAlertsControllerTestsBase()
     {
         var webClientOptions = Options.Create(new WebClientOptions { BaseUrl = "https://example.test" });
-        var service = new PartnerAlertsService(_phonesRepository, _rateLimitsRepository, _mailProxy, webClientOptions, _timeProvider);
+        var service = new PartnerAlertsService(
+            _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, _mailProxy, webClientOptions, _timeProvider);
 
-        _controller = new PartnerAlertsController(service)
+        _controller = new PartnerAlertsController(_requestContext, service)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
 
-        _silentPhonesService = new SilentPhonesService(
-            _phonesRepository, _rateLimitsRepository, _silenceChecksRepository, _mailProxy,
-            Options.Create(new PartnerAlertsOptions()), webClientOptions, _timeProvider, NullLogger<SilentPhonesService>.Instance);
+        _silentDevicesService = new SilentDevicesService(
+            _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, _silenceChecksRepository, _mailProxy,
+            Options.Create(new PartnerAlertsOptions()), webClientOptions, _timeProvider, NullLogger<SilentDevicesService>.Instance);
 
-        SetLastCheck(TimeSpan.FromMinutes(15), TimeSpan.FromDays(100));
+        _device = new Device { Id = "device-1", LastSeenAt = _timeProvider.Now };
+        _devicesRepository.Update(_device);
+        _requestContext.ConfigureDevice(_device.Id);
+        SetLastCheck(TimeSpan.FromHours(6), TimeSpan.FromDays(100));
     }
 
-    protected Task<SyncPhoneResponse> Sync(SyncPhoneRequest? request = null, string token = PhoneToken)
+    protected Task<SyncDeviceResponse> Sync(SyncDeviceRequest? request = null)
     {
-        SetToken(token);
-        return _controller.Sync(request ?? SyncPhoneRequestFixtures.Default());
+        return _controller.Sync(request ?? SyncDeviceRequestFixtures.Default());
     }
 
     protected Task<PartnerInvitationResponse> Respond(string linkToken, PartnerAnswer answer)

@@ -21,7 +21,7 @@ using LogGroupProps = Amazon.CDK.AWS.Logs.LogGroupProps;
 namespace KeepItBlocked.Infrastructure.Stacks;
 
 /// <summary>
-/// The API and the scheduled check for silent phones, as two Lambda functions that run the same Docker image.
+/// The API and the scheduled check for silent devices, as two Lambda functions that run the same Docker image.
 /// They aren't in a VPC, so they can reach the internet without a NAT gateway. The Postgres database is hosted elsewhere,
 /// and must accept connections from the internet.
 /// </summary>
@@ -34,18 +34,18 @@ public sealed class LambdaApiStack : Stack
         _props = props;
 
         var api = CreateFunction("lambda", "The Keep It Blocked API", Duration.Seconds(29));
-        var silentPhones = CreateFunction("silent-phones-lambda", "Emails partners of phones that have stopped checking in",
-            Duration.Minutes(5), job: "CheckSilentPhones");
+        var silentDevices = CreateFunction("silent-devices-lambda", "Emails partners of devices that have stopped checking in",
+            Duration.Minutes(5), job: "CheckSilentDevices");
 
-        _ = new Rule(this, ResourceName("silent-phones-schedule"), new RuleProps
+        _ = new Rule(this, ResourceName("silent-devices-schedule"), new RuleProps
         {
-            RuleName = ResourceName("silent-phones-schedule"),
-            Schedule = Schedule.Rate(Duration.Minutes(15)),
-            Targets = [new LambdaFunction(silentPhones)]
+            RuleName = ResourceName("silent-devices-schedule"),
+            Schedule = Schedule.Rate(Duration.Hours(6)),
+            Targets = [new LambdaFunction(silentDevices)]
         });
 
         CreateApiGateway(api);
-        CreateAlarms(api, silentPhones);
+        CreateAlarms(api, silentDevices);
     }
 
     /// <param name="name">Added to the end of the function's name.</param>
@@ -157,7 +157,7 @@ public sealed class LambdaApiStack : Stack
         _ = new CfnOutput(this, "ApiUrl", new CfnOutputProps { Value = $"https://{host}" });
     }
 
-    private void CreateAlarms(IFunction api, IFunction silentPhones)
+    private void CreateAlarms(IFunction api, IFunction silentDevices)
     {
         var topic = new Topic(this, ResourceName("alarms-topic"), new TopicProps
         {
@@ -167,17 +167,17 @@ public sealed class LambdaApiStack : Stack
 
         // The API handles its own exceptions, so failed requests show in its logs and not in the function's error count.
         AddAlarm("api-errors-alarm", "The API logged an error, so check its logs", topic, ErrorLogMetric("api-errors", api));
-        AddAlarm("silent-phones-errors-alarm", "Couldn't tell a partner about a silent phone, so check the logs", topic,
-            ErrorLogMetric("silent-phones-errors", silentPhones));
-        AddAlarm("silent-phones-failed-alarm", "The check for silent phones failed or timed out", topic,
-            silentPhones.MetricErrors(new MetricOptions { Period = Duration.Minutes(15) }));
+        AddAlarm("silent-devices-errors-alarm", "Couldn't tell a partner about a silent device, so check the logs", topic,
+            ErrorLogMetric("silent-devices-errors", silentDevices));
+        AddAlarm("silent-devices-failed-alarm", "The check for silent devices failed or timed out", topic,
+            silentDevices.MetricErrors(new MetricOptions { Period = Duration.Minutes(15) }));
 
         // Without checks, partners aren't told when the app is uninstalled.
-        var notRunning = new Alarm(this, ResourceName("silent-phones-not-running-alarm"), new AlarmProps
+        var notRunning = new Alarm(this, ResourceName("silent-devices-not-running-alarm"), new AlarmProps
         {
-            AlarmName = ResourceName("silent-phones-not-running-alarm"),
-            AlarmDescription = "The check for silent phones hasn't run for an hour",
-            Metric = silentPhones.MetricInvocations(new MetricOptions { Period = Duration.Hours(1) }),
+            AlarmName = ResourceName("silent-devices-not-running-alarm"),
+            AlarmDescription = "The check for silent devices hasn't run for 12 hours",
+            Metric = silentDevices.MetricInvocations(new MetricOptions { Period = Duration.Hours(12) }),
             Threshold = 1,
             ComparisonOperator = ComparisonOperator.LESS_THAN_THRESHOLD,
             EvaluationPeriods = 1,

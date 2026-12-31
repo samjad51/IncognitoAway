@@ -1,5 +1,4 @@
 using KeepItBlocked.Api.Configuration;
-using KeepItBlocked.Api.Data;
 using KeepItBlocked.Api.Jobs;
 using Microsoft.AspNetCore.Builder;
 
@@ -10,11 +9,10 @@ builder.ConfigureServices();
 var app = builder.Build();
 app.ConfigureRequestPipeline();
 
-await new DbInitializer(app.Services).Initialize();
 
-if (SilentPhonesLambda.IsRequested(app.Configuration))
+if (SilentDevicesLambda.IsRequested(app.Configuration))
 {
-    await SilentPhonesLambda.Run(app.Services);
+    await SilentDevicesLambda.Run(app.Services);
     return;
 }
 

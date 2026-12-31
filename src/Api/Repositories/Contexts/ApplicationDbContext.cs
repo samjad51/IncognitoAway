@@ -1,12 +1,15 @@
 using KeepItBlocked.Api.Models;
 using KeepItBlocked.Api.Repositories.Contexts.Configurations;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace KeepItBlocked.Api.Repositories.Contexts;
 
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
+public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityUserContext<User>(options)
 {
-    public DbSet<Phone> Phones { get; set; }
+    public DbSet<Device> Devices { get; set; }
+
+    public DbSet<DeviceEvent> DeviceEvents { get; set; }
 
     public DbSet<RateLimitUse> RateLimitUses { get; set; }
 
@@ -16,7 +19,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.ApplyConfiguration(new PhoneConfiguration());
+        modelBuilder.ApplyConfiguration(new DeviceConfiguration());
+        modelBuilder.ApplyConfiguration(new DeviceEventConfiguration());
         modelBuilder.ApplyConfiguration(new RateLimitUseConfiguration());
         modelBuilder.ApplyConfiguration(new SilenceCheckConfiguration());
     }

@@ -9,9 +9,9 @@ This guide covers the conventions for adding a new persisted entity end-to-end. 
 architecture is a strict vertical slice: **Controller → Service → Repository → DbContext**,
 with shared request/response DTOs living in the separate `KeepItBlocked.Dtos` project.
 
-This API has no user accounts yet, so there's no `AuthenticatedController`, `IRequestContext`, `User`
-entity or admin policy. Leave those parts out, or add accounts first if the entity belongs to a user.
-`Phone` (`PhonesRepository`, `PartnerAlertsService`, `PartnerAlertsController`) is the example to follow.
+This API has a `User` (ASP.NET Core Identity) but no sign-in yet, so there's no `AuthenticatedController`,
+`IRequestContext` or admin policy. Leave those parts out, or add sign-in first if the entity belongs to a user.
+`Device` (`DevicesRepository`, `PartnerAlertsService`, `PartnerAlertsController`) is the example to follow.
 The `Report` and `EmergencyContact` examples below are from Awaami, where this skill was first written.
 
 ## Namespaces & project layout
@@ -447,7 +447,7 @@ By default, register as **transient**, unless it's required to be scoped or sing
 
 ### 10. Create the migration
 
-Migrations run **automatically on API startup**, so you only need to generate them. Run from
+Migrations **aren't** applied on API startup. Generate them, then apply them with `dotnet ef database update`. Run from
 `src/Api` and give the migration a descriptive name (the entity, not "AddTable"):
 
 ```bash

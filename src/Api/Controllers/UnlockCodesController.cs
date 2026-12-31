@@ -24,12 +24,4 @@ public class UnlockCodesController : ControllerBase
         await _service.Send(request);
         return Accepted();
     }
-
-    /// <summary>The public keys that the Android app checks unlock codes with. Cached briefly, so a removed key soon stops working.</summary>
-    [HttpGet("keys")]
-    [ResponseCache(Duration = 300)]
-    public JsonWebKeySetResponse GetKeys()
-    {
-        return new JsonWebKeySetResponse { Keys = UnlockCodesService.PublicKeys };
-    }
 }

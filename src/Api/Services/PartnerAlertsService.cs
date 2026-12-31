@@ -20,24 +20,26 @@ public partial class PartnerAlertsService
 {
     private const int ConfirmationsPerAddressPerDay = 3;
     private const int NewPartnersPerIpPerHour = 30;
-    private const int RememberedEvents = 200;
     private const int MaxUtcOffsetMinutes = 14 * 60;
     private static readonly TimeSpan OldestEvent = TimeSpan.FromDays(30);
 
-    private readonly IPhonesRepository _phonesRepository;
+    private readonly IDevicesRepository _devicesRepository;
+    private readonly IDeviceEventsRepository _deviceEventsRepository;
     private readonly IRateLimitsRepository _rateLimitsRepository;
     private readonly IMailProxy _mailProxy;
     private readonly IOptions<WebClientOptions> _webClientOptions;
     private readonly TimeProvider _timeProvider;
 
     public PartnerAlertsService(
-        IPhonesRepository phonesRepository,
+        IDevicesRepository devicesRepository,
+        IDeviceEventsRepository deviceEventsRepository,
         IRateLimitsRepository rateLimitsRepository,
         IMailProxy mailProxy,
         IOptions<WebClientOptions> webClientOptions,
         TimeProvider timeProvider)
     {
-        _phonesRepository = phonesRepository;
+        _devicesRepository = devicesRepository;
+        _deviceEventsRepository = deviceEventsRepository;
         _rateLimitsRepository = rateLimitsRepository;
         _mailProxy = mailProxy;
         _webClientOptions = webClientOptions;
@@ -49,98 +51,129 @@ public partial class PartnerAlertsService
     private static partial Regex NamePattern();
 
     /// <summary>
-    /// A phone checking in. If this throws, the phone keeps its events and tries again, so each step is saved as soon as
+    /// A device checking in. If this throws, the device keeps its events and tries again, so each step is saved as soon as
     /// its email is sent.
     /// </summary>
-    public async Task<SyncPhoneResponse> Sync(string token, SyncPhoneRequest request, string ipAddress)
+    public async Task<SyncDeviceResponse> Sync(string deviceId, SyncDeviceRequest request, string ipAddress)
     {
         var isRemoved = request.PartnerEmail.Length == 0;
         var partnerEmail = isRemoved ? null : request.PartnerEmail.NormaliseEmail();
         var name = request.Name?.Trim() ?? "";
 
-        if (!isRemoved && (partnerEmail == null || !NamePattern().IsMatch(name)))
+        if (!isRemoved && !NamePattern().IsMatch(name))
         {
             throw new BadRequestException();
         }
 
-        var tokenHash = token.Sha256();
-        var status = await _phonesRepository.WithLock(tokenHash, async () =>
+        var status = await _devicesRepository.WithLock(deviceId, async () =>
         {
-            var phone = await _phonesRepository.GetByTokenHash(tokenHash);
+            var device = await GetDevice(deviceId);
+            device.LastSeenAt = _timeProvider.GetUtcNow();
+            device.SilenceReported = false;
+            await _devicesRepository.Update(device);
 
-            if (phone != null)
-            {
-                phone.LastSeenAt = _timeProvider.GetUtcNow();
-                phone.SilenceReported = false;
-                await _phonesRepository.Update(phone);
-
-                // Before any change of partner, so the one on record hears what happened.
-                await ReportEvents(phone, request);
-            }
+            // Before any change of partner, so the one on record hears what happened.
+            await ReportEvents(device, request);
 
             if (partnerEmail == null)
             {
-                await RemovePartner(phone);
+                await RemovePartner(device);
                 return PartnerAlertStatus.None;
             }
 
-            phone = await SavePartner(phone, tokenHash, partnerEmail, name, ipAddress);
-            await AskToConfirm(phone);
-            return ToDto(phone.Status);
+            device = await SavePartner(device, partnerEmail, name, ipAddress);
+            await AskToConfirm(device);
+            return ToDto(device.Status);
         });
 
-        return new SyncPhoneResponse { Status = status };
+        return new SyncDeviceResponse { Status = status };
+    }
+
+    /// <summary>Emails the partner the invitation again. Does nothing if they've already answered.</summary>
+    public async Task<SyncDeviceResponse> ResendInvitation(string deviceId)
+    {
+        var status = await _devicesRepository.WithLock(deviceId, async () =>
+        {
+            var device = await GetDevice(deviceId);
+
+            if (device.Status == Device.PartnerStatus.Pending && !await TrySendInvitation(device))
+            {
+                throw new TooManyRequestsException();
+            }
+
+            return ToDto(device.Status);
+        });
+
+        return new SyncDeviceResponse { Status = status };
     }
 
     public async Task<PartnerInvitationResponse> GetInvitation(string linkToken)
     {
-        var phone = await _phonesRepository.GetByLinkToken(linkToken);
+        var device = await _devicesRepository.GetByLinkToken(linkToken);
 
-        if (phone == null)
+        if (device == null)
         {
             throw new NotFoundException();
         }
 
-        return ToInvitation(phone);
+        return ToInvitation(device);
     }
 
     public async Task<PartnerInvitationResponse> Respond(string linkToken, PartnerAnswer answer)
     {
-        var found = await _phonesRepository.GetByLinkToken(linkToken);
+        var found = await _devicesRepository.GetByLinkToken(linkToken);
 
         if (found == null)
         {
             throw new NotFoundException();
         }
 
-        return await _phonesRepository.WithLock(found.TokenHash, async () =>
+        return await _devicesRepository.WithLock(found.Id!, async () =>
         {
-            var phone = await _phonesRepository.GetByTokenHash(found.TokenHash);
+            var device = await _devicesRepository.GetById(found.Id!);
 
             // The partner may have been changed in the meantime.
-            if (phone?.LinkToken != linkToken)
+            if (device?.LinkToken != linkToken)
             {
                 throw new NotFoundException();
             }
 
-            phone.Status = answer == PartnerAnswer.Confirmed ? Phone.PartnerStatus.Confirmed : Phone.PartnerStatus.Stopped;
-            phone = await _phonesRepository.Update(phone);
-            return ToInvitation(phone);
+            device.Status = answer == PartnerAnswer.Confirmed ? Device.PartnerStatus.Confirmed : Device.PartnerStatus.Stopped;
+            device = await _devicesRepository.Update(device);
+            return ToInvitation(device);
         });
     }
 
-    private async Task ReportEvents(Phone phone, SyncPhoneRequest request)
+    /// <exception cref="UnauthorizedException">The device was deleted, so it has to register again.</exception>
+    private async Task<Device> GetDevice(string deviceId)
     {
-        if (phone.Status != Phone.PartnerStatus.Confirmed)
+        var device = await _devicesRepository.GetById(deviceId);
+
+        if (device == null)
+        {
+            throw new UnauthorizedException();
+        }
+
+        return device;
+    }
+
+    private async Task ReportEvents(Device device, SyncDeviceRequest request)
+    {
+        if (device.Status != Device.PartnerStatus.Confirmed)
         {
             return;
         }
 
         var now = _timeProvider.GetUtcNow();
-        var events = PartnerEvent.Parse(request.Events, now - OldestEvent, now)
-            .DistinctBy(x => x.Id)
-            .ExceptBy(phone.SentEventIds, x => x.Id)
-            .ToList();
+        var received = PartnerEvent.Parse(request.Events, now - OldestEvent, now).DistinctBy(x => x.Id).ToList();
+
+        if (received.Count == 0)
+        {
+            return;
+        }
+
+        var existingIds = await _deviceEventsRepository.GetExistingIds(device.Id!, received.Select(x => x.Id).ToList());
+        var events = received.ExceptBy(existingIds, x => x.Id).ToList();
 
         if (events.Count == 0)
         {
@@ -148,29 +181,44 @@ public partial class PartnerAlertsService
         }
 
         var offset = Math.Abs((long)request.UtcOffsetMinutes) <= MaxUtcOffsetMinutes ? request.UtcOffsetMinutes : 0;
-        await _mailProxy.SendEmail(PartnerAlertEmails.Events(GetRecipient(phone), events, TimeSpan.FromMinutes(offset)));
+        await _mailProxy.SendEmail(PartnerAlertEmails.Events(GetRecipient(device), events, TimeSpan.FromMinutes(offset)));
 
-        phone.SentEventIds = phone.SentEventIds.Concat(events.Select(x => x.Id)).TakeLast(RememberedEvents).ToList();
-        await _phonesRepository.Update(phone);
+        await _deviceEventsRepository.Create(events
+            .Select(x => new DeviceEvent
+            {
+                DeviceId = device.Id!,
+                Id = x.Id,
+                Type = x.Type,
+                Detail = x.Detail,
+                OccurredAt = x.At
+            })
+            .ToList());
     }
 
-    private async Task RemovePartner(Phone? phone)
+    private async Task RemovePartner(Device device)
     {
-        if (phone == null)
+        if (device.Status == Device.PartnerStatus.None)
         {
             return;
         }
 
-        await SayGoodbye(phone);
-        await _phonesRepository.Delete(phone);
+        await SayGoodbye(device);
+        await _deviceEventsRepository.DeleteByDevice(device.Id!);
+        device.LinkToken = null;
+        device.PartnerEmail = null;
+        device.PartnerUserId = null;
+        device.Name = null;
+        device.Status = Device.PartnerStatus.None;
+        device.ConfirmationSent = false;
+        await _devicesRepository.Update(device);
     }
 
-    private async Task<Phone> SavePartner(Phone? phone, string tokenHash, string partnerEmail, string name, string ipAddress)
+    private async Task<Device> SavePartner(Device device, string partnerEmail, string name, string ipAddress)
     {
-        if (phone != null && phone.PartnerEmail == partnerEmail)
+        if (device.PartnerEmail == partnerEmail)
         {
-            phone.Name = name;
-            return await _phonesRepository.Update(phone);
+            device.Name = name;
+            return await _devicesRepository.Update(device);
         }
 
         if (!await _rateLimitsRepository.TryUse($"new-partner-ip:{ipAddress}", NewPartnersPerIpPerHour, TimeSpan.FromHours(1)))
@@ -178,57 +226,56 @@ public partial class PartnerAlertsService
             throw new TooManyRequestsException();
         }
 
-        if (phone == null)
-        {
-            return await _phonesRepository.Create(new Phone
-            {
-                TokenHash = tokenHash,
-                LinkToken = CreateLinkToken(),
-                PartnerEmail = partnerEmail,
-                Name = name,
-                LastSeenAt = _timeProvider.GetUtcNow()
-            });
-        }
+        await SayGoodbye(device);
 
-        await SayGoodbye(phone);
-        phone.LinkToken = CreateLinkToken();
-        phone.PartnerEmail = partnerEmail;
-        phone.Name = name;
-        phone.Status = Phone.PartnerStatus.Pending;
-        phone.ConfirmationSent = false;
-        return await _phonesRepository.Update(phone);
+        // The new partner mustn't see what the old one was told.
+        await _deviceEventsRepository.DeleteByDevice(device.Id!);
+        device.LinkToken = CreateLinkToken();
+        device.PartnerEmail = partnerEmail;
+        device.PartnerUserId = null;
+        device.Name = name;
+        device.Status = Device.PartnerStatus.Pending;
+        device.ConfirmationSent = false;
+        return await _devicesRepository.Update(device);
     }
 
     /// <summary>Only for partners who accepted, because the others were never getting alerts.</summary>
-    private async Task SayGoodbye(Phone phone)
+    private async Task SayGoodbye(Device device)
     {
-        if (phone.Status == Phone.PartnerStatus.Confirmed)
+        if (device.Status == Device.PartnerStatus.Confirmed)
         {
-            await _mailProxy.SendEmail(PartnerAlertEmails.Removed(phone.PartnerEmail, phone.Name));
+            await _mailProxy.SendEmail(PartnerAlertEmails.Removed(device.PartnerEmail!, device.Name!));
         }
     }
 
     /// <summary>If the address has had too many of these today, a later check-in tries again.</summary>
-    private async Task AskToConfirm(Phone phone)
+    private async Task AskToConfirm(Device device)
     {
-        if (phone.Status != Phone.PartnerStatus.Pending || phone.ConfirmationSent)
+        if (device.Status != Device.PartnerStatus.Pending || device.ConfirmationSent)
         {
             return;
         }
 
-        if (!await _rateLimitsRepository.TryUse($"confirmation:{phone.PartnerEmail}", ConfirmationsPerAddressPerDay, TimeSpan.FromDays(1)))
-        {
-            return;
-        }
-
-        await _mailProxy.SendEmail(PartnerAlertEmails.Confirmation(GetRecipient(phone)));
-        phone.ConfirmationSent = true;
-        await _phonesRepository.Update(phone);
+        await TrySendInvitation(device);
     }
 
-    private PartnerRecipient GetRecipient(Phone phone)
+    /// <returns>False if the address has had too many of these today.</returns>
+    private async Task<bool> TrySendInvitation(Device device)
     {
-        return phone.ToRecipient(_webClientOptions.Value.BaseUrl);
+        if (!await _rateLimitsRepository.TryUse($"confirmation:{device.PartnerEmail}", ConfirmationsPerAddressPerDay, TimeSpan.FromDays(1)))
+        {
+            return false;
+        }
+
+        await _mailProxy.SendEmail(PartnerAlertEmails.Confirmation(GetRecipient(device)));
+        device.ConfirmationSent = true;
+        await _devicesRepository.Update(device);
+        return true;
+    }
+
+    private PartnerRecipient GetRecipient(Device device)
+    {
+        return device.ToRecipient(_webClientOptions.Value.BaseUrl);
     }
 
     private static string CreateLinkToken()
@@ -236,18 +283,19 @@ public partial class PartnerAlertsService
         return Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(32));
     }
 
-    private static PartnerInvitationResponse ToInvitation(Phone phone)
+    private static PartnerInvitationResponse ToInvitation(Device device)
     {
-        return new PartnerInvitationResponse { Name = phone.Name, Status = ToDto(phone.Status) };
+        return new PartnerInvitationResponse { Name = device.Name!, Status = ToDto(device.Status) };
     }
 
-    private static PartnerAlertStatus ToDto(Phone.PartnerStatus status)
+    private static PartnerAlertStatus ToDto(Device.PartnerStatus status)
     {
         return status switch
         {
-            Phone.PartnerStatus.Pending => PartnerAlertStatus.Pending,
-            Phone.PartnerStatus.Confirmed => PartnerAlertStatus.Confirmed,
-            Phone.PartnerStatus.Stopped => PartnerAlertStatus.Stopped,
+            Device.PartnerStatus.None => PartnerAlertStatus.None,
+            Device.PartnerStatus.Pending => PartnerAlertStatus.Pending,
+            Device.PartnerStatus.Confirmed => PartnerAlertStatus.Confirmed,
+            Device.PartnerStatus.Stopped => PartnerAlertStatus.Stopped,
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
         };
     }

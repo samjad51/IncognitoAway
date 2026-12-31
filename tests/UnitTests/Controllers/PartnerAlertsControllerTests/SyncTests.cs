@@ -3,10 +3,11 @@ using System.Net.Http;
 using System.Threading.Tasks;
 using FluentAssertions;
 using KeepItBlocked.Api.Exceptions;
+using KeepItBlocked.Api.Models;
 using KeepItBlocked.Dtos.PartnerAlerts;
 using KeepItBlocked.UnitTests.Fakes;
 using Xunit;
-using static KeepItBlocked.UnitTests.Fixtures.SyncPhoneRequestFixtures;
+using static KeepItBlocked.UnitTests.Fixtures.SyncDeviceRequestFixtures;
 
 namespace KeepItBlocked.UnitTests.Controllers.PartnerAlertsControllerTests;
 
@@ -21,6 +22,7 @@ public class SyncTests : PartnerAlertsControllerTestsBase
         first.Status.Should().Be(PartnerAlertStatus.Pending);
         second.Status.Should().Be(PartnerAlertStatus.Pending);
         _mailProxy.Sent.Should().ContainSingle().Which.Subject.Should().Be("Alex wants you as their accountability partner");
+        _deviceEventsRepository.Events.Should().BeEmpty();
     }
 
     [Fact]
@@ -37,6 +39,16 @@ public class SyncTests : PartnerAlertsControllerTestsBase
         var email = _mailProxy.Sent.Should().ContainSingle().Subject;
         email.To.Should().Be("a@example.com");
         email.Text.Split("- 1 Jan 2027, 3:00 PM: The web filter was turned off or reduced in the app.").Should().HaveCount(2);
+
+        var device = await _devicesRepository.GetById(_device.Id!);
+        _deviceEventsRepository.Events.Should().BeEquivalentTo([new DeviceEvent
+        {
+            DeviceId = device!.Id!,
+            Id = "event-001",
+            Type = "PROTECTION_REDUCED",
+            Detail = "WEB_FILTER",
+            OccurredAt = Now
+        }]);
     }
 
     [Fact]
@@ -45,11 +57,13 @@ public class SyncTests : PartnerAlertsControllerTestsBase
         await SetUpConfirmedPartner();
         _mailProxy.IsDown = true;
         await Assert.ThrowsAsync<HttpRequestException>(() => Sync(Default(events: Event())));
+        _deviceEventsRepository.Events.Should().BeEmpty();
 
         _mailProxy.IsDown = false;
         await Sync(Default(events: Event()));
 
         _mailProxy.Sent.Should().ContainSingle();
+        _deviceEventsRepository.Events.Should().ContainSingle();
     }
 
     [Fact]
@@ -83,13 +97,13 @@ public class SyncTests : PartnerAlertsControllerTestsBase
     [Theory]
     [InlineData(long.MaxValue, "1 Jan 2027, 9:30 AM")]
     [InlineData(long.MinValue, "2 Dec 2026, 9:30 AM")]
-    public async Task Sync_WhenPhoneClockIsWrong_KeepsTimesInRange(long at, string expected)
+    public async Task Sync_WhenDeviceClockIsWrong_KeepsTimesInRange(long at, string expected)
     {
         await SetUpConfirmedPartner();
-        var phoneEvent = Event();
-        phoneEvent.At = at;
+        var deviceEvent = Event();
+        deviceEvent.At = at;
 
-        await Sync(Default(events: phoneEvent));
+        await Sync(Default(events: deviceEvent));
 
         _mailProxy.Sent.Should().ContainSingle().Which.Text.Should().Contain($"- {expected}:");
     }
@@ -107,6 +121,24 @@ public class SyncTests : PartnerAlertsControllerTestsBase
             ("a@example.com", "You're no longer Alex's accountability partner"),
             ("b@example.com", "Alex wants you as their accountability partner"));
         await Assert.ThrowsAsync<NotFoundException>(() => Respond(oldLink, PartnerAnswer.Confirmed));
+        _deviceEventsRepository.Events.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Sync_WhenPartnerIsReplaced_UnlinksTheOldPartnersAccount()
+    {
+        await SetUpConfirmedPartner();
+        var device = await _devicesRepository.GetById(_device.Id!);
+        device!.PartnerUserId = "user-1";
+        await _devicesRepository.Update(device);
+
+        await Sync();
+        device = await _devicesRepository.GetById(_device.Id!);
+        device!.PartnerUserId.Should().Be("user-1");
+
+        await Sync(Default("b@example.com"));
+        device = await _devicesRepository.GetById(_device.Id!);
+        device!.PartnerUserId.Should().BeNull();
     }
 
     [Fact]
@@ -147,21 +179,36 @@ public class SyncTests : PartnerAlertsControllerTestsBase
     }
 
     [Theory]
-    [InlineData("not an email", "Alex")]
-    [InlineData("a@example.com", "")]
-    [InlineData("a@example.com", "www.example.com")]
-    [InlineData("a@example.com", "Al\nex")]
-    [InlineData("a@example.com", "<b>Alex</b>")]
-    public async Task Sync_WhenPartnerIsInvalid_ThrowsBadRequest(string email, string name)
+    [InlineData("")]
+    [InlineData("www.example.com")]
+    [InlineData("Al\nex")]
+    [InlineData("<b>Alex</b>")]
+    public async Task Sync_WhenNameIsInvalid_ThrowsBadRequest(string name)
     {
-        await Assert.ThrowsAsync<BadRequestException>(() => Sync(Default(email, name)));
+        await Assert.ThrowsAsync<BadRequestException>(() => Sync(Default(name: name)));
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("short")]
-    public async Task Sync_WhenTokenIsInvalid_ThrowsUnauthorized(string token)
+    [Fact]
+    public async Task Sync_WhenPartnerIsRemoved_KeepsOnlyTheDevice()
     {
-        await Assert.ThrowsAsync<UnauthorizedException>(() => Sync(token: token));
+        var link = await SetUpConfirmedPartner();
+        await Sync(Default(events: Event()));
+
+        await Sync(Default("", ""));
+
+        var device = await _devicesRepository.GetById(_device.Id!);
+        device.Should().BeEquivalentTo(new Device { Id = _device.Id, LastSeenAt = Now });
+        _deviceEventsRepository.Events.Should().BeEmpty();
+        await Assert.ThrowsAsync<NotFoundException>(() => Respond(link, PartnerAnswer.Confirmed));
+    }
+
+    [Fact]
+    public async Task Sync_WhenDeviceWasDeleted_ThrowsUnauthorized()
+    {
+        await _devicesRepository.Delete(_device);
+
+        await Assert.ThrowsAsync<UnauthorizedException>(() => Sync());
+
+        _mailProxy.Sent.Should().BeEmpty();
     }
 }

@@ -1,4 +1,4 @@
-# The image for both Lambda functions: the API and the check for silent phones.
+# The image for both Lambda functions: the API and the check for silent devices.
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS publish
 ARG TARGETARCH
 WORKDIR /source
