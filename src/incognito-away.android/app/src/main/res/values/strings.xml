@@ -1,0 +1,64 @@
+<resources>
+    <string name="app_name">Incognito Away</string>
+    <string name="title_activity_login">Log In</string>
+    <string name="title_activity_help">Help</string>
+    <string name="title_activity_about">About</string>
+    <string name="title_activity_log_view">Activity Logs</string>
+    <string name="action_settings">Settings</string>
+
+    <!-- Strings related to login -->
+    <string name="prompt_email">Email</string>
+    <string name="prompt_password">Password</string>
+    <string name="action_sign_in">Proceed</string>
+    <string name="action_sign_in_short">Sign in</string>
+    <string name="error_invalid_email">This email address is invalid</string>
+    <string name="error_invalid_password">This password is too short</string>
+    <string name="error_incorrect_password">This password is incorrect</string>
+    <string name="error_field_required">This field is required</string>
+    <string name="permission_rationale">"Contacts permissions are needed for providing email
+        completions."
+    </string>
+
+
+    <string name="why_notification_access_question">Why does the app need Notification Access?</string>
+    <string name="why_notification_access_answer">The app requires notification access in order to determine when an Incognito tab is opened.\nWhen such a tab is opened, the app is alerted, and takes the necessary actions in order close the incognito tab.
+    </string>
+
+    <string name="privacy_question">Is it safe to give the app Notification Access?</string>
+    <string name="privacy_answer">"Absolutely - All the app does is check if the notification came from a supported browser, if so, it checks the notification type.\nIf the notification type is of an Incognito Tab being opened, the necessary actions are then taken to close the incognito tab.\n\nThe notifications for all other apps are never even read.\nIf activity logging is on, videos and music played, downloads and incognito tabs from browser notifications are recorded on this phone, where you can see and delete them under Activity. You can turn this off under Tab Blocking. This record is never sent anywhere. If you turn web filtering on, the addresses of the websites and services your phone looks up are sent to the DNS filter you choose, which blocks adult sites. It doesn't see the pages you view or anything you type into them.\nIf you still have any concerns, or doubts, please get in contact."
+    </string>
+
+    <string name="supported_browsers_question">Which browsers does this app work with?</string>
+    <string name="supported_browsers_answer">Currently, the app works with all versions of Google Chrome, Microsoft Edge, Brave Browser, Iron Browser, Ecosia, Yu Browser, Start Internet Browser, Chrome BETA, Chrome DEV and Chrome Canary.
+    </string>
+
+    <string name="activity_logging_question">"Why doesn't this app show all websites visited on the Activity screen?"</string>
+    <string name="activity_logging_answer">"Google has Android set up so that 3rd party apps cannot read browser history.\nWith some workarounds however, this app is able to determine: videos played, music played and files that are downloaded in the above supported browsers.\n\nWhile this already covers a large chunk of a user's browsing history, the developer is always looking into more workarounds that would allow for the logging of every web page visited. Stay tuned for updates!
+
+    </string>
+
+    <string name="additional_browsers_question">Will other browsers be supported in the future?</string>
+    <string name="additional_browsers_answer">"Currently, it's only technically possible to block incognito tabs in the above supported browsers. Once other browsers are updated, and it is technically possible to detect other browsers' incognito tabs, this app too will be updated."
+    </string>
+
+    <string name="app_still_not_work_question">The app says Monitoring, but incognito tabs are not closed and/or the app is not logging any web activity</string>
+    <string name="app_still_not_work_answer">"If you have followed all of the steps on the app's main monitoring dashboard, but incognito tabs are still not being blocked/web activity is not being logged, this likely means that the notifications for Chrome (or your other chosen browser) are disabled in device settings. That is, your device is set up so that Chrome (or your other chosen browser) cannot give any out any notifications.\n\nIn such a case, please go to your device's settings, then application manager, find your version(s) of Chrome (or the supported browser you are wanting to block incognito tabs for), and ensure that notifications for Chrome (or your other chosen browser) are allowed.\n\nIf this has still not resolved your issue, and you aren't using English as your device language, please try changing your device language to English."
+    </string>
+
+    <string name="make_app_impenetrable_question">"How can I ensure no-one sabotages this app's functionality?"</string>
+    <string name="make_app_impenetrable_answer">"Set an app password in Settings, so no one else can open the app and change your protection. If you use web filtering, turn on Always-on VPN so Android keeps the filter running. Leave Protection alerts on, so you're told if something stops working.
+
+Android still lets anyone using the phone turn off the app's access in the device's settings, or uninstall it.
+
+If you forget your password, please contact the developer at smajenterprise@gmail.com"</string>
+
+    <string name="filter_restart_question">Why does the web filter stop after my phone restarts?</string>
+    <string name="filter_restart_answer">"Android doesn't let an app's VPN start by itself after a restart unless you set it as the Always-on VPN.\n\nTo do this, open Web Filtering and tap Show me how, or go to Settings › Network › VPN (on Samsung: Settings › Connections › More connection settings › VPN), tap the settings icon next to Incognito Away, and turn on Always-on VPN. Leave Block connections without VPN off: the web filter only handles website lookups, so turning it on would stop everything from loading."</string>
+    <string name="app_block_service_description">Blocks the apps you choose in Incognito Away by covering them with a block screen when they\'re opened.\n\nIt only sees which app is opened. It can\'t read what\'s on your screen or what you type, and nothing is stored or sent anywhere.</string>
+    <string name="accessibility_access_question">Why does app blocking need accessibility access?</string>
+    <string name="accessibility_access_answer">"Accessibility access is how Incognito Away knows a blocked app has been opened, so it can cover it with a block screen. It only sees which app is opened. It can't read what's on your screen or what you type, and nothing is stored or sent anywhere.\n\nIf Android says Restricted setting when you turn it on, open Settings › Apps › Incognito Away, tap the menu in the top corner and choose Allow restricted settings."</string>
+    <string name="block_sites_apps_question">How do I block specific websites or apps?</string>
+    <string name="block_sites_apps_answer">"Open Web Filtering and add websites under Your blocked sites, for example reddit.com or tiktok.com. Subdomains are blocked too. Your blocked sites are blocked in every app and browser while the web filter is on.\n\nTo keep using Reddit or X without pictures and videos, turn on Block media under Pictures and videos while the web filter is on.\n\nTo block apps, use the App Blocking tab. Blocked apps stay installed, and stay blocked if they're updated or reinstalled. A block screen covers the app when it's opened. This needs accessibility access, which can be turned off in Android's settings.\n\nUnblocking a site or an app needs the app password, if you've set one."</string>
+    <string name="delay_token_question">What is the 3-day delay?</string>
+    <string name="delay_token_answer">"It gives you time to change your mind before you weaken your protection. Turn it on in Settings › Changing settings.\n\nWhen you want to make a change, create a token and save it somewhere. It starts working 3 days later, and then works for 24 hours on this phone only. Paste it when the app asks for it. The app password can't be used instead.\n\nTurning protection on, or adding things to block, never needs a token.\n\nThe phone's date and time must be set automatically. The delay covers changes made in this app: it can't stop someone removing the app's access in Android's settings, clearing its data or uninstalling it."</string>
+</resources>

@@ -1,0 +1,41 @@
+package com.smajenterprise.incognitoaway.core.model
+
+/**
+ * Daily hours when tab blocking is active, in minutes since midnight. The end is exclusive, and an end
+ * before the start means it runs overnight, e.g. 21:00 to 07:00.
+ */
+data class BlockingSchedule(val start: Int, val end: Int) {
+    init {
+        require(start in 0 until MINUTES_PER_DAY && end in 0 until MINUTES_PER_DAY)
+    }
+
+    val overnight: Boolean get() = end < start
+
+    fun contains(minuteOfDay: Int): Boolean = when {
+        start == end -> true // the app doesn't let this be saved; block rather than never blocking
+        overnight -> minuteOfDay >= start || minuteOfDay < end
+        else -> minuteOfDay in start until end
+    }
+
+    companion object {
+        private const val MINUTES_PER_DAY = 24 * 60
+        private val TIME = Regex("^([01]?\\d|2[0-3]):([0-5]\\d)$")
+
+        val DEFAULT = BlockingSchedule(start = 21 * 60, end = 7 * 60)
+
+        /** Whether [new] leaves any minute unblocked that [old] covered. Null means blocking all day. */
+        fun reducesHours(old: BlockingSchedule?, new: BlockingSchedule?): Boolean =
+            (0 until MINUTES_PER_DAY).any { old?.contains(it) != false && new?.contains(it) == false }
+
+        /** Reads the stored "HH:MM" times, or null if either is missing or invalid. */
+        fun parse(start: String?, end: String?): BlockingSchedule? {
+            return BlockingSchedule(parseTime(start) ?: return null, parseTime(end) ?: return null)
+        }
+
+        fun parseTime(time: String?): Int? =
+            time?.let { TIME.find(it) }?.let { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() }
+
+        fun formatTime(minuteOfDay: Int): String =
+            "${(minuteOfDay / 60).toString().padStart(2, '0')}:${(minuteOfDay % 60).toString().padStart(2, '0')}"
+    }
+}

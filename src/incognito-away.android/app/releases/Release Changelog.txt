@@ -1,0 +1,43 @@
+V1.00
+Initial Release of IA
+
+V1.01
+Fix for Schedule Monitoring not always picking that it should be blocking
+
+V1.02
+Fix for International Languages for Incognito tab closing (app would check for keywork Incognito in the notification, but it is Inkognito in other languages for example).
+
+V1.03
+Uninstall Guard
+Activity Logging
+Reduced Image sizes
+Layout fixes
+Nav Menu
+No longer supporting large display fonts, all are std now
+
+V1.04
+Quick updates to give messaging info about Accessibility Services access getting switched off by batter savers
+
+V1.05
+Supporting more browsers - Microsoft Edge, Brave Browser, Ecosia, Start Internet Explorer, Iron Browser, Yu Browser
+Patched major bug causing errors for Android 4.4 users - resource not found exception for dialog boxes
+
+--gradle code 9
+impl fix additional page for user who could not see the Hide App Icon option in Pref screen
+
+v1.06
+As per google accessibility service update policy, added in android:summary attribute for accessibility class
+
+V1.07A1
+Added in support for Incognito Tab blocking in Chinese Traditional, Chinese Simplified, Arabic.
+Uninstall Guard might not be working in these languages yet fully, as had to copy exactly "close all incognito tabs" in the respective language. Could not just extract the "incognito" part - need a Chinese friend to assist.
+
+V1.07A2
+Added in support for Incognito Tab blocking in ALL other languages that Chrome supports. Examined Chrome APK's strings.xml files, to get the "close incognito tabs" message in the other languages.
+
+Uninstall Guard might not be working in these languages yet fully, as had to copy exactly "close all incognito tabs" in the respective language. Could not just extract the "incognito" part - need a Chinese friend to assist.
+
+
+V1.07A3
+Brave changed the message for Incognito Tabs being opened from Close all incognito tabs, to close private tabs (close private tabs is what MS Edge says as well)
+Updated code to make it so that Brave is treated like edge - code can be cleaned up however, as it's a bit hacky - just said that Brave is a type of Edge Browser

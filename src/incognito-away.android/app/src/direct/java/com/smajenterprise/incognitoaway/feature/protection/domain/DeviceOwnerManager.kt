@@ -1,0 +1,248 @@
+package com.smajenterprise.incognitoaway.feature.protection.domain
+
+import android.annotation.SuppressLint
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
+import android.os.Bundle
+import android.os.UserManager
+import androidx.annotation.WorkerThread
+import com.smajenterprise.incognitoaway.BuildConfig
+import com.smajenterprise.incognitoaway.core.AppConstants
+import com.smajenterprise.incognitoaway.core.logging.AppLog
+import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
+import com.smajenterprise.incognitoaway.feature.webfilter.service.ContentFilterVpnService
+import com.smajenterprise.incognitoaway.feature.protection.receiver.AdminReceiver
+
+/**
+ * Applies, reports on and removes the Strict (Device Owner) protection policies.
+ */
+class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
+    private val dpm = this.context.getSystemService(DevicePolicyManager::class.java)
+    private val admin = ComponentName(this.context, AdminReceiver::class.java)
+
+    override fun isDeviceOwner(): Boolean = dpm?.isDeviceOwnerApp(context.packageName) == true
+
+    /**
+     * Applies all Strict policies. Safe to call repeatedly. Must not run on the main thread,
+     * because setting Private DNS checks the hostname over the network.
+     */
+    @SuppressLint("NewApi")
+    @WorkerThread
+    override fun applyStrictPolicies(): StrictResult {
+        val errors = mutableListOf<String>()
+        if (!isStrictSupported()) return StrictResult(false, listOf("Strict mode requires Android 10 or later."))
+        if (!isDeviceOwner()) return StrictResult(false, listOf("Incognito Away is not the Device Owner."))
+
+        // The VPN filter is replaced by Private DNS at this level.
+        val prefConfig = AppPreferences(context)
+        if (prefConfig.contentFilterEnabled) {
+            prefConfig.contentFilterEnabled = false
+            ContentFilterVpnService.stop(context)
+        }
+
+        try {
+            setPrivateDns(prefConfig.dnsFilterHost)?.let { errors.add(it) }
+        } catch (e: Exception) {
+            errors.add("Could not set Private DNS: ${e.message}")
+        }
+
+        for (restriction in STRICT_RESTRICTIONS) {
+            runCatching { dpm.addUserRestriction(admin, restriction) }
+                .onFailure { errors.add("Could not apply $restriction: ${it.message}") }
+        }
+
+        for (pkg in chromePackages()) {
+            runCatching { dpm.setApplicationRestrictions(admin, pkg, chromePolicyBundle()) }
+                .onFailure { errors.add("Could not apply Chrome policy to $pkg: ${it.message}") }
+        }
+
+        runCatching { dpm.setUninstallBlocked(admin, context.packageName, true) }
+            .onFailure { errors.add("Could not block uninstall: ${it.message}") }
+
+        enforceBlockedApps()
+
+        errors.forEach { AppLog.w(TAG, it) }
+        return StrictResult(errors.isEmpty(), errors)
+    }
+
+    @SuppressLint("NewApi")
+    override fun getStrictStatus(): StrictStatus {
+        if (!isDeviceOwner() || !isStrictSupported()) {
+            return StrictStatus(isDeviceOwner(), false, false, false, false, false, false)
+        }
+        val restrictions = runCatching { dpm.getUserRestrictions(admin) }.getOrDefault(Bundle())
+        val activeHost = runCatching {
+            if (dpm.getGlobalPrivateDnsMode(admin) == DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME)
+                dpm.getGlobalPrivateDnsHost(admin) else null
+        }.getOrNull()
+        val chrome = runCatching {
+            dpm.getApplicationRestrictions(admin, AppConstants.CHROME_PACKAGE_NAMES.first()!!)
+        }.getOrDefault(Bundle())
+        return StrictStatus(
+            isDeviceOwner = true,
+            privateDnsSet = activeHost != null && activeHost == AppPreferences(context).dnsFilterHost,
+            dnsSettingsLocked = restrictions.getBoolean(UserManager.DISALLOW_CONFIG_PRIVATE_DNS),
+            vpnSettingsLocked = restrictions.getBoolean(UserManager.DISALLOW_CONFIG_VPN),
+            chromeIncognitoDisabled = chrome.getInt(CHROME_INCOGNITO_KEY, 0) == 1,
+            chromeSafeSearchForced = chrome.getBoolean(CHROME_SAFESEARCH_KEY, false),
+            uninstallBlocked = runCatching { dpm.isUninstallBlocked(admin, context.packageName) }.getOrDefault(false),
+            dnsHost = activeHost,
+            chromeIncognitoAllowed = AppPreferences(context).allowChromeIncognito
+        )
+    }
+
+    /** True when Strict is active and the parent has allowed incognito in Chrome. Tab blocking then skips Chrome. */
+    override fun isChromeIncognitoAllowed(): Boolean = AppPreferences(context).allowChromeIncognito && isDeviceOwner()
+
+    /**
+     * Allows or turns off incognito in Chrome while keeping every other Chrome policy.
+     * Chrome may need restarting before its menu changes. Returns false if the policy couldn't be applied.
+     */
+    override fun setChromeIncognitoAllowed(allowed: Boolean): Boolean {
+        if (!isDeviceOwner()) return false
+        AppPreferences(context).allowChromeIncognito = allowed
+        return chromePackages().all { pkg ->
+            runCatching { dpm.setApplicationRestrictions(admin, pkg, chromePolicyBundle()) }.isSuccess
+        }
+    }
+
+    /** Re-sends Chrome's policy, e.g. after the blocked sites change. */
+    override fun refreshChromePolicy(): Boolean {
+        if (!isDeviceOwner()) return false
+        return chromePackages().all { pkg ->
+            runCatching { dpm.setApplicationRestrictions(admin, pkg, chromePolicyBundle()) }.isSuccess
+        }
+    }
+
+    // ---- Blocked apps ----
+
+    fun isSuspended(pkg: String): Boolean =
+        isDeviceOwner() && runCatching { dpm.isPackageSuspended(admin, pkg) }.getOrDefault(false)
+
+    override fun applyAppBlocking(packages: Collection<String>, blocked: Boolean): List<String> =
+        if (isDeviceOwner()) setSuspended(packages, blocked) else super.applyAppBlocking(packages, blocked)
+
+    /** Suspends every installed app on the blocked list. Cheap enough to call often (app open, new installs). */
+    override fun enforceBlockedApps() {
+        if (!isDeviceOwner()) return
+        val pending = AppPreferences(context).blockedApps.filter { isInstalled(it) && !isSuspended(it) }
+        if (pending.isNotEmpty()) {
+            setSuspended(pending, true)
+            AppLog.i(TAG, "Suspended blocked apps: $pending")
+        }
+    }
+
+    /** Called when a package is installed or updated. */
+    override fun onPackageInstalled(pkg: String) {
+        if (isDeviceOwner() && pkg in AppPreferences(context).blockedApps) {
+            setSuspended(listOf(pkg), true)
+            AppLog.i(TAG, "Suspended newly installed blocked app $pkg")
+        }
+    }
+
+    private fun setSuspended(packages: Collection<String>, suspended: Boolean): List<String> {
+        val installed = packages.filter { isInstalled(it) && it != context.packageName }
+        if (installed.isEmpty()) return emptyList()
+        return runCatching { dpm.setPackagesSuspended(admin, installed.toTypedArray(), suspended).toList() }
+            .getOrElse { installed }
+    }
+
+    /**
+     * Switches the Strict DNS filter. Android checks the server answers DNS-over-TLS before
+     * accepting it; if it doesn't, the previous filter stays in place and nothing is saved.
+     * Below Strict the choice is used by the web filter (VPN); a custom server is checked first.
+     * Returns null on success, otherwise a message for the user.
+     */
+    @SuppressLint("NewApi")
+    @WorkerThread
+    override fun changeDnsHost(host: String): String? {
+        if (!isDeviceOwner() || !isStrictSupported()) return super.changeDnsHost(host)
+        val prefConfig = AppPreferences(context)
+        val error = setPrivateDns(host)
+        if (error != null) {
+            setPrivateDns(prefConfig.dnsFilterHost) // keep the device filtered
+            return error
+        }
+        prefConfig.dnsFilterHost = host
+        AppLog.i(TAG, "Strict DNS changed to $host")
+        return null
+    }
+
+    /** Returns null on success, otherwise a message for the user. */
+    @SuppressLint("NewApi")
+    @WorkerThread
+    private fun setPrivateDns(host: String): String? = try {
+        when (val result = dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, host)) {
+            DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR -> null
+            DevicePolicyManager.PRIVATE_DNS_SET_ERROR_HOST_NOT_SERVING ->
+                "$host didn't respond as a DNS-over-TLS server. Check the address and your internet connection."
+            else -> "Could not set Private DNS (error $result)."
+        }
+    } catch (e: Exception) {
+        "Could not set Private DNS: ${e.message}"
+    }
+
+    /**
+     * Reverses every Strict policy, then gives up Device Owner. After this the app is a normal app.
+     */
+    @SuppressLint("NewApi")
+    @WorkerThread
+    fun releaseDevice(): Boolean {
+        if (!isDeviceOwner()) return true
+        AppPreferences(context).allowChromeIncognito = false
+        // Un-suspend blocked apps before giving up the ability to do so. The list is kept for next time.
+        setSuspended(AppPreferences(context).blockedApps, false)
+        runCatching { dpm.setUninstallBlocked(admin, context.packageName, false) }
+        for (pkg in chromePackages()) {
+            runCatching { dpm.setApplicationRestrictions(admin, pkg, Bundle()) }
+        }
+        for (restriction in STRICT_RESTRICTIONS) {
+            runCatching { dpm.clearUserRestriction(admin, restriction) }
+        }
+        if (isStrictSupported()) {
+            runCatching {
+                dpm.setGlobalPrivateDnsModeOpportunistic(admin)
+            }
+        }
+        return try {
+            @Suppress("DEPRECATION")
+            dpm.clearDeviceOwnerApp(context.packageName)
+            AppLog.i(TAG, "Device Owner released")
+            true
+        } catch (e: Exception) {
+            AppLog.e(TAG, "Could not release Device Owner: ${e.message}")
+            false
+        }
+    }
+
+    private fun chromePackages() = AppConstants.CHROME_PACKAGE_NAMES.filterNotNull()
+
+    private fun chromePolicyBundle() = Bundle().apply {
+        // 0 = available, 1 = disabled
+        putInt(CHROME_INCOGNITO_KEY, if (AppPreferences(context).allowChromeIncognito) 0 else 1)
+        putString("DnsOverHttpsMode", "off") // stop Chrome bypassing Private DNS with its own DoH
+        putBoolean(CHROME_SAFESEARCH_KEY, true)
+        putInt("ForceYouTubeRestrict", 1) // 1 = moderate restricted mode
+        // "reddit.com" blocks the site and all its subdomains, in normal and incognito tabs.
+        putStringArray("URLBlocklist", AppPreferences(context).customBlockedSites.sorted().toTypedArray())
+    }
+
+    companion object {
+        private const val TAG = "DeviceOwnerManager"
+        private const val CHROME_INCOGNITO_KEY = "IncognitoModeAvailability"
+        private const val CHROME_SAFESEARCH_KEY = "ForceGoogleSafeSearch"
+
+        // The class name is written in full because the application ID differs from the code's package.
+        const val SETUP_COMMAND =
+            "adb shell dpm set-device-owner ${BuildConfig.APPLICATION_ID}/com.smajenterprise.incognitoaway.feature.protection.receiver.AdminReceiver"
+
+        private val STRICT_RESTRICTIONS = listOf(
+            UserManager.DISALLOW_CONFIG_PRIVATE_DNS,
+            UserManager.DISALLOW_CONFIG_VPN
+        )
+
+        fun isStrictSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    }
+}

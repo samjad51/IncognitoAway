@@ -1,0 +1,35 @@
+        if (db != null) {
+            int pageToProduceFragmentFor = getArgNumber();
+
+            logs.add(new MultiMediaLog("How to eat an apple", "vimeo.com", "", new Timestamp(System.currentTimeMillis() + 1100000).toString()));
+            logs.add(new MultiMediaLog("Game of Thrones (18+) S03E02", "vimeo.com", "", new Timestamp(System.currentTimeMillis() + 800000).toString()));
+            logs.add(new MultiMediaLog("How to Skip School Classes", "youtube.com", "", new Timestamp(System.currentTimeMillis()).toString()));
+            logs.add(new MultiMediaLog("Sneaking out of home - a step by step guide", "dailymotion.com", "", new Timestamp(System.currentTimeMillis() + 600000).toString()));
+            logs.add(new DownloadLog("Not for Children Magazine - 21st Ed (18magazines.com/mature/).pdf", "File download", "", "" + new Timestamp(System.currentTimeMillis() + 400000).toString()));
+
+
+            switch (pageToProduceFragmentFor) {
+                case IA_INTERNAL_EVENT_FLAG:
+                    logs = db.getAllLogs(new String[]{IAEventLog.INCOGNITO_LOG_TYPE, IAEventLog.UNINSTALL_GUARD_LOG_TYPE});
+                    List<IAEventLog> logs2 = db.getAllLogs(new String[]{IAEventLog.INCOGNITO_LOG_TYPE, IAEventLog.UNINSTALL_GUARD_LOG_TYPE});
+
+                    logs.addAll(logs2);
+                    break;
+                case WEB_MONITORING_NUMBER_FLAG:
+                    logs = db.getAllLogs(new String[]{IAEventLog.MULTIMEDIA_LOG_TYPE, IAEventLog.DOWNLOAD_LOG_TYPE});
+                    logs.add(new MultiMediaLog("Sneaking out of home - a step by step guide", "youtube.com", "", new Timestamp(System.currentTimeMillis() + 400000).toString()));
+                    logs.add(new MultiMediaLog("Game of Thrones (18+) S03E02", "dailymotion.com", "", new Timestamp(System.currentTimeMillis() + 20000).toString()));
+                    logs.add(new DownloadLog("WWE Magazine - 21st Edition 2017.pdf", "File download", "", "" + new Timestamp(System.currentTimeMillis() + 10000).toString()));
+                    logs.add(new MultiMediaLog("How to Skip School Classes", "youtube.com", "", new Timestamp(System.currentTimeMillis()).toString()));
+                    logs.add(new MultiMediaLog("How to eat an apple", "vimeo.com", "", new Timestamp(System.currentTimeMillis() -20000).toString()));
+
+
+
+                    break;
+                case ALL_NUMBER_FLAG:
+                    logs = db.getAllLogs();
+                    List<IAEventLog> logs3 = db.getAllLogs();
+                    logs.addAll(logs3);
+                    break;
+                default:
+                    logs = db.getAllLogs();
