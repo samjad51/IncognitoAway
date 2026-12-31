@@ -5,6 +5,8 @@ The marketing and support site for Incognito Away. Next.js (App Router), TypeScr
 ```sh
 npm install
 npm run dev     # http://localhost:3000
+npm run mail    # fake mail server: prints the emails that npm run dev sends
+npm test
 npm run lint
 npm run build
 ```
@@ -18,7 +20,33 @@ npm run build
 
 The Android app links to `/strict-mode`, so that path must not change.
 
-The Android app also opens `/request-unlock-code` and fetches `/api/jwks`, so those paths must not change either.
+The Android app also opens `/request-unlock-code`, fetches `/api/jwks` and posts to `/api/partner-alerts`, so those paths must
+not change either.
+
+## Accountability partner alerts
+
+Phones with a partner check in at `/api/partner-alerts` every 6 hours, and whenever something happens that the partner should
+know about. `src/lib/partner-alerts` emails the partner once they've accepted. The server looks for phones that haven't checked
+in for 24 hours every 15 minutes (`src/instrumentation.ts`).
+
+| Variable | Use |
+|---|---|
+| `SMTP_URL` | Mail server, such as `smtps://user:password@host` |
+| `MAIL_FROM` | Sender |
+| `SITE_URL` | Start of the links in emails. Defaults to the live site. |
+| `PARTNER_SILENCE_MINUTES` | Replaces the 24 hours, for testing. Ignored in production. |
+
+`.env.development` sets the first three for `npm run dev`.
+
+**Before release:**
+
+- Replace `MemoryStore` in `store.ts` with a real database. A restart loses every phone, so partners have to accept again, and
+  a phone that was uninstalled before the restart is never reported.
+- Until then, run a single long-running server. On serverless hosting, the store isn't shared and the timer doesn't run.
+- When moving to a database, check phones from a scheduled job, and allow for the server's own downtime so partners aren't told
+  that every phone went quiet.
+- Set up a real mail server, and verify the domain for sending.
+- Make sure the proxy in front of the site sets `x-forwarded-for` itself, because the limit on new partners relies on it.
 
 ## Unlock code keys
 

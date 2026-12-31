@@ -111,7 +111,8 @@ class HelpActivity : ScreenActivity() {
             FaqGroup(
                 "Keeping protection on", listOf(
                     faq(R.string.make_app_impenetrable_question, R.string.make_app_impenetrable_answer, settings),
-                    faq(R.string.delay_token_question, R.string.delay_token_answer, settings)
+                    faq(R.string.delay_token_question, R.string.delay_token_answer, settings),
+                    faq(R.string.partner_alerts_question, R.string.partner_alerts_answer, settings)
                 )
             ),
             StrictFeature.faqs(this).takeIf { it.isNotEmpty() }?.let { FaqGroup("Strict protection", it) },

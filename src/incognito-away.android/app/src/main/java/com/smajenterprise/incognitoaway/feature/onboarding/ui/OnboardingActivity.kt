@@ -87,8 +87,11 @@ import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
 import com.smajenterprise.incognitoaway.feature.changelock.domain.PartnerToken
 import com.smajenterprise.incognitoaway.feature.changelock.ui.PARTNER_EMAIL_ERROR
 import com.smajenterprise.incognitoaway.feature.changelock.ui.PartnerEmailField
+import com.smajenterprise.incognitoaway.feature.changelock.ui.USER_NAME_ERROR
+import com.smajenterprise.incognitoaway.feature.changelock.ui.UserNameField
 import com.smajenterprise.incognitoaway.feature.dashboard.ui.DashboardActivity
 import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
 import kotlinx.coroutines.launch
 import com.smajenterprise.incognitoaway.feature.webfilter.service.ContentFilterVpnService
 
@@ -172,12 +175,17 @@ class OnboardingActivity : ScreenActivity() {
         }
         var partnerEmail by rememberSaveable { mutableStateOf("") }
         var partnerError by rememberSaveable { mutableStateOf<String?>(null) }
+        var userName by rememberSaveable { mutableStateOf("") }
+        var userNameError by rememberSaveable { mutableStateOf<String?>(null) }
         val turnOnDelay = {
+            val hasPartner = partnerEmail.isNotBlank()
             val partner = PartnerToken.normaliseEmail(partnerEmail)
-            if (partner == null && partnerEmail.isNotBlank()) {
-                partnerError = PARTNER_EMAIL_ERROR
-            } else {
-                prefConfig.accountabilityPartner = partner.orEmpty()
+            val name = PartnerAlerts.normaliseName(userName)
+            if (hasPartner && partner == null) partnerError = PARTNER_EMAIL_ERROR
+            if (hasPartner && name == null) userNameError = USER_NAME_ERROR
+            if (!hasPartner || (partner != null && name != null)) {
+                if (hasPartner) prefConfig.partnerUserName = name.orEmpty()
+                PartnerAlerts.setPartner(this, partner.orEmpty())
                 prefConfig.changeMethod = ChangeMethod.DELAY
                 finishOnboarding()
             }
@@ -209,7 +217,7 @@ class OnboardingActivity : ScreenActivity() {
                             password, { password = it; passwordError = null },
                             confirmPassword, { confirmPassword = it; passwordError = null },
                             passwordError, onDone = savePassword
-                        ) else DelayPage(partnerEmail, { partnerEmail = it; partnerError = null }, partnerError, onDone = turnOnDelay)
+                        ) else DelayPage(partnerEmail, { partnerEmail = it; partnerError = null }, partnerError, userName, { userName = it; userNameError = null }, userNameError, onDone = turnOnDelay)
                     }
                 }
             }
@@ -411,7 +419,11 @@ class OnboardingActivity : ScreenActivity() {
     }
 
     @Composable
-    private fun DelayPage(partnerEmail: String, onPartnerEmail: (String) -> Unit, partnerError: String?, onDone: () -> Unit) {
+    private fun DelayPage(
+        partnerEmail: String, onPartnerEmail: (String) -> Unit, partnerError: String?,
+        userName: String, onUserName: (String) -> Unit, userNameError: String?,
+        onDone: () -> Unit
+    ) {
         IconBadge(Icons.Default.HourglassEmpty)
         PageTitle(
             "Add a 3-day delay?",
@@ -424,9 +436,10 @@ class OnboardingActivity : ScreenActivity() {
             tone = Tone.NEUTRAL
         )
         Text(
-            "You can also add an accountability partner: someone you trust, who can give you a code without the 3-day wait. Make sure their email is correct, or they won't get your codes.",
+            "You can also add an accountability partner: someone you trust, who can give you a code without the 3-day wait. If they accept, we'll also email them when protection stops or is turned off, or if the app is uninstalled. Make sure their email is correct.",
             style = MaterialTheme.typography.bodyMedium
         )
         PartnerEmailField(partnerEmail, onPartnerEmail, "Their email (optional)", partnerError, onDone)
+        if (partnerEmail.isNotBlank()) UserNameField(userName, onUserName, userNameError, onDone)
     }
 }

@@ -17,7 +17,12 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
     buildTypes {
+        debug {
+            // The website on your computer: run `adb reverse tcp:3000 tcp:3000`.
+            buildConfigField "String", "API_BASE_URL", '"http://localhost:3000"'
+        }
         release {
+            buildConfigField "String", "API_BASE_URL", '"https://incognitoaway.com"'
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

@@ -44,6 +44,10 @@ adb shell am start -n com.smajenterprise.incognitoaway/.LauncherActivity
 adb shell am start -n com.smajenterprise.incognitoaway.direct/com.smajenterprise.incognitoaway.LauncherActivity
 ```
 
+### Accountability partner alerts
+
+Debug builds send these to the website on your computer. In `src/Client`, run `npm run mail` and `npm run dev`, then run `adb reverse tcp:3000 tcp:3000`. Emails are printed by `npm run mail`. Release builds use incognitoaway.com.
+
 APKs are written to `app/build/outputs/apk/<flavour>/<build type>/` and bundles to `app/build/outputs/bundle/<variant>/`.
 
 Release signing isn't configured in Gradle, so command-line release builds are unsigned. Sign them with **Build > Generate Signed App Bundle or APK** in Android Studio.
@@ -91,6 +95,7 @@ feature/
 ├── health/               Checks protection is working, and alerts
 ├── help/                 Help and FAQ
 ├── onboarding/           First-run setup
+├── partneralerts/        Tells the website what to email the accountability partner, and checks in
 ├── protection/           What each protection level does, and the filter type picker
 ├── settings/             Settings screen
 ├── tabblocking/          Closes incognito tabs
@@ -116,6 +121,7 @@ Android stores these names on users' phones, so renaming or moving the classes b
 - `LauncherActivity` (the manifest alias): whether the app icon is hidden
 - `feature.appblocking.service.AppBlockService`: accessibility access
 - `feature.health.service.HealthCheckWorker`: scheduled health checks
+- `feature.partneralerts.service.PartnerSyncWorker`: scheduled check-ins. If they stop, partners are told the app may have been uninstalled
 - `feature.protection.receiver.AdminReceiver`: Device Owner (`direct` only)
 
 Both application IDs are also permanent once released.

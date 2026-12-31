@@ -1,0 +1,62 @@
+package com.smajenterprise.incognitoaway.feature.partneralerts.domain
+
+import com.smajenterprise.incognitoaway.feature.partneralerts.data.PartnerAlertsApi
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.io.IOException
+
+class PartnerAlertsTest {
+    private val hour = 60 * 60 * 1000L
+    private fun event(id: Int) = QueuedEvent("id-$id", "PROTECTION_REDUCED", "WEB_FILTER", id.toLong())
+
+    @Test fun queueSurvivesSaving() {
+        val queue = listOf(event(1), event(2))
+        assertEquals(queue, EventQueue.parse(EventQueue.toJson(queue).toString()))
+    }
+
+    @Test fun damagedQueueIsEmpty() {
+        assertEquals(emptyList<QueuedEvent>(), EventQueue.parse(""))
+        assertEquals(emptyList<QueuedEvent>(), EventQueue.parse("[{\"id\":1}]"))
+    }
+
+    @Test fun fullQueueDropsTheOldest() {
+        val queue = (1..EventQueue.MAX + 1).fold(emptyList<QueuedEvent>()) { queue, i -> EventQueue.add(queue, event(i)) }
+        assertEquals(EventQueue.MAX, queue.size)
+        assertEquals("id-2", queue.first().id)
+    }
+
+    @Test fun reportsAProblemOnceWhileItLasts() {
+        val (first, reports) = ProblemReports().update(setOf("VPN"), 0)
+        assertEquals(setOf("VPN"), first)
+        assertEquals(emptySet<String>(), reports.update(setOf("VPN"), 48 * hour).first)
+        assertEquals(setOf("APPS"), reports.update(setOf("VPN", "APPS"), hour).first)
+    }
+
+    @Test fun aReturningProblemIsReportedOnceADay() {
+        val broken = ProblemReports().update(setOf("VPN"), 0).second
+        val fixed = broken.update(emptySet(), hour).second
+        val (tooSoon, back) = fixed.update(setOf("VPN"), 2 * hour)
+        assertEquals(emptySet<String>(), tooSoon)
+        assertEquals(setOf("VPN"), back.update(setOf("VPN"), 24 * hour).first)
+    }
+
+    @Test fun movingTheClockBackDoesntHideProblems() {
+        val fixed = ProblemReports().update(setOf("VPN"), 100 * hour).second.update(emptySet(), 100 * hour).second
+        assertEquals(setOf("VPN"), fixed.update(setOf("VPN"), 0).first)
+    }
+
+    @Test fun names() {
+        assertEquals("Zoë O’Brien-Lee", PartnerAlerts.normaliseName(" Zoë O’Brien-Lee "))
+        listOf("", "evil.com", "a/b", "-x", "a\nb", "a".repeat(41)).forEach { assertNull(it, PartnerAlerts.normaliseName(it)) }
+    }
+
+    @Test fun readsTheWebsitesAnswer() {
+        assertEquals(PartnerStatus.CONFIRMED, PartnerAlertsApi.parseStatus("""{"status":"confirmed"}"""))
+        assertNull(PartnerAlertsApi.parseStatus("""{"status":"none"}"""))
+        listOf("<html>", "{}", """{"status":"other"}""").forEach {
+            assertThrows(IOException::class.java) { PartnerAlertsApi.parseStatus(it) }
+        }
+    }
+}

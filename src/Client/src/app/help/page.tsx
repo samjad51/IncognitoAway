@@ -112,6 +112,24 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
     ),
   },
   {
+    id: "partner-alerts",
+    title: "My partner isn’t getting alerts",
+    body: (
+      <>
+        <ul>
+          <li>Look under Accountability partner in the app&rsquo;s settings. It shows whether they&rsquo;ve accepted.</li>
+          <li>Ask them to look for our email in their spam folder, open the link and choose Accept.</li>
+          <li>Check that their address is correct, and that you&rsquo;ve entered your name.</li>
+          <li>Your phone needs an internet connection to send alerts.</li>
+        </ul>
+        <p>
+          If they were told your phone stopped checking in but the app is still installed, the phone was probably off, offline or
+          saving battery.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "hidden",
     title: "I hid the app icon and can’t open the app",
     body: (

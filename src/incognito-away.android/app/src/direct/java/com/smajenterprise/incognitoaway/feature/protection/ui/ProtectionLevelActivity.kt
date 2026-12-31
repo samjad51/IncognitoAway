@@ -61,6 +61,7 @@ import com.smajenterprise.incognitoaway.core.ui.components.colors
 import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.protection.domain.StrictResult
 import com.smajenterprise.incognitoaway.feature.protection.domain.StrictStatus
@@ -429,6 +430,7 @@ class ProtectionLevelActivity : ScreenActivity() {
                         "• Adult sites and your blocked sites can be opened until you turn on the web filter.\n\n" +
                         "To use Strict again, you'll need to repeat the computer setup.",
                 confirmLabel = "Remove",
+                event = PartnerEvent.STRICT_REMOVED,
                 destructive = true,
                 onApproved = { releaseTarget = null; releaseDevice() },
                 onDismiss = { releaseTarget = null }

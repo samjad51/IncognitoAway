@@ -31,6 +31,7 @@ import com.smajenterprise.incognitoaway.core.ui.components.SheetOption
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import java.util.Calendar
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 
 /** A time in the phone's own 12 or 24-hour format. */
 fun timeLabel(context: Context, minuteOfDay: Int): String {
@@ -131,7 +132,7 @@ fun ChangeGate.changeActivityHistory(prefs: AppPreferences, mode: ActivityLoggin
     fun save() { prefs.activityLoggingMode = mode; onChanged() }
     // The modes are listed from most to least recorded.
     if (mode <= prefs.activityLoggingMode) save()
-    else weaken("Record less activity?", mode.summary, "Change", ::save)
+    else weaken("Record less activity?", mode.summary, "Change", PartnerEvent.ACTIVITY_HISTORY_REDUCED, ::save)
 }
 
 @Composable

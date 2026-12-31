@@ -15,6 +15,8 @@ import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 
 /**
@@ -51,6 +53,8 @@ class DnsFilterPicker(
         val dom = DeviceOwnerManager(activity.applicationContext)
         Thread {
             val error = dom.changeDnsHost(host)
+            // Here rather than on approval, because the change can fail, and doesn't need approval without a password.
+            if (error == null) PartnerAlerts.record(activity, PartnerEvent.FILTER_TYPE_CHANGED)
             activity.runOnUiThread {
                 checking = null
                 onChanged()
@@ -98,6 +102,7 @@ class DnsFilterPicker(
                 title = "Change $title?",
                 message = "Switch to ${tierLabel(host)}.",
                 confirmLabel = "Change",
+                event = null, // reported once it's changed
                 onApproved = { pendingHost = null; apply(host) },
                 onDismiss = { pendingHost = null }
             )

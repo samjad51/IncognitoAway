@@ -51,7 +51,7 @@ const FEATURES = [
     points: [
       ["App password", "Needed to turn anything off or unblock it."],
       ["3-day delay", "Swap the password for an unlock code that only starts working three days after you create it."],
-      ["Accountability partner", "Someone you trust gets your unlock codes and decides whether to share them. You can make theirs the only codes that work."],
+      ["Accountability partner", "Someone you trust is emailed if protection stops, is turned off or the app is uninstalled. They can also hold your unlock codes, and you can make theirs the only codes that work."],
       ["Protection alerts", "A notification on the phone if something stops working."],
     ],
   },

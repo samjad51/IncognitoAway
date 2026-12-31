@@ -14,6 +14,7 @@ import com.smajenterprise.incognitoaway.feature.activitylog.data.ActivityLogData
 import com.smajenterprise.incognitoaway.feature.activitylog.domain.EventLog
 import com.smajenterprise.incognitoaway.feature.activitylog.domain.LogFactory
 import com.smajenterprise.incognitoaway.feature.health.service.HealthCheckWorker
+import com.smajenterprise.incognitoaway.feature.partneralerts.service.PartnerSyncWorker
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoTabCloser
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.MonitoringPolicy
@@ -50,6 +51,7 @@ class NotificationListener : NotificationListenerService() {
         super.onListenerConnected()
         // Also starts the regular check after an app update, without the user having to open the app.
         HealthCheckWorker.schedule(this)
+        PartnerSyncWorker.schedule(this)
         HealthCheckWorker.runSoon(this)
     }
 

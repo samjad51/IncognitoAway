@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +81,10 @@ import com.smajenterprise.incognitoaway.feature.changelock.ui.PartnerSheet
 import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
 import com.smajenterprise.incognitoaway.feature.health.service.HealthCheckWorker
 import com.smajenterprise.incognitoaway.feature.help.ui.HelpActivity
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerStatus
+import com.smajenterprise.incognitoaway.feature.partneralerts.service.PartnerSyncWorker
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.protection.ui.StrictFeature
 
@@ -104,6 +109,9 @@ class SettingsActivity : ScreenActivity() {
     /** Chosen, but not approved yet. */
     private var newMethod by mutableStateOf<ChangeMethod?>(null)
     private var partner by mutableStateOf("")
+    private var partnerStatus by mutableStateOf<PartnerStatus?>(null)
+    private var statusListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var removingPartner by mutableStateOf(false)
     /** Why the partner's email is being asked for, or null if it isn't. */
     private var partnerSheet by mutableStateOf<PartnerPurpose?>(null)
     /** Entered, but not approved yet. */
@@ -138,6 +146,18 @@ class SettingsActivity : ScreenActivity() {
         if (intent.getStringExtra(FLAG_OPEN_DIALOG) == OPEN_PASSWORD_DIALOG) startPasswordFlow()
     }
 
+    override fun onStart() {
+        super.onStart()
+        statusListener = prefConfig.watchPartnerStatus(::refresh)
+        // Finds out whether the partner has answered since the last check-in.
+        if (prefConfig.accountabilityPartner.isNotEmpty() && partnerStatus != PartnerStatus.CONFIRMED) PartnerSyncWorker.runSoon(this)
+    }
+
+    override fun onStop() {
+        statusListener?.let(prefConfig::stopWatching)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         refresh()
@@ -151,6 +171,7 @@ class SettingsActivity : ScreenActivity() {
         setupFor = prefConfig.setupFor
         changeMethod = prefConfig.changeMethod
         partner = prefConfig.accountabilityPartner
+        partnerStatus = PartnerAlerts.status(prefConfig)
         iconHidden = prefConfig.appIconHidden()
         strictActive = DeviceOwnerManager(applicationContext).isDeviceOwner()
         alertsOn = prefConfig.protectionAlertsEnabled
@@ -162,6 +183,7 @@ class SettingsActivity : ScreenActivity() {
     }
 
     private fun removePassword() {
+        PartnerAlerts.record(this, PartnerEvent.PASSWORD_REMOVED)
         prefConfig.appPassword = ""
         prefConfig.askPasswordOnOpen = true // the default for the next password
         passwordStep = PasswordStep.NONE
@@ -170,15 +192,16 @@ class SettingsActivity : ScreenActivity() {
     }
 
     private fun savePartner(email: String) {
-        prefConfig.accountabilityPartner = email
+        PartnerAlerts.setPartner(this, email)
         partnerSheet = null
         newPartner = null
         refresh()
-        showMessage(if (email.isEmpty()) "Accountability partner removed" else "Accountability partner saved")
+        showMessage(if (email.isEmpty()) "Accountability partner removed" else "Saved. We'll email them to ask if they accept.")
     }
 
     private fun turnOnPartnerOnly(email: String) {
-        prefConfig.accountabilityPartner = email
+        PartnerAlerts.record(this, PartnerEvent.CHANGED_TO_PARTNER) // before the change, so a partner being replaced hears too
+        PartnerAlerts.setPartner(this, email)
         prefConfig.changeMethod = ChangeMethod.PARTNER
         newOnlyPartner = null
         refresh()
@@ -187,16 +210,20 @@ class SettingsActivity : ScreenActivity() {
 
     private fun updateAlerts(on: Boolean) {
         if (on) saveAlerts(true)
-        else gate.weaken("Turn off protection alerts?", "You won't be told if protection stops working.", "Turn off") { saveAlerts(false) }
+        else gate.weaken(
+            "Turn off protection alerts?",
+            if (partner.isEmpty()) "You won't be told if protection stops working." else "You won't be told on this phone if protection stops working. Your partner will still get emails.",
+            "Turn off", PartnerEvent.ALERTS_TURNED_OFF
+        ) { saveAlerts(false) }
     }
 
     private fun saveAlerts(on: Boolean) {
         prefConfig.protectionAlertsEnabled = on
         if (on) {
-            HealthCheckWorker.schedule(this)
+            HealthCheckWorker.reschedule(this)
             if (!alertsAllowed) openAppNotificationSettings(this, packageName)
         } else {
-            HealthCheckWorker.cancel(this)
+            HealthCheckWorker.reschedule(this) // still runs if there's a partner
             HealthAlerts.clear(this)
         }
         refresh()
@@ -282,15 +309,13 @@ class SettingsActivity : ScreenActivity() {
                         onClick = { creatingToken = true }
                     )
                 }
-                if (changeMethod.needsCode) {
-                    GroupDivider()
-                    SettingsRow(
-                        icon = Icons.Default.Handshake,
-                        title = "Accountability partner",
-                        summary = partner.ifEmpty { "Not set. Someone who can give you an unlock code without the wait." },
-                        onClick = { partnerSheet = PartnerPurpose.EDIT }
-                    )
-                }
+                GroupDivider()
+                SettingsRow(
+                    icon = Icons.Default.Handshake,
+                    title = "Accountability partner",
+                    summary = partnerSummary(),
+                    onClick = { partnerSheet = PartnerPurpose.EDIT }
+                )
             }
 
             SectionHeader("Appearance")
@@ -373,6 +398,18 @@ class SettingsActivity : ScreenActivity() {
         }
     }
 
+    private fun partnerSummary(): String = when {
+        partner.isEmpty() -> "Not set. Someone who's emailed if protection stops or is turned off" +
+                if (changeMethod.needsCode) ", and who can give you an unlock code." else "."
+        prefConfig.partnerUserName.isEmpty() -> "$partner\nAdd your name to turn on email alerts"
+        else -> "$partner\n" + when (partnerStatus) {
+            PartnerStatus.CONFIRMED -> "Getting email alerts"
+            PartnerStatus.STOPPED -> "Not getting alerts. They declined or stopped them."
+            PartnerStatus.PENDING -> "Waiting for them to accept email alerts"
+            null -> "Waiting for a connection to set up email alerts"
+        }
+    }
+
     @Composable
     private fun Dialogs() {
         when (passwordStep) {
@@ -443,10 +480,11 @@ class SettingsActivity : ScreenActivity() {
                 else if (hasPassword) "You'll be able to turn things off straight away with your app password."
                 else "Anyone will be able to turn things off straight away, because no app password is set.",
                 confirmLabel = if (delay) "Turn on" else "Change",
+                event = PartnerEvent.changedTo(method),
                 offerPassword = false,
                 onApproved = {
                     newMethod = null
-                    if (delay && changeMethod == ChangeMethod.PASSWORD) partnerSheet = PartnerPurpose.SET_UP_DELAY
+                    if (delay && partner.isEmpty()) partnerSheet = PartnerPurpose.SET_UP_DELAY
                     prefConfig.changeMethod = method
                     refresh()
                     showMessage(if (delay) "The 3-day delay is on" else "Your app password is used now")
@@ -457,18 +495,40 @@ class SettingsActivity : ScreenActivity() {
         partnerSheet?.let { purpose ->
             PartnerSheet(
                 current = partner,
+                currentName = prefConfig.partnerUserName,
                 purpose = purpose,
-                onSave = { email ->
+                givesCodes = changeMethod.needsCode || purpose == PartnerPurpose.PARTNER_ONLY,
+                approval = if (changeMethod.needsCode) "an unlock code" else if (hasPassword) "your app password" else null,
+                onSave = { name, email ->
                     partnerSheet = null
+                    if (name != prefConfig.partnerUserName) {
+                        prefConfig.partnerUserName = name
+                        PartnerSyncWorker.runSoon(this)
+                        refresh()
+                    }
                     when {
                         purpose == PartnerPurpose.SET_UP_DELAY -> savePartner(email)
                         purpose == PartnerPurpose.PARTNER_ONLY -> newOnlyPartner = email
                         email != partner -> newPartner = email
                     }
                 },
-                // Only makes unlocking harder, so it doesn't need approval. With partner-only it would make it impossible.
-                onRemove = { savePartner("") }.takeIf { purpose != PartnerPurpose.PARTNER_ONLY && changeMethod != ChangeMethod.PARTNER },
+                // With partner-only, removing them would make unlocking impossible.
+                onRemove = { partnerSheet = null; removingPartner = true }.takeIf { purpose != PartnerPurpose.PARTNER_ONLY && changeMethod != ChangeMethod.PARTNER },
                 onDismiss = { partnerSheet = null }
+            )
+        }
+        if (removingPartner) {
+            // Otherwise the alerts could be stopped just before turning everything off.
+            ApproveChangeSheet(
+                title = "Remove your partner?",
+                message = "$partner will be told, and won't get any more alerts." +
+                        if (changeMethod.needsCode) " You'll only be able to use codes created 3 days earlier." else "",
+                confirmLabel = "Remove",
+                event = null, // the website tells them
+                destructive = true,
+                offerPassword = false,
+                onApproved = { removingPartner = false; savePartner("") },
+                onDismiss = { removingPartner = false }
             )
         }
         newOnlyPartner?.let { email ->
@@ -482,7 +542,7 @@ class SettingsActivity : ScreenActivity() {
                 ConfirmSheet(title, message, "Yes, turn on", onConfirm = { turnOnPartnerOnly(email) }, onDismiss = { newOnlyPartner = null })
             } else {
                 ApproveChangeSheet(
-                    title = title, message = message, confirmLabel = "Yes, turn on", offerPassword = false,
+                    title = title, message = message, confirmLabel = "Yes, turn on", event = null, offerPassword = false, // turnOnPartnerOnly reports it
                     onApproved = { turnOnPartnerOnly(email) },
                     onDismiss = { newOnlyPartner = null }
                 )
@@ -492,9 +552,12 @@ class SettingsActivity : ScreenActivity() {
             // Otherwise the delay could be skipped by entering your own address.
             ApproveChangeSheet(
                 title = if (partner.isEmpty()) "Add this partner?" else "Change your partner?",
-                message = "New address: $email\n\nCheck every letter. Unlock codes sent here will work straight away on this phone." +
+                message = "New address: $email\n\nCheck every letter. We'll ask them to accept email alerts" +
+                        (if (partner.isEmpty()) "." else ", and tell your current partner they've been replaced.") +
+                        (if (changeMethod.needsCode) " Unlock codes sent here will work straight away on this phone." else "") +
                         if (changeMethod == ChangeMethod.PARTNER) " If it's wrong, you won't be able to turn anything off." else "",
                 confirmLabel = if (partner.isEmpty()) "Add" else "Change",
+                event = null, // the website tells the old partner
                 offerPassword = false,
                 onApproved = { savePartner(email) },
                 onDismiss = { newPartner = null }

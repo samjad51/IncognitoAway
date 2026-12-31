@@ -73,6 +73,7 @@ import com.smajenterprise.incognitoaway.core.ui.components.openAppNotificationSe
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.protection.ui.DnsFilterPicker
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.AlwaysOnVpn
@@ -185,7 +186,7 @@ class ContentFilterActivity : ScreenActivity() {
 
     private fun onToggle(enabled: Boolean) {
         if (!enabled) {
-            gate.weaken("Turn off the web filter?", "Adult sites and your blocked sites can be opened.", "Turn off") {
+            gate.weaken("Turn off the web filter?", "Adult sites and your blocked sites can be opened.", "Turn off", PartnerEvent.WEB_FILTER_REDUCED) {
                 prefConfig.contentFilterEnabled = false
                 ContentFilterVpnService.stop(this)
                 refresh()
@@ -631,6 +632,7 @@ class ContentFilterActivity : ScreenActivity() {
                 title = "Unblock $site?",
                 message = "You'll be able to open $site again.",
                 confirmLabel = "Unblock",
+                event = PartnerEvent.WEB_FILTER_REDUCED,
                 destructive = true,
                 onApproved = { siteToRemove = null; removeSite(site) },
                 onDismiss = { siteToRemove = null }
@@ -645,6 +647,7 @@ class ContentFilterActivity : ScreenActivity() {
             title = "Show pictures and videos on ${media.site}?",
             message = "Pictures and videos on ${media.site} will load again.",
             confirmLabel = "Show",
+            event = PartnerEvent.WEB_FILTER_REDUCED,
             destructive = true,
             onApproved = { mediaToUnblock = null; unblockMedia(media) },
             onDismiss = { mediaToUnblock = null }
@@ -658,6 +661,7 @@ class ContentFilterActivity : ScreenActivity() {
             title = "Turn off SafeSearch?",
             message = "Explicit results may show on ${SafeSearch.SITES}. Yahoo Search will work again.",
             confirmLabel = "Turn off",
+            event = PartnerEvent.WEB_FILTER_REDUCED,
             destructive = true,
             onApproved = { confirmSafeSearchOff = false; updateSafeSearch(false) },
             onDismiss = { confirmSafeSearchOff = false }

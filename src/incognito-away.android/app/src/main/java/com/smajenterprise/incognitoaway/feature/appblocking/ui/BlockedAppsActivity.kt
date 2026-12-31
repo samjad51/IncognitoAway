@@ -78,6 +78,7 @@ import com.smajenterprise.incognitoaway.feature.appblocking.domain.BlockableApp
 import com.smajenterprise.incognitoaway.feature.appblocking.service.AppBlockService
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.protection.ui.StrictFeature
 import kotlinx.coroutines.flow.drop
@@ -428,7 +429,7 @@ class BlockedAppsActivity : ScreenActivity() {
             ) {
                 HeroButton("Turn back on") { showAccessDialog = true }
                 HeroButton("Leave off", secondary = true) {
-                    gate.weaken("Leave app blocking off?", "Your blocked apps can be opened. Your list of apps is kept.", "Leave off", ::leaveOff)
+                    gate.weaken("Leave app blocking off?", "Your blocked apps can be opened. Your list of apps is kept.", "Leave off", PartnerEvent.APP_BLOCKING_REDUCED, ::leaveOff)
                 }
             }
             AppBlockingStatus.OFF -> StatusHero(
@@ -474,6 +475,7 @@ class BlockedAppsActivity : ScreenActivity() {
             title = "Unblock ${entry.title}?",
             message = "${entry.title} can be opened again.",
             confirmLabel = "Unblock",
+            event = PartnerEvent.APP_BLOCKING_REDUCED,
             destructive = true,
             onApproved = { toUnblock = null; unblock(entry) },
             onDismiss = { toUnblock = null }

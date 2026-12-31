@@ -11,16 +11,17 @@ import androidx.work.WorkerParameters
 import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionHealth
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
 import java.util.concurrent.TimeUnit
 
 /**
- * Checks that protection is still working and alerts the user if it isn't. WorkManager stores this class's
+ * Checks that protection is still working, and tells the user and their accountability partner if it isn't. WorkManager stores this class's
  * name, so renaming it stops checks for existing users until the app or its notification listener next starts.
  */
 class HealthCheckWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         val prefs = AppPreferences(applicationContext)
-        if (!prefs.protectionAlertsEnabled || !prefs.onboardingComplete) return Result.success()
+        if (!prefs.healthChecksNeeded || !prefs.onboardingComplete) return Result.success()
 
         var problems = ProtectionHealth.check(applicationContext)
         if (problems.isNotEmpty()) {
@@ -29,7 +30,8 @@ class HealthCheckWorker(context: Context, params: WorkerParameters) : Worker(con
             if (isStopped) return Result.success()
             problems = ProtectionHealth.check(applicationContext)
         }
-        HealthAlerts.update(applicationContext, problems)
+        if (prefs.protectionAlertsEnabled) HealthAlerts.update(applicationContext, problems)
+        PartnerAlerts.reportProblems(applicationContext, problems)
         return Result.success()
     }
 
@@ -43,7 +45,7 @@ class HealthCheckWorker(context: Context, params: WorkerParameters) : Worker(con
 
         /** Starts the regular check if it isn't already scheduled. Android may run it later than asked to save battery. */
         fun schedule(context: Context) = withWorkManager(context) {
-            if (AppPreferences(context).protectionAlertsEnabled) {
+            if (AppPreferences(context).healthChecksNeeded) {
                 enqueueUniquePeriodicWork(
                     PERIODIC_WORK, ExistingPeriodicWorkPolicy.KEEP,
                     PeriodicWorkRequestBuilder<HealthCheckWorker>(INTERVAL_MINUTES, TimeUnit.MINUTES).build()
@@ -59,7 +61,10 @@ class HealthCheckWorker(context: Context, params: WorkerParameters) : Worker(con
             )
         }
 
-        fun cancel(context: Context) = withWorkManager(context) {
+        /** Starts or stops the regular check, after a change to who wants to know. */
+        fun reschedule(context: Context) = if (AppPreferences(context).healthChecksNeeded) schedule(context) else cancel(context)
+
+        private fun cancel(context: Context) = withWorkManager(context) {
             cancelUniqueWork(PERIODIC_WORK)
             cancelUniqueWork(SOON_WORK)
         }

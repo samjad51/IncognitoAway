@@ -105,9 +105,13 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              Your activity history, settings and blocked sites and apps stay on your phone. If you turn on the web filter, the
+              Your activity history, app password and blocked sites and apps stay on your phone. If you turn on the web filter, the
               addresses of the websites and services your phone uses are checked by the filter service you choose, so it can
               block adult sites. The service doesn&rsquo;t see the pages you view or anything you type.
+            </p>
+            <p>
+              If you add an accountability partner, the app sends us their email, your name, and when protection stops or is
+              turned off, so we can email them. It never sends the sites you visit or the apps you use.
             </p>
             <p>The <Link href="/privacy">privacy policy</Link> has the details.</p>
           </>
@@ -205,6 +209,26 @@ export const FAQ: FaqGroup[] = [
         ),
       },
       {
+        id: "partner-alerts",
+        question: "What is an accountability partner told?",
+        answer: (
+          <>
+            <p>Add someone you trust under Settings › Accountability partner. If they accept, we email them when:</p>
+            <ul>
+              <li>protection stops working, or is turned off or reduced</li>
+              <li>an unlock code is created on your phone, or the way to turn off protection changes</li>
+              <li>they&rsquo;re removed or replaced as your partner</li>
+              <li>the app hasn&rsquo;t checked in for 24 hours, which can mean it was uninstalled.</li>
+            </ul>
+            <p>
+              A phone that&rsquo;s switched off or offline for a day can&rsquo;t check in either, so that last email doesn&rsquo;t
+              always mean something is wrong.
+            </p>
+            <p>They aren&rsquo;t told which sites you visit or which apps you use, and can stop the emails at any time.</p>
+          </>
+        ),
+      },
+      {
         id: "delay",
         question: "What is the 3-day delay?",
         answer: (
@@ -233,7 +257,7 @@ export const FAQ: FaqGroup[] = [
             </p>
             <p>
               The delay covers changes made in the app. It can&rsquo;t stop someone uninstalling it or removing its access in
-              Android&rsquo;s settings.
+              Android&rsquo;s settings, but an accountability partner is emailed if that happens.
             </p>
           </>
         ),

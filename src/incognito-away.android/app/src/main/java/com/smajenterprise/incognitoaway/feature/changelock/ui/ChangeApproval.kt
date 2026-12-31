@@ -40,6 +40,8 @@ import com.smajenterprise.incognitoaway.feature.changelock.domain.DelayToken
 import com.smajenterprise.incognitoaway.feature.changelock.domain.DelayTokens
 import com.smajenterprise.incognitoaway.feature.changelock.domain.PartnerToken
 import com.smajenterprise.incognitoaway.feature.changelock.domain.PartnerTokens
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 import com.smajenterprise.incognitoaway.feature.settings.ui.SettingsActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,6 +51,8 @@ import kotlinx.coroutines.withContext
  * Asks for whatever the user has chosen to need before protection is weakened: an unlock code, the app
  * password, or just a confirmation if there's no password. Use it for every change that weakens protection.
  *
+ * @param event what to tell the accountability partner if it's approved, or null if it doesn't weaken anything or is
+ * reported another way.
  * @param offerPassword without a password, also suggest setting one.
  */
 @Composable
@@ -56,24 +60,29 @@ fun ApproveChangeSheet(
     title: String,
     message: String,
     confirmLabel: String,
+    event: PartnerEvent?,
     destructive: Boolean = false,
     offerPassword: Boolean = true,
     onApproved: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val approved = {
+        event?.let { PartnerAlerts.record(context, it) }
+        onApproved()
+    }
     val prefs = AppPreferences(context.applicationContext)
     when {
-        prefs.changeMethod.needsCode -> UnlockCodePrompt(title, message, confirmLabel, destructive, onApproved, onDismiss)
+        prefs.changeMethod.needsCode -> UnlockCodePrompt(title, message, confirmLabel, destructive, approved, onDismiss)
         prefs.appPasswordExists() -> PasswordPromptSheet(
             title = title,
             message = message,
             confirmLabel = confirmLabel,
             destructive = destructive,
-            onSubmit = { input -> Authentication.validatePassword(prefs.appPassword, input).also { ok -> if (ok) onApproved() } },
+            onSubmit = { input -> Authentication.validatePassword(prefs.appPassword, input).also { ok -> if (ok) approved() } },
             onDismiss = onDismiss
         )
-        else -> AppSheet(title, confirmLabel, onConfirm = onApproved, onDismiss = onDismiss, destructive = destructive) {
+        else -> AppSheet(title, confirmLabel, onConfirm = approved, onDismiss = onDismiss, destructive = destructive) {
             Text(message, style = MaterialTheme.typography.bodyMedium)
             if (offerPassword) {
                 Text("Anyone using this phone can do this. An app password stops that.", style = MaterialTheme.typography.bodyMedium)
@@ -88,19 +97,19 @@ fun ApproveChangeSheet(
  * it's always needed, even if the password was just used to open the app. Show [Dialog] in the screen's content.
  */
 class ChangeGate {
-    private class Request(val title: String, val message: String, val confirmLabel: String, val action: () -> Unit)
+    private class Request(val title: String, val message: String, val confirmLabel: String, val event: PartnerEvent, val action: () -> Unit)
 
     private var request by mutableStateOf<Request?>(null)
 
-    fun weaken(title: String, message: String, confirmLabel: String, action: () -> Unit) {
-        request = Request(title, message, confirmLabel, action)
+    fun weaken(title: String, message: String, confirmLabel: String, event: PartnerEvent, action: () -> Unit) {
+        request = Request(title, message, confirmLabel, event, action)
     }
 
     @Composable
     fun Dialog() {
         request?.let { r ->
             ApproveChangeSheet(
-                r.title, r.message, r.confirmLabel, destructive = true,
+                r.title, r.message, r.confirmLabel, r.event, destructive = true,
                 onApproved = { request = null; r.action() },
                 onDismiss = { request = null }
             )
@@ -207,7 +216,11 @@ private fun partnerTokenError(result: PartnerToken.Result): String? = when (resu
 fun CreateTokenSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val createdAt = rememberSaveable { System.currentTimeMillis() }
-    val saved = rememberSaveable { mutableStateOf(DelayTokens(context.applicationContext).create()) }
+    val saved = rememberSaveable { 
+        val created = DelayTokens(context.applicationContext).create()
+        if (created != null) PartnerAlerts.record(context, PartnerEvent.UNLOCK_CODE_CREATED)
+        mutableStateOf(created)
+    }
     val token = saved.value
     var copied by remember { mutableStateOf(false) }
 

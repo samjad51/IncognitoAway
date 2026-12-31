@@ -278,10 +278,61 @@ class AppPreferences(private val context: Context) {
             .let { if (it == ChangeMethod.PARTNER && accountabilityPartner.isEmpty()) ChangeMethod.DELAY else it }
         set(value) { preferences.edit().putString("changeMethod", value.name).apply() }
 
-    /** Email of the person who's sent unlock codes, unless [changeMethod] is the password. Empty if there isn't one. */
+    /**
+     * Email of the person who's told when protection is weakened, and who's sent unlock codes unless [changeMethod] is
+     * the password. Empty if there isn't one. Change it with PartnerAlerts.setPartner, so the website knows.
+     */
     var accountabilityPartner: String
         get() = preferences.getString("accountabilityPartner", null).orEmpty()
         set(value) { preferences.edit().putString("accountabilityPartner", value).apply() }
+
+    /** The user's name, so the partner knows whose phone an email is about. */
+    var partnerUserName: String
+        get() = preferences.getString("partnerUserName", null).orEmpty()
+        set(value) { preferences.edit().putString("partnerUserName", value).apply() }
+
+    /** Whether the partner accepted alerts: a PartnerStatus name, or empty if the website hasn't answered yet. */
+    var partnerStatus: String
+        get() = preferences.getString(PARTNER_STATUS, null).orEmpty()
+        set(value) { preferences.edit().putString(PARTNER_STATUS, value).apply() }
+
+    /** The website may have a partner for this phone, so it has to be told if they're removed. */
+    var partnerOnWebsite: Boolean
+        get() = preferences.getBoolean("partnerOnWebsite", false)
+        set(value) { preferences.edit().putBoolean("partnerOnWebsite", value).apply() }
+
+    /** Use PartnerAlerts.phoneToken, which creates it. */
+    var partnerPhoneToken: String
+        get() = preferences.getString("partnerPhoneToken", null).orEmpty()
+        set(value) { preferences.edit().putString("partnerPhoneToken", value).apply() }
+
+    /** Events waiting to be sent, as JSON. */
+    var partnerEventQueue: String
+        get() = preferences.getString("partnerEventQueue", null).orEmpty()
+        set(value) { preferences.edit().putString("partnerEventQueue", value).apply() }
+
+    /** Problems the partner has been told about that haven't been fixed since. */
+    var partnerOpenProblems: Set<String>
+        get() = preferences.getStringSet("partnerOpenProblems", null)?.toSet() ?: emptySet()
+        set(value) { preferences.edit().putStringSet("partnerOpenProblems", value.toSet()).apply() }
+
+    /** When the partner was last told about each problem. */
+    var partnerProblemTimes: Map<String, Long>
+        get() = preferences.getStringSet("partnerProblemTimes", null).orEmpty().mapNotNull { entry ->
+            entry.substringAfterLast('=').toLongOrNull()?.let { entry.substringBeforeLast('=') to it }
+        }.toMap()
+        set(value) { preferences.edit().putStringSet("partnerProblemTimes", value.map { "${it.key}=${it.value}" }.toSet()).apply() }
+
+    /** Someone wants to know when protection stops working: the user, their partner, or both. */
+    val healthChecksNeeded: Boolean get() = protectionAlertsEnabled || accountabilityPartner.isNotEmpty()
+
+    /** Calls [onChange] when [partnerStatus] changes. Keep the result, and pass it to [stopWatching] when done. */
+    fun watchPartnerStatus(onChange: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == PARTNER_STATUS) onChange() }
+            .also(preferences::registerOnSharedPreferenceChangeListener)
+
+    fun stopWatching(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
+        preferences.unregisterOnSharedPreferenceChangeListener(listener)
 
     /** Who the app was set up for. Asked during onboarding, and can be changed in Settings. */
     var setupFor: SetupFor
@@ -428,6 +479,7 @@ class AppPreferences(private val context: Context) {
     }
 
     companion object {
+        private const val PARTNER_STATUS = "partnerStatus"
         const val DEFAULT_CLOSED_TAB_MESSAGE = "Incognito tab closed"
 
         /**

@@ -61,6 +61,7 @@ import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlockingSt
 import com.smajenterprise.incognitoaway.feature.appblocking.ui.AccessibilityAccessSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.BrowserCheck
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.BrowserChecks
@@ -177,7 +178,7 @@ class TabBlockingActivity : ScreenActivity() {
 
     private fun setMonitoring(on: Boolean) {
         if (on) saveMonitoring(true)
-        else gate.weaken("Turn off tab blocking?", "Incognito tabs will stay open.", "Turn off") { saveMonitoring(false) }
+        else gate.weaken("Turn off tab blocking?", "Incognito tabs will stay open.", "Turn off", PartnerEvent.TAB_BLOCKING_REDUCED) { saveMonitoring(false) }
     }
 
     private fun saveMonitoring(on: Boolean) {
@@ -188,7 +189,7 @@ class TabBlockingActivity : ScreenActivity() {
 
     private fun onScheduleChosen(enabled: Boolean, schedule: BlockingSchedule) {
         if (!BlockingSchedule.reducesHours(prefConfig.activeSchedule, if (enabled) schedule else null)) saveSchedule(enabled, schedule)
-        else gate.weaken("Block for fewer hours?", "Incognito tabs will only be closed from ${schedule.label(this)}.", "Change hours") { saveSchedule(enabled, schedule) }
+        else gate.weaken("Block for fewer hours?", "Incognito tabs will only be closed from ${schedule.label(this)}.", "Change hours", PartnerEvent.TAB_BLOCKING_REDUCED) { saveSchedule(enabled, schedule) }
     }
 
     private fun onLoggingChosen(mode: ActivityLoggingMode) {
@@ -585,6 +586,7 @@ class TabBlockingActivity : ScreenActivity() {
                 title = "Allow incognito in Chrome?",
                 message = "Incognito tabs in Chrome will stay open. Adult sites are still blocked in them, and SafeSearch stays on.",
                 confirmLabel = "Allow",
+                event = PartnerEvent.TAB_BLOCKING_REDUCED,
                 onApproved = { confirmAllowChrome = false; setChromeIncognitoAllowed(true) },
                 onDismiss = { confirmAllowChrome = false }
             )

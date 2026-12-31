@@ -80,6 +80,7 @@ import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionHealth
 import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionProblem
 import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
 import com.smajenterprise.incognitoaway.feature.health.service.HealthCheckWorker
+import com.smajenterprise.incognitoaway.feature.partneralerts.service.PartnerSyncWorker
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.protection.ui.StrictFeature
 import com.smajenterprise.incognitoaway.feature.settings.ui.SettingsActivity
@@ -149,6 +150,7 @@ class DashboardActivity : ScreenActivity() {
         super.onCreate(savedInstanceState)
         prefConfig = AppPreferences(applicationContext)
         HealthCheckWorker.schedule(this)
+        PartnerSyncWorker.schedule(this)
 
         setContent {
             IncognitoAwayTheme {

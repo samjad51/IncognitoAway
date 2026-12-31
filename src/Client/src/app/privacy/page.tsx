@@ -17,15 +17,19 @@ export default function Privacy() {
           This policy covers the Incognito Away app for Android and this website. Both are run by {SITE.company}, which is bound
           by the Privacy Act 1988 (Cth).
         </p>
-        <p><strong>The app has no accounts, ads or analytics, and doesn&rsquo;t send your information to us.</strong></p>
         <p>
-          When you enter an accountability partner&rsquo;s unlock code, the app downloads our public key to check it. The code and
-          your partner&rsquo;s email address aren&rsquo;t sent.
+          <strong>
+            The app has no accounts, ads or analytics. It only sends us information if you add an accountability partner.
+          </strong>
+        </p>
+        <p>
+          When you enter an accountability partner&rsquo;s unlock code, the app downloads our public key to check it. The code
+          isn&rsquo;t sent.
         </p>
 
         <h2>What stays on your phone</h2>
         <ul>
-          <li>Your settings, app password, accountability partner&rsquo;s email address, blocked sites and blocked apps.</li>
+          <li>Your settings, app password, blocked sites and blocked apps.</li>
           <li>
             If Activity is on: videos and music played, files downloaded and incognito tabs opened in supported browsers. You can
             delete this record or turn it off.
@@ -41,6 +45,26 @@ export default function Privacy() {
         <p>
           The filter service doesn&rsquo;t see the pages you view or anything you type into them. It&rsquo;s run by another company,
           under its own privacy policy: CleanBrowsing by default, or AdGuard, Control D, Cloudflare or a server you enter.
+        </p>
+
+        <h2>Accountability partner alerts</h2>
+        <p>If you add an accountability partner in the app, it sends us:</p>
+        <ul>
+          <li>your partner&rsquo;s email address, and the name you enter for yourself</li>
+          <li>a random code that identifies your copy of the app, and your time zone</li>
+          <li>
+            when protection stops working or is turned off, when the way to turn it off changes, and when an unlock code is
+            created. This says which type of protection it was, but not which sites or apps.
+          </li>
+          <li>a regular check-in, about every 6 hours, so we can tell if the app has been uninstalled or stopped.</li>
+        </ul>
+        <p>
+          We use this to email your partner. We first ask them to accept, and don&rsquo;t send alerts unless they do. They can stop
+          at any time using the link in our emails. Only add someone who has agreed to be your partner.
+        </p>
+        <p>
+          We delete these details when you remove your partner, or after the app hasn&rsquo;t checked in for 30 days. Emails already
+          sent stay in your partner&rsquo;s inbox.
         </p>
 
         <h2>Permissions</h2>
