@@ -217,10 +217,25 @@ private fun partnerTokenError(result: PartnerToken.Result, setupFor: SetupFor): 
     PartnerToken.Result.ClockNotAutomatic -> CLOCK_MESSAGE
 }
 
-/** Creates a token and offers to copy or share it. The app doesn't keep it. */
+/** Creates a token and offers to copy or share it. The app doesn't keep it. Asks first if the partner will be emailed. */
 @Composable
 fun CreateTokenSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    var confirmed by rememberSaveable {
+        val prefs = AppPreferences(context.applicationContext)
+        val emailed = PartnerAlerts.emailWarning(prefs.alertsPartner, PartnerAlerts.status(prefs)) != null
+        mutableStateOf(!emailed || !DelayTokens(context.applicationContext).clockIsAutomatic)
+    }
+    if (!confirmed) {
+        ConfirmSheet(
+            title = "Create an unlock code?",
+            message = PartnerAlerts.withEmailWarning(AppPreferences(context.applicationContext), "It will work in 3 days, for 24 hours."),
+            confirmLabel = "Create code",
+            onConfirm = { confirmed = true },
+            onDismiss = onDismiss
+        )
+        return
+    }
     val createdAt = rememberSaveable { System.currentTimeMillis() }
     val saved = rememberSaveable { 
         val created = DelayTokens(context.applicationContext).create()

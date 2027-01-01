@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
@@ -81,6 +82,8 @@ import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionHealth
 import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionProblem
 import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
 import com.smajenterprise.incognitoaway.feature.health.service.HealthCheckWorker
+import com.smajenterprise.incognitoaway.feature.health.ui.BatterySheet
+import com.smajenterprise.incognitoaway.feature.health.ui.openBatterySettings
 import com.smajenterprise.incognitoaway.feature.partneralerts.service.PartnerSyncWorker
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.protection.ui.StrictFeature
@@ -139,6 +142,7 @@ class DashboardActivity : ScreenActivity() {
     private var filterWatcher: Job? = null
     private var showNotificationDialog by mutableStateOf(false)
     private var showAlwaysOnGuide by mutableStateOf(false)
+    private var showBatteryGuide by mutableStateOf(false)
 
     private val alertPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // Android stops showing its prompt once it's been refused twice, so send the user to settings instead.
@@ -169,6 +173,12 @@ class DashboardActivity : ScreenActivity() {
                         onContinue = { showNotificationDialog = false; openNotificationAccessSettings(this) },
                         onDismiss = { showNotificationDialog = false },
                         coverage = IncognitoCoverage.from(applicationContext)
+                    )
+                }
+                if (showBatteryGuide) {
+                    BatterySheet(
+                        onOpenSettings = { showBatteryGuide = false; openBatterySettings(this) },
+                        onDismiss = { showBatteryGuide = false }
                     )
                 }
                 if (showAlwaysOnGuide) {
@@ -249,6 +259,13 @@ class DashboardActivity : ScreenActivity() {
                     startActivity(SettingsActivity.setPasswordIntent(this))
                 }
             }
+        }
+        if (prefConfig.isDevicePowerSavingApp(this)) {
+            issues += Issue(
+                Icons.Default.BatteryAlert, "Turn off battery optimisation",
+                "Android may stop protection in the background to save battery. Change one setting to prevent that.",
+                Tone.NEUTRAL, "Show me how"
+            ) { showBatteryGuide = true }
         }
         coverage.unconfirmedNames?.let { names ->
             issues += Issue(

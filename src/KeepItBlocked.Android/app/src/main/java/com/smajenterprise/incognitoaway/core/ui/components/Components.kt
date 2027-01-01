@@ -603,3 +603,14 @@ fun ConfirmSheet(
 fun Reveal(visible: Boolean, content: @Composable () -> Unit) {
     AnimatedVisibility(visible = visible) { content() }
 }
+
+/** One numbered step of a guide to Android's settings. */
+@Composable
+fun GuideStep(number: Int, text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+            Text("$number", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+        }
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    }
+}

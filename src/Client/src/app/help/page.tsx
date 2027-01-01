@@ -71,8 +71,11 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
           to do this.
         </p>
         <ol>
-          <li>Open Settings › Apps › Keep It Blocked › Battery.</li>
-          <li>Turn off battery optimisation for the app. The name of this setting varies by phone.</li>
+          <li>Open Keep It Blocked. If Home suggests turning off battery optimisation, tap Show me how and follow the steps.</li>
+          <li>
+            If it doesn&rsquo;t, open Settings › Apps › Keep It Blocked › Battery and check that it&rsquo;s set to Unrestricted. The
+            name of this setting varies by phone.
+          </li>
           <li>Open the Apps screen in Keep It Blocked and turn app blocking on again.</li>
         </ol>
       </>
