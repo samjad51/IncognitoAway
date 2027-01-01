@@ -23,7 +23,7 @@ import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerMan
  * The DNS filter choice, shared by the Websites and Protection level screens. One setting serves both levels:
  * Strict locks Private DNS to it; the Basic web filter forwards allowed lookups to it.
  *
- * Flow: pick → app password or unlock code (changing the filter could weaken it) → check the server → save.
+ * Flow: pick → app password or unlock code (changing the filter could weaken it), or a warning if the partner will be emailed → check the server → save.
  */
 class DnsFilterPicker(
     private val activity: ScreenActivity,
@@ -45,7 +45,9 @@ class DnsFilterPicker(
         showPicker = false
         val prefs = AppPreferences(activity.applicationContext)
         if (host == prefs.dnsFilterHost) return
-        if (prefs.appPasswordExists() || prefs.changeMethod.needsCode) pendingHost = host else apply(host)
+        val needsSheet = prefs.appPasswordExists() || prefs.changeMethod.needsCode ||
+                PartnerAlerts.emailWarning(prefs.alertsPartner, PartnerAlerts.status(prefs)) != null
+        if (needsSheet) pendingHost = host else apply(host)
     }
 
     private fun apply(host: String) {
@@ -103,6 +105,7 @@ class DnsFilterPicker(
                 message = "Switch to ${tierLabel(host)}.",
                 confirmLabel = "Change",
                 event = null, // reported once it's changed
+                warnOfEmail = true,
                 onApproved = { pendingHost = null; apply(host) },
                 onDismiss = { pendingHost = null }
             )

@@ -162,9 +162,9 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              It&rsquo;s how the app knows a blocked app has been opened, so it can cover it with a block screen. It only sees
-              which app is opened. It can&rsquo;t read your screen or what you type, and it never stores or sends which apps you
-              open.
+              It&rsquo;s how the app knows a blocked app has been opened, so it can cover it with a block screen. If you turn
+              on uninstall protection, it also covers the settings screens that would turn it off. It only sees which app is opened
+              and the title of the screen. It can&rsquo;t see what you type, and it never stores or sends which apps you open.
             </p>
             <p>
               If Android says <strong>Restricted setting</strong> when you turn it on, open Settings › Apps › Keep It Blocked,
@@ -216,12 +216,12 @@ export const FAQ: FaqGroup[] = [
           <>
             <ul>
               <li>Go to Settings › Unlock method and choose App password, so nobody else can change your protection.</li>
+              <li>Turn on Uninstall protection in Settings, so the app can&rsquo;t be uninstalled.</li>
               <li>Turn on Always-on VPN if you use the web filter.</li>
               <li>Leave Alerts on this phone on in Settings, so you&rsquo;re told if something stops working.</li>
             </ul>
             <p>
-              Android still lets anyone using the phone uninstall the app or remove its access in settings. To prevent that,
-              use <Link href="/strict-mode">Strict protection</Link>.
+              These make it much harder to turn off, but not impossible. For the strongest option, use <Link href="/strict-mode">Strict protection</Link>.
             </p>
           </>
         ),
@@ -278,8 +278,8 @@ export const FAQ: FaqGroup[] = [
               work either.
             </p>
             <p>
-              The delay covers changes made in the app. It can&rsquo;t stop someone uninstalling it or removing its access in
-              Android&rsquo;s settings, but your accountability partner is told if that happens and you&rsquo;ve turned on email alerts for them.
+              The delay covers changes made in the app. To stop the app being uninstalled, turn on Uninstall
+              protection in Settings too. If its access is removed in Android&rsquo;s settings, your accountability partner is told if you&rsquo;ve turned on email alerts for them.
             </p>
           </>
         ),

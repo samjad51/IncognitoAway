@@ -19,6 +19,7 @@ enum class PartnerEvent(val category: String, val detail: String) {
     WEB_FILTER_STOPPED("protectionStopped", "webFilterStopped"),
     APP_BLOCKING_STOPPED("protectionStopped", "appBlockingStopped"),
     STRICT_INCOMPLETE("protectionStopped", "strictIncomplete"),
+    UNINSTALL_PROTECTION_STOPPED("protectionStopped", "uninstallProtection"),
 
     WEB_FILTER_TURNED_OFF("protectionReduced", "webFilterOff"),
     SITE_UNBLOCKED("protectionReduced", "siteUnblocked"),
@@ -41,6 +42,7 @@ enum class PartnerEvent(val category: String, val detail: String) {
     APP_BLOCKING_LEFT_OFF("protectionReduced", "appBlockingOff"),
 
     STRICT_REMOVED("protectionReduced", "strict"),
+    UNINSTALL_PROTECTION_TURNED_OFF("protectionReduced", "uninstallProtection"),
     ACTIVITY_HISTORY_SCHEDULED("protectionReduced", "activityHistoryScheduled"),
     ACTIVITY_HISTORY_TURNED_OFF("protectionReduced", "activityHistoryOff"),
     ALERTS_TURNED_OFF("protectionReduced", "alerts"),
@@ -59,6 +61,7 @@ enum class PartnerEvent(val category: String, val detail: String) {
             ProtectionProblem.Kind.WEB_FILTER_STOPPED -> WEB_FILTER_STOPPED
             ProtectionProblem.Kind.APP_BLOCKING_STOPPED -> APP_BLOCKING_STOPPED
             ProtectionProblem.Kind.STRICT_INCOMPLETE -> STRICT_INCOMPLETE
+            ProtectionProblem.Kind.UNINSTALL_PROTECTION_STOPPED -> UNINSTALL_PROTECTION_STOPPED
         }
 
         fun mediaShown(media: MediaBlock): PartnerEvent = when (media) {

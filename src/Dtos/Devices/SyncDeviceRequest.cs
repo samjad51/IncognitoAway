@@ -64,6 +64,7 @@ public class SyncDeviceRequest
         AppUnblocked,
         AppBlockingOff,
         ActivityHistoryScheduled,
-        ActivityHistoryOff
+        ActivityHistoryOff,
+        UninstallProtection
     }
 }

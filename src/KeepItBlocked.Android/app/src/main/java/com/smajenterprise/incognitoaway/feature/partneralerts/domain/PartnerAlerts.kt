@@ -20,6 +20,17 @@ object PartnerAlerts {
 
     fun status(prefs: AppPreferences): PartnerStatus? = PartnerStatus.entries.firstOrNull { it.name == prefs.partnerStatus }
 
+    /** [message], and a warning that the partner will be emailed about the change if they get alerts. */
+    fun withEmailWarning(prefs: AppPreferences, message: String): String =
+        listOfNotNull(message, emailWarning(prefs.alertsPartner, status(prefs))).joinToString("\n\n")
+
+    /** Null if nobody will be emailed. [status] can be out of date, so a partner who hasn't accepted yet is mentioned too. */
+    fun emailWarning(partner: String, status: PartnerStatus?): String? = when {
+        partner.isEmpty() || status == PartnerStatus.STOPPED -> null
+        status == PartnerStatus.CONFIRMED -> "$partner will be emailed about this change."
+        else -> "$partner will be emailed about this change if they've accepted email alerts."
+    }
+
     /** Queues [event] and sends it as soon as there's a connection. Does nothing if no partner gets alerts. */
     fun record(context: Context, event: PartnerEvent) {
         val prefs = AppPreferences(context.applicationContext)

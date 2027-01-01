@@ -8,6 +8,8 @@ import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Handshake
@@ -90,7 +93,11 @@ import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEven
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerStatus
 import com.smajenterprise.incognitoaway.feature.partneralerts.service.PartnerSyncWorker
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
+import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.protection.ui.StrictFeature
+import com.smajenterprise.incognitoaway.feature.uninstallprotection.domain.UninstallProtection
+import com.smajenterprise.incognitoaway.feature.uninstallprotection.domain.UninstallProtectionStatus
+import com.smajenterprise.incognitoaway.feature.uninstallprotection.ui.UninstallProtectionSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -144,6 +151,13 @@ class SettingsActivity : ScreenActivity() {
     private var askOnOpen by mutableStateOf(true)
     private var confirmOpenWithoutPassword by mutableStateOf(false)
     private var confirmHideIcon by mutableStateOf(false)
+    private var uninstallProtection by mutableStateOf(UninstallProtectionStatus.OFF)
+    private var explainUninstallProtection by mutableStateOf(false)
+
+    private val adminLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (UninstallProtection.isAdminActive(this)) onAdminActivated()
+        else showMessage("To turn on uninstall protection, activate the device admin app when Android asks")
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -205,6 +219,7 @@ class SettingsActivity : ScreenActivity() {
         partnerStatus = PartnerAlerts.status(prefConfig)
         iconHidden = prefConfig.appIconHidden()
         strictActive = DeviceOwnerManager(applicationContext).isDeviceOwner()
+        uninstallProtection = UninstallProtection.status(this, prefConfig)
         alertsOn = prefConfig.protectionAlertsEnabled
         alertsAllowed = HealthAlerts.canBeShown(this)
     }
@@ -356,6 +371,28 @@ class SettingsActivity : ScreenActivity() {
         showMessage(if (on) "The password is needed to open the app" else "The app opens without the password")
     }
 
+    private fun turnOnUninstallProtection() {
+        explainUninstallProtection = false
+        if (UninstallProtection.isAdminActive(this)) onAdminActivated()
+        else runCatching { adminLauncher.launch(UninstallProtection.requestAdminIntent(this)) }
+            .onFailure { showMessage("This phone doesn't support uninstall protection") }
+    }
+
+    private fun onAdminActivated() {
+        prefConfig.uninstallProtectionEnabled = true
+        refresh()
+        if (AppBlocking.hasAccess(this)) showMessage("Uninstall protection is on") else openAccessibilitySettings(this)
+    }
+
+    private fun confirmUninstallProtectionOff() = gate.weaken(
+        "Turn off uninstall protection?", "Anyone using this phone will be able to uninstall ${AppConstants.APP_NAME}.",
+        "Turn off", PartnerEvent.UNINSTALL_PROTECTION_TURNED_OFF
+    ) {
+        UninstallProtection.turnOff(this, prefConfig)
+        refresh()
+        showMessage("Uninstall protection is off")
+    }
+
     private fun updateIconHidden(hide: Boolean) {
         if (!prefConfig.setAppIconHidden(hide)) {
             showMessage("Couldn't change the app icon. Please try again.")
@@ -430,6 +467,11 @@ class SettingsActivity : ScreenActivity() {
                         onClick = ::startPasswordFlow
                     )
                 }
+            }
+
+            if (UninstallProtection.isSupported(this@SettingsActivity)) {
+                SectionHeader("Uninstalling")
+                UninstallProtectionGroup()
             }
 
             SectionHeader(setupFor.contactTitle)
@@ -517,6 +559,29 @@ class SettingsActivity : ScreenActivity() {
         }
     }
 
+    @Composable
+    private fun UninstallProtectionGroup() {
+        SettingsGroup {
+            SwitchRow(
+                icon = Icons.Default.Lock,
+                title = "Uninstall protection",
+                summary = when (uninstallProtection) {
+                    UninstallProtectionStatus.ON ->
+                        if (changeMethod.needsCode || hasPassword) "The app can't be uninstalled until this is turned off."
+                        else "On, but anyone can turn it off here. Set up an unlock method above to prevent that."
+                    UninstallProtectionStatus.STOPPED -> "Stopped, because some of its access was turned off. Turn it back on."
+                    UninstallProtectionStatus.OFF -> "Stop ${AppConstants.APP_NAME} being uninstalled."
+                },
+                checked = uninstallProtection == UninstallProtectionStatus.ON,
+                onCheckedChange = { on -> if (on) explainUninstallProtection = true else confirmUninstallProtectionOff() }
+            )
+            if (uninstallProtection == UninstallProtectionStatus.STOPPED) {
+                GroupDivider()
+                SettingsRow(Icons.Default.Close, "Leave it off", "Stop being told about it", onClick = ::confirmUninstallProtectionOff)
+            }
+        }
+    }
+
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun ThemePicker() {
@@ -573,9 +638,12 @@ class SettingsActivity : ScreenActivity() {
             PasswordStep.SET_NEW -> NewPasswordSheet()
             PasswordStep.CONFIRM_REMOVE -> ConfirmSheet(
                 title = "Turn off the password?",
-                message = "Anyone using this phone will be able to open ${AppConstants.APP_NAME} and see its settings and recorded activity.\n\n" +
-                        if (changeMethod.needsCode) "Turning off or unblocking anything will still need an unlock code."
-                        else "They'll also be able to turn off protection and unblock sites and apps.",
+                message = PartnerAlerts.withEmailWarning(
+                    prefConfig,
+                    "Anyone using this phone will be able to open ${AppConstants.APP_NAME} and see its settings and recorded activity.\n\n" +
+                            if (changeMethod.needsCode) "Turning off or unblocking anything will still need an unlock code."
+                            else "They'll also be able to turn off protection and unblock sites and apps."
+                ),
                 confirmLabel = "Turn off password",
                 destructive = true,
                 onConfirm = ::removePassword,
@@ -585,6 +653,13 @@ class SettingsActivity : ScreenActivity() {
         }
 
         gate.Dialog()
+        if (explainUninstallProtection) {
+            UninstallProtectionSheet(
+                needsAccessibility = !AppBlocking.hasAccess(this),
+                onAgree = ::turnOnUninstallProtection,
+                onDismiss = { explainUninstallProtection = false }
+            )
+        }
         if (creatingToken) CreateTokenSheet(onDismiss = { creatingToken = false })
         if (choosingSetupFor) {
             ChoiceSheet(
@@ -627,6 +702,7 @@ class SettingsActivity : ScreenActivity() {
                         if (hasPassword) "\n\nYour app password will be removed too, so anyone can open ${AppConstants.APP_NAME} and see its settings and recorded activity." else "",
                 confirmLabel = "Remove",
                 event = null, // removeUnlockMethod reports it
+                warnOfEmail = true,
                 destructive = true,
                 offerPassword = false,
                 onApproved = ::removeUnlockMethod,
@@ -642,6 +718,7 @@ class SettingsActivity : ScreenActivity() {
                 else "Next, you'll create an app password. Once it's saved, you'll be able to turn things off straight away with it.",
                 confirmLabel = if (delay) "Turn on" else if (hasPassword) "Change" else "Continue",
                 event = PartnerEvent.changedTo(method).takeIf { delay || hasPassword }, // otherwise reported once the password is saved
+                warnOfEmail = true,
                 offerPassword = false,
                 onApproved = {
                     newMethod = null
@@ -720,10 +797,11 @@ class SettingsActivity : ScreenActivity() {
                     "Your password and 3-day codes won't work."
             // Already a partner on the 3-day delay: this only takes a way out away, so it doesn't need approval.
             if (changeMethod == ChangeMethod.DELAY && email == partner) {
-                ConfirmSheet(title, message, "Turn on", onConfirm = { turnOnPartnerOnly(email) }, onDismiss = { newOnlyPartner = null })
+                ConfirmSheet(title, PartnerAlerts.withEmailWarning(prefConfig, message), "Turn on", onConfirm = { turnOnPartnerOnly(email) }, onDismiss = { newOnlyPartner = null })
             } else {
                 ApproveChangeSheet(
                     title = title, message = message, confirmLabel = "Turn on", event = null, offerPassword = false, // turnOnPartnerOnly reports it
+                    warnOfEmail = true,
                     onApproved = { turnOnPartnerOnly(email) },
                     onDismiss = { newOnlyPartner = null }
                 )

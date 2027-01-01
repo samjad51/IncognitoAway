@@ -105,7 +105,7 @@ class ContentFilterActivity : ScreenActivity() {
     private var showAddSite by mutableStateOf(false)
     private var siteToRemove by mutableStateOf<String?>(null)
     private var forceSafeSearch by mutableStateOf(false)
-    private var notificationShown by mutableStateOf(true)
+    private var notificationShown by mutableStateOf(false)
     private var notificationAllowed by mutableStateOf(true)
     private var notificationMessage by mutableStateOf("")
     private var showMessageDialog by mutableStateOf(false)

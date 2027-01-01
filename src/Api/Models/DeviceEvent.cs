@@ -65,6 +65,7 @@ public class DeviceEvent
         AppUnblocked,
         AppBlockingOff,
         ActivityHistoryScheduled,
-        ActivityHistoryOff
+        ActivityHistoryOff,
+        UninstallProtection
     }
 }

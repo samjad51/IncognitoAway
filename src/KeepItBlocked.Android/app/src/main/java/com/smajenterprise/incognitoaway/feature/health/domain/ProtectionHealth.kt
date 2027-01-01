@@ -8,6 +8,8 @@ import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlockingStatus
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoCoverage
+import com.smajenterprise.incognitoaway.feature.uninstallprotection.domain.UninstallProtection
+import com.smajenterprise.incognitoaway.feature.uninstallprotection.domain.UninstallProtectionStatus
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.AlwaysOnVpn
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.WebFilterStatus
 import com.smajenterprise.incognitoaway.feature.webfilter.service.ContentFilterVpnService
@@ -21,7 +23,7 @@ data class ProtectionProblem(
     /** The affected browser, for [Kind.BROWSER_SILENCED]. */
     val packageName: String? = null
 ) {
-    enum class Kind { NOTIFICATION_ACCESS, BROWSER_SILENCED, WEB_FILTER_STOPPED, APP_BLOCKING_STOPPED, STRICT_INCOMPLETE }
+    enum class Kind { NOTIFICATION_ACCESS, BROWSER_SILENCED, WEB_FILTER_STOPPED, APP_BLOCKING_STOPPED, STRICT_INCOMPLETE, UNINSTALL_PROTECTION_STOPPED }
 
     /** Identifies the problem between checks, so the same one isn't alerted repeatedly. */
     val key: String get() = listOfNotNull(kind.name, packageName).joinToString(":")
@@ -63,6 +65,14 @@ object ProtectionHealth {
                         "Accessibility access was turned off, so your blocked apps can be opened.", Tone.CRITICAL
                     ))
                 }
+            }
+            if (UninstallProtection.status(context, prefs) == UninstallProtectionStatus.STOPPED) {
+                add(ProtectionProblem(
+                    ProtectionProblem.Kind.UNINSTALL_PROTECTION_STOPPED, "Uninstall protection has stopped",
+                    if (UninstallProtection.isAdminActive(context)) "Accessibility access was turned off, so the app's access can be removed in Android's settings."
+                    else "The app is no longer a device admin, so it can be uninstalled.",
+                    Tone.CRITICAL
+                ))
             }
             if (prefs.protectionLevel == ProtectionLevel.STRICT && strictStatus?.allApplied != true) {
                 add(ProtectionProblem(

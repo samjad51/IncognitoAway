@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.RestartAlt
@@ -357,6 +358,8 @@ class DashboardActivity : ScreenActivity() {
                 Triple(Icons.Default.Apps, "Fix now") { openTab(this, TopLevelDestination.APPS) }
             ProtectionProblem.Kind.STRICT_INCOMPLETE ->
                 Triple(Icons.Default.Warning, "Fix now") { StrictFeature.openProtectionLevel(this) }
+            ProtectionProblem.Kind.UNINSTALL_PROTECTION_STOPPED ->
+                Triple(Icons.Default.Lock, "Fix now") { startActivity(Intent(this, SettingsActivity::class.java)) }
         }
         return Issue(icon, problem.title, problem.message, problem.tone, actionLabel, action)
     }

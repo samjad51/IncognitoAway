@@ -17,7 +17,7 @@ const COMPARISON = [
   ["Blocked apps", "Covered by a block screen", "Can’t be opened at all"],
   ["SafeSearch", "Optional, on six search sites", "Always on for Google and YouTube in Chrome"],
   ["Hide pictures and videos on Reddit and X", "Yes", "No"],
-  ["Uninstalling", "Can be uninstalled", "Blocked"],
+  ["Uninstalling", "Optional protection that makes it much harder", "Blocked"],
   ["Needs", "Android 6.0 or later", "Android 10 or later, and a computer for setup"],
 ];
 

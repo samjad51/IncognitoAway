@@ -401,7 +401,7 @@ class AppPreferences(private val context: Context) {
 
     /** Whether the notification shows while the web filter is on. The filter works the same without it. */
     var webFilterNotificationShown: Boolean
-        get() = preferences.getBoolean("webFilterNotificationShown", true)
+        get() = preferences.getBoolean("webFilterNotificationShown", false)
         set(value) { preferences.edit().putBoolean("webFilterNotificationShown", value).apply() }
 
     /** The user's own text for that notification, or blank for the standard text. */
@@ -417,6 +417,11 @@ class AppPreferences(private val context: Context) {
     var appBlockingWasOn: Boolean
         get() = preferences.getString("appBlockingWasOn", "false").toBoolean()
         set(value) { preferences.edit().putString("appBlockingWasOn", value.toString()).apply() }
+
+    /** Play flavour only. Stays on if Android's side of it is taken away, so that can be reported. */
+    var uninstallProtectionEnabled: Boolean
+        get() = preferences.getString("uninstallProtectionEnabled", "false").toBoolean()
+        set(value) { preferences.edit().putString("uninstallProtectionEnabled", value.toString()).apply() }
 
     /** Package names to block: suspended at Strict, covered by the accessibility service at Basic. */
     var blockedApps: Set<String>

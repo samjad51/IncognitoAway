@@ -32,6 +32,16 @@ class PartnerAlertsTest {
         assertEquals("2100-01-01T00:00:00+00:00", sent(Long.MAX_VALUE, "UTC"))
     }
 
+    @Test fun warnsOnlyIfThePartnerCouldBeEmailed() {
+        val partner = "sam@example.com"
+        assertEquals("$partner will be emailed about this change.", PartnerAlerts.emailWarning(partner, PartnerStatus.CONFIRMED))
+        listOf(PartnerStatus.PENDING, null).forEach {
+            assertEquals("$partner will be emailed about this change if they've accepted email alerts.", PartnerAlerts.emailWarning(partner, it))
+        }
+        assertNull(PartnerAlerts.emailWarning(partner, PartnerStatus.STOPPED))
+        assertNull(PartnerAlerts.emailWarning("", PartnerStatus.CONFIRMED))
+    }
+
     @Test fun eachSettingHasItsOwnEvent() {
         assertEquals(PartnerEvent.entries.size, PartnerEvent.entries.map { it.category to it.detail }.toSet().size)
         assertEquals(MediaBlock.entries.size, MediaBlock.entries.map(PartnerEvent::mediaShown).toSet().size)

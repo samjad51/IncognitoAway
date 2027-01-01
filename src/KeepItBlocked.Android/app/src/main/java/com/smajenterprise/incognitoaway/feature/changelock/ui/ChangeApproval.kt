@@ -54,6 +54,7 @@ import kotlinx.coroutines.withContext
  *
  * @param event what to tell the accountability partner if it's approved, or null if it doesn't weaken anything or is
  * reported another way.
+ * @param warnOfEmail say that the partner will be emailed. Set it if the change is reported without [event].
  * @param offerPassword without a password, also suggest setting one.
  */
 @Composable
@@ -64,6 +65,7 @@ fun ApproveChangeSheet(
     event: PartnerEvent?,
     destructive: Boolean = false,
     offerPassword: Boolean = true,
+    warnOfEmail: Boolean = event != null,
     onApproved: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -73,18 +75,19 @@ fun ApproveChangeSheet(
         onApproved()
     }
     val prefs = AppPreferences(context.applicationContext)
+    val fullMessage = if (warnOfEmail) PartnerAlerts.withEmailWarning(prefs, message) else message
     when {
-        prefs.changeMethod.needsCode -> UnlockCodePrompt(title, message, confirmLabel, destructive, approved, onDismiss)
+        prefs.changeMethod.needsCode -> UnlockCodePrompt(title, fullMessage, confirmLabel, destructive, approved, onDismiss)
         prefs.appPasswordExists() -> PasswordPromptSheet(
             title = title,
-            message = message,
+            message = fullMessage,
             confirmLabel = confirmLabel,
             destructive = destructive,
             onSubmit = { input -> Authentication.validatePassword(prefs.appPassword, input).also { ok -> if (ok) approved() } },
             onDismiss = onDismiss
         )
         else -> AppSheet(title, confirmLabel, onConfirm = approved, onDismiss = onDismiss, destructive = destructive) {
-            Text(message, style = MaterialTheme.typography.bodyMedium)
+            Text(fullMessage, style = MaterialTheme.typography.bodyMedium)
             if (offerPassword) {
                 Text("Anyone using this phone can do this. An app password stops that.", style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { onDismiss(); context.startActivity(SettingsActivity.setPasswordIntent(context)) }) { Text("Set an app password") }

@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,15 +33,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.smajenterprise.incognitoaway.app.LauncherActivity
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.components.Shield
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
 
-/** Shown over a blocked app. Every way out leads to the home screen, not back to the app. */
+/**
+ * Shown over a blocked app, or a settings screen that would undo uninstall protection. Every way out leads to the home
+ * screen or this app, not back to what's covered.
+ */
 class AppBlockedActivity : ComponentActivity() {
-    private var appName by mutableStateOf("")
+    private var title by mutableStateOf("")
+    private var protectsThisApp by mutableStateOf(false)
     private var message by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,7 +65,7 @@ class AppBlockedActivity : ComponentActivity() {
                                 Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(56.dp))
                             }
                             Spacer(Modifier.height(Spacing.xxl))
-                            Text("$appName is blocked", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+                            Text(title, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
                             Spacer(Modifier.height(Spacing.sm))
                             Text(
                                 message,
@@ -69,6 +75,7 @@ class AppBlockedActivity : ComponentActivity() {
                             )
                             Spacer(Modifier.height(Spacing.xxl))
                             Button(onClick = ::goHome, modifier = Modifier.heightIn(min = 52.dp)) { Text("Go to home screen") }
+                            if (protectsThisApp) TextButton(onClick = ::openThisApp) { Text("Open ${AppConstants.APP_NAME}") }
                         }
                     }
                 }
@@ -83,7 +90,13 @@ class AppBlockedActivity : ComponentActivity() {
     }
 
     private fun show(intent: Intent) {
-        appName = readAppName(intent)
+        protectsThisApp = intent.getBooleanExtra(EXTRA_REMOVAL, false)
+        if (protectsThisApp) {
+            title = "Uninstall protection is on"
+            message = "This screen could be used to remove ${AppConstants.APP_NAME}. To use it, first open the app and turn off Uninstall protection in Settings."
+            return
+        }
+        title = "${readAppName(intent)} is blocked"
         message = AppPreferences(applicationContext).blockedAppMessage.ifBlank { "Blocked by ${AppConstants.APP_NAME}." }
     }
 
@@ -93,6 +106,11 @@ class AppBlockedActivity : ComponentActivity() {
             .getOrDefault("This app")
     }
 
+    private fun openThisApp() {
+        startActivity(Intent(this, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
     private fun goHome() {
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
@@ -100,9 +118,14 @@ class AppBlockedActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_PACKAGE = "package"
+        private const val EXTRA_REMOVAL = "removal"
 
-        fun intent(context: Context, pkg: String): Intent = Intent(context, AppBlockedActivity::class.java)
+        fun intent(context: Context, pkg: String): Intent = intent(context).putExtra(EXTRA_PACKAGE, pkg)
+
+        /** For a settings screen that would undo uninstall protection. */
+        fun removalIntent(context: Context): Intent = intent(context).putExtra(EXTRA_REMOVAL, true)
+
+        private fun intent(context: Context) = Intent(context, AppBlockedActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-            .putExtra(EXTRA_PACKAGE, pkg)
     }
 }

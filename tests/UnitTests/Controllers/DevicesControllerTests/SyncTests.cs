@@ -83,6 +83,7 @@ public class SyncTests : PartnerAlertsControllerTestsBase
     [Theory]
     [InlineData(SyncDeviceRequest.EventDetail.RedditMediaShown, "Pictures and videos on Reddit are no longer hidden.")]
     [InlineData(SyncDeviceRequest.EventDetail.SafeSearchOff, "SafeSearch is no longer locked on.")]
+    [InlineData(SyncDeviceRequest.EventDetail.UninstallProtection, "Uninstall protection was turned off in the app, so it can be uninstalled.")]
     [InlineData(SyncDeviceRequest.EventDetail.TabBlocking, "Tab blocking was turned off or reduced in the app.")]
     public async Task Sync_WhenProtectionIsReduced_EmailsWhatChanged(SyncDeviceRequest.EventDetail detail, string description)
     {

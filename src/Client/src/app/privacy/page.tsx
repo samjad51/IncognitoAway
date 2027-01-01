@@ -76,7 +76,8 @@ export default function Privacy() {
         <ul>
           <li><strong>Notification access</strong> finds incognito tabs. Only notifications from supported browsers are checked.</li>
           <li><strong>VPN</strong> runs the web filter on your phone. Your browsing isn&rsquo;t routed through our servers.</li>
-          <li><strong>Accessibility access</strong> shows which app was opened, so blocked apps can be covered. It can&rsquo;t read your screen or what you type.</li>
+          <li><strong>Accessibility access</strong> shows which app was opened, and the title of the screen, so blocked apps can be covered. If you turn on uninstall protection, the settings screens that would turn it off are covered too. It can&rsquo;t see what you type, and none of this is stored or sent.</li>
+          <li><strong>Device admin</strong> stops the app being uninstalled, if you turn on uninstall protection. It can&rsquo;t lock or erase your phone.</li>
         </ul>
 
         <h2>If you set it up on someone else&rsquo;s phone</h2>

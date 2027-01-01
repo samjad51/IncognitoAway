@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- Don't want to allow backups, in case app icon hidden problem -->
+    <!-- No backups: a restored device token would be shared by two installs, and the app icon could stay hidden. -->
     <!-- Blocked apps: see launchable apps, the popular apps offered for blocking, and the essential apps that can't be blocked -->
     <queries>
         <!-- Browsers, to list the ones whose incognito tabs can't be closed -->
@@ -51,6 +51,7 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@drawable/ic_app_icon"
         android:label="@string/app_name"
         android:supportsRtl="true"
