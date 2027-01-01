@@ -15,6 +15,9 @@ public class Partner : BaseRecord
     public PartnerStatus Status { get; set; }
     public DateTimeOffset? InvitationLastSentAt { get; set; }
 
+    /// <summary>When they last accepted. They're only emailed about events received since.</summary>
+    public DateTimeOffset? ConfirmedAt { get; set; }
+
     public enum PartnerStatus
     {
         Pending,

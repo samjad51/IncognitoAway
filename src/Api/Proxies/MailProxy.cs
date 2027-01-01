@@ -9,11 +9,9 @@ namespace KeepItBlocked.Api.Proxies;
 
 public interface IMailProxy
 {
-    /// <summary>Throws if the email wasn't accepted for delivery.</summary>
     Task SendEmail(Email email);
 }
 
-/// <summary>Sends through Amazon SES.</summary>
 public class MailProxy : IMailProxy
 {
     private readonly IAmazonSimpleEmailService _sesClient;

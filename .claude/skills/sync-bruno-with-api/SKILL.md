@@ -175,7 +175,7 @@ def status_test(label, code, var=None, field="id"):
 # ---------- Partner Alerts ----------
 folder("Partner Alerts", "Partner Alerts", 2)
 req("Partner Alerts", "Get Invitation", 1, "get", "{{host}}/partner-alerts/invitation", token="{{linkToken}}",
-    docs="`linkToken` is the token in the link of the partner's emails (http://localhost:8026).")
+    docs="`linkToken` is the token in the link of the partner's emails (http://localhost:8025).")
 req("Partner Alerts", "Respond to Invitation", 2, "put", "{{host}}/partner-alerts/invitation", token="{{linkToken}}",
     body={"answer": "confirmed"}, docs="`answer`: confirmed, stopped.")
 req("Partner Alerts", "Resend Partner Invitation", 3, "post", "{{host}}/partner-alerts/resend-partner-invitation", token="{{deviceToken}}",

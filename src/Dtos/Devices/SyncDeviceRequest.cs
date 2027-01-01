@@ -3,7 +3,6 @@ using System.Collections.Generic;
 
 namespace KeepItBlocked.Dtos.Devices;
 
-/// <summary>What a device sends when it checks in.</summary>
 public class SyncDeviceRequest
 {
     public IReadOnlyList<Event> Events { get; set; } = [];

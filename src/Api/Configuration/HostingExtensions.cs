@@ -25,6 +25,14 @@ public static class HostingExtensions
             builder.Configuration.AddSystemsManager("/keep-it-blocked");
         }
 
+        if (!builder.Environment.IsAws())
+        {
+            // Environment variables override user secrets.
+            builder.Configuration
+                .AddUserSecrets<Program>()
+                .AddEnvironmentVariables();
+        }
+
         return builder;
     }
 
@@ -48,10 +56,11 @@ public static class HostingExtensions
             .RegisterAuthentication()
             .RegisterMailProxy(builder.Configuration, builder.Environment)
             .ConfigureDatabase(builder.Configuration)
+            .ConfigureOpenTelemetry(builder.Configuration)
             .AddHealthChecks();
 
         // Does nothing outside Lambda.
-        services.AddAWSLambdaHosting(LambdaEventSource.RestApi);
+        services.AddAWSLambdaHosting(LambdaEventSource.HttpApi);
 
         services.AddSwaggerGen(options =>
         {

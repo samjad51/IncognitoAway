@@ -61,6 +61,7 @@ public class DevicesService
             device.LastSeenAt = _timeProvider.GetUtcNow();
             await _devicesRepository.Update(device);
             await SaveEvents(device, request.Events);
+            await _partnerAlertsService.NotifyEvents(device);
             return device;
         });
     }
@@ -122,7 +123,6 @@ public class DevicesService
     {
         if (device.Partner == null)
         {
-            // No-one to notify, so don't save the events.
             return;
         }
 
@@ -146,7 +146,6 @@ public class DevicesService
         }
 
         await _deviceEventsRepository.Create(events);
-        await _partnerAlertsService.NotifyEvents(device, events);
     }
 
     private async Task ReplacePartner(Device device, string email, string ipAddress)
@@ -165,7 +164,6 @@ public class DevicesService
         });
     }
 
-    /// <summary>Deletes the partner, if there is one, and the events saved for them.</summary>
     private async Task DeletePartner(Device device)
     {
         if (device.Partner == null)

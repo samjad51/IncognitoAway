@@ -56,14 +56,11 @@ public static class DependencyConfiguration
     public static IServiceCollection RegisterOptions(this IServiceCollection services, IConfiguration configuration)
     {
         services
-            .AddOptions<UnlockCodeOptions>()
-            .Bind(configuration.GetSection("unlockCodeOptions"))
-            .ValidateDataAnnotations();
-
-        services
-            .AddOptions<DeviceTokenOptions>()
-            .Bind(configuration.GetSection("deviceTokenOptions"))
-            .ValidateDataAnnotations();
+            .AddOptions<TokenSigningOptions>()
+            .Bind(configuration.GetSection("tokenSigningOptions"))
+            .ValidateDataAnnotations()
+            .Validate(x => x.HasValidKeys(), "tokenSigningOptions:signingKeys must be private keys as JWKs, either P-256 or RSA of at least 2048 bits, each with a kid")
+            .ValidateOnStart();
 
         return services
             .Configure<SystemEmailOptions>(configuration.GetSection("systemEmailOptions"))
@@ -98,7 +95,6 @@ public static class DependencyConfiguration
         return services;
     }
 
-    /// <summary>Checks the tokens that AccessTokensService creates. Device tokens are the default.</summary>
     public static IServiceCollection RegisterAuthentication(this IServiceCollection services)
     {
         services
@@ -106,8 +102,8 @@ public static class DependencyConfiguration
             .AddJwtBearer()
             .AddJwtBearer(AuthenticationSchemes.PartnerLink, _ => { });
 
-        ConfigureJwtBearer(services, JwtBearerDefaults.AuthenticationScheme, DeviceTokenOptions.Audience);
-        ConfigureJwtBearer(services, AuthenticationSchemes.PartnerLink, DeviceTokenOptions.PartnerLinkAudience);
+        ConfigureJwtBearer(services, JwtBearerDefaults.AuthenticationScheme, TokenAudiences.Device);
+        ConfigureJwtBearer(services, AuthenticationSchemes.PartnerLink, TokenAudiences.PartnerLink);
 
         return services.AddAuthorization();
     }
@@ -116,15 +112,15 @@ public static class DependencyConfiguration
     {
         services
             .AddOptions<JwtBearerOptions>(scheme)
-            .Configure<IOptions<DeviceTokenOptions>>((options, deviceTokenOptions) =>
+            .Configure<IOptions<TokenSigningOptions>>((options, tokenSigningOptions) =>
             {
                 options.MapInboundClaims = false;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
-                    ValidIssuer = deviceTokenOptions.Value.Issuer,
+                    ValidIssuer = tokenSigningOptions.Value.Issuer,
                     ValidAudience = audience,
-                    IssuerSigningKey = deviceTokenOptions.Value.GetSecurityKey(),
-                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                    IssuerSigningKeys = tokenSigningOptions.Value.GetKeys(),
+                    ValidAlgorithms = TokenSigningOptions.Algorithms,
                     RequireExpirationTime = false
                 };
                 options.Events = new JwtBearerEvents

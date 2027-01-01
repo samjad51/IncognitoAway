@@ -7,7 +7,6 @@ namespace KeepItBlocked.Api.Repositories;
 
 public interface ISilenceChecksRepository
 {
-    /// <summary>The last check, or null if there hasn't been one.</summary>
     Task<SilenceCheck?> Get();
 
     Task Save(SilenceCheck record);

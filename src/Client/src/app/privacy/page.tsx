@@ -64,7 +64,7 @@ export default function Privacy() {
         </p>
         <p>
           We keep a record of these events for 90 days, even if your partner hasn&rsquo;t accepted or has stopped the emails. We
-          also record when we&rsquo;ve told them that the app stopped checking in. We delete this, and the details above, when you remove
+          also record when we told them about each one, and when we told them that the app stopped checking in. We delete this, and the details above, when you remove
           your partner or after the app hasn&rsquo;t checked in for 30 days. If you remove your partner or turn off their email alerts in the app, we keep only the ID, for up
           to 30 days after the app last checked in. If you change partner, we delete the record and start
           again. Emails already sent stay in your partner&rsquo;s inbox. We also keep your IP address in server logs for up to a month, to run the

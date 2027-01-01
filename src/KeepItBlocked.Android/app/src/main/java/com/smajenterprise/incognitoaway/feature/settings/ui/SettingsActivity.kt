@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.net.ConnectivityManager
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -136,6 +137,8 @@ class SettingsActivity : ScreenActivity() {
     private var confirmEmailAlerts by mutableStateOf(false)
     /** The first partner was only just saved, so alerts are being offered as the next step. */
     private var partnerJustAdded by mutableStateOf(false)
+    private var turningOnAlerts by mutableStateOf(false)
+    private var emailAlertsError by mutableStateOf<String?>(null)
     private var resending by mutableStateOf(false)
     private var creatingToken by mutableStateOf(false)
     private var askOnOpen by mutableStateOf(true)
@@ -255,6 +258,7 @@ class SettingsActivity : ScreenActivity() {
 
     private fun offerEmailAlerts() {
         partnerJustAdded = true
+        emailAlertsError = null
         confirmEmailAlerts = true
     }
 
@@ -308,21 +312,43 @@ class SettingsActivity : ScreenActivity() {
 
     private fun updatePartnerAlerts(on: Boolean) {
         when {
-            on -> { partnerJustAdded = false; confirmEmailAlerts = true }
+            on -> { partnerJustAdded = false; emailAlertsError = null; confirmEmailAlerts = true }
             else -> gate.weaken(
                 "Turn off email alerts?",
                 "$partner won't be told if protection stops or is turned off, or if the app is uninstalled. If they've been getting alerts, we'll email them to say they've stopped." +
                         if (changeMethod.needsCode) " They can still be sent unlock codes." else "",
                 "Turn off", event = null // the API tells them
-            ) { savePartnerAlerts(false) }
+            ) { turnOffEmailAlerts() }
         }
     }
 
-    private fun savePartnerAlerts(on: Boolean) {
-        PartnerAlerts.setEmailAlerts(this, on)
+    private fun turnOffEmailAlerts() {
+        PartnerAlerts.turnOffEmailAlerts(this)
         refresh()
-        showMessage(if (on) "We'll email them to ask if they accept" else "Email alerts are off")
+        showMessage("Email alerts are off")
     }
+
+    private fun turnOnEmailAlerts(name: String) {
+        turningOnAlerts = true
+        emailAlertsError = null
+        lifecycleScope.launch {
+            val failure = withContext(Dispatchers.IO) { runCatching { PartnerAlerts.turnOnEmailAlerts(applicationContext, name) } }.exceptionOrNull()
+            turningOnAlerts = false
+            refresh()
+            if (failure == null) {
+                confirmEmailAlerts = false
+                showMessage(if (partnerStatus == PartnerStatus.CONFIRMED) "Email alerts are on" else "We've emailed them to ask if they accept")
+            } else {
+                emailAlertsError = when {
+                    failure is PartnerAlertsApi.TooManyRequests -> "We can't send any more invitations right now. Please try again later."
+                    !isOnline() -> "You're not connected to the internet. Connect, then try again."
+                    else -> "We couldn't turn on email alerts. Please try again later."
+                }
+            }
+        }
+    }
+
+    private fun isOnline(): Boolean = getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
 
     private fun saveAskOnOpen(on: Boolean) {
         prefConfig.askPasswordOnOpen = on
@@ -524,7 +550,7 @@ class SettingsActivity : ScreenActivity() {
         prefConfig.partnerUserName.isEmpty() ->
             if (setupFor == SetupFor.SELF) "Tap the email address above and add your name to start email alerts"
             else "Tap the email address above and add the name of the person using this phone to start email alerts"
-        partnerStatus == PartnerStatus.CONFIRMED -> "Getting email alerts"
+        partnerStatus == PartnerStatus.CONFIRMED -> "Alerts are being delivered"
         partnerStatus == PartnerStatus.STOPPED -> "Not getting alerts. They declined or stopped them."
         partnerStatus == PartnerStatus.PENDING -> "Waiting for them to accept email alerts"
         else -> "Waiting for a connection to set up email alerts"
@@ -665,7 +691,9 @@ class SettingsActivity : ScreenActivity() {
                 currentName = prefConfig.partnerUserName,
                 setupFor = setupFor,
                 justAdded = partnerJustAdded,
-                onTurnOn = { name -> confirmEmailAlerts = false; prefConfig.partnerUserName = name; savePartnerAlerts(true) },
+                sending = turningOnAlerts,
+                error = emailAlertsError,
+                onTurnOn = ::turnOnEmailAlerts,
                 onDismiss = {
                     confirmEmailAlerts = false
                     if (partnerJustAdded) showMessage("Saved. You can turn on email alerts later.")

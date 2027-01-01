@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Http;
 
 namespace KeepItBlocked.Api.Exceptions;
 
-/// <summary>An error that's returned to the caller with its own status code.</summary>
 public abstract class ErrorResponseException(int statusCode, ErrorResponse errorResponse) : Exception(errorResponse.Message)
 {
     public int StatusCode { get; } = statusCode;

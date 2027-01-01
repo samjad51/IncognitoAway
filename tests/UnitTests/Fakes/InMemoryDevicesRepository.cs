@@ -7,10 +7,7 @@ using KeepItBlocked.Api.Repositories;
 
 namespace KeepItBlocked.UnitTests.Fakes;
 
-/// <summary>
-/// Keeps devices and partners between calls, because partner alerts depend on what earlier calls saved. Changes only count
-/// once they're saved, as with the database.
-/// </summary>
+/// <summary>Changes only count once they're saved, as with the database.</summary>
 public class InMemoryDevicesRepository : IDevicesRepository, IPartnersRepository
 {
     private readonly Dictionary<string, Device> _devices = [];
@@ -97,6 +94,7 @@ public class InMemoryDevicesRepository : IDevicesRepository, IPartnersRepository
         Email = partner.Email,
         UserId = partner.UserId,
         Status = partner.Status,
-        InvitationLastSentAt = partner.InvitationLastSentAt
+        InvitationLastSentAt = partner.InvitationLastSentAt,
+        ConfirmedAt = partner.ConfirmedAt
     };
 }

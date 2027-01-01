@@ -11,10 +11,24 @@ public class JsonWebKeySetResponse
 public record PublicJsonWebKey
 {
     public required string Kid { get; init; }
-    public required string X { get; init; }
-    public required string Y { get; init; }
-    public string Kty { get; init; } = "EC";
-    public string Crv { get; init; } = "P-256";
-    public string Alg { get; init; } = "ES256";
+
+    /// <example>EC</example>
+    public required string Kty { get; init; }
+
+    /// <example>ES256</example>
+    public required string Alg { get; init; }
+
     public string Use { get; init; } = "sig";
+
+    /// <summary>Only on EC keys, like X and Y.</summary>
+    /// <example>P-256</example>
+    public string? Crv { get; init; }
+
+    public string? X { get; init; }
+    public string? Y { get; init; }
+
+    /// <summary>Only on RSA keys, like E.</summary>
+    public string? N { get; init; }
+
+    public string? E { get; init; }
 }

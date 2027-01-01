@@ -47,23 +47,26 @@ public class SyncTests : PartnerAlertsControllerTestsBase
             Category = DeviceEvent.EventCategory.ProtectionReduced,
             Detail = DeviceEvent.EventDetail.WebFilter,
             OccurredAt = Now,
+            UtcOffsetMinutes = 330,
+            NotifiedAt = Now,
             CreatedAt = Now
         }]);
     }
 
     [Fact]
-    public async Task Sync_WhenEventEmailFails_SendsItNextTime()
+    public async Task Sync_WhenEventEmailFails_SendsItAtTheNextCheckIn()
     {
         await SetUpConfirmedPartner();
         _mailProxy.IsDown = true;
         await Assert.ThrowsAsync<HttpRequestException>(() => Sync(Default(events: Event())));
-        _deviceEventsRepository.Events.Should().BeEmpty();
+        _deviceEventsRepository.Events.Should().ContainSingle().Which.NotifiedAt.Should().BeNull();
 
         _mailProxy.IsDown = false;
-        await Sync(Default(events: Event()));
+        await Sync();
+        await Sync();
 
         _mailProxy.Sent.Should().ContainSingle();
-        _deviceEventsRepository.Events.Should().ContainSingle();
+        _deviceEventsRepository.Events.Should().ContainSingle().Which.NotifiedAt.Should().Be(Now);
     }
 
     [Fact]

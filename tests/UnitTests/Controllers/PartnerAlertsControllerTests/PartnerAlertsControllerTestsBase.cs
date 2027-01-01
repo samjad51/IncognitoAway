@@ -22,8 +22,6 @@ namespace KeepItBlocked.UnitTests.Controllers.PartnerAlertsControllerTests;
 
 public abstract class PartnerAlertsControllerTestsBase
 {
-    protected const string DeviceTokenIssuer = "https://issuer.example.com";
-
     protected readonly DevicesController _devicesController;
     protected readonly PartnerAlertsController _controller;
     protected readonly Device _device;
@@ -40,10 +38,9 @@ public abstract class PartnerAlertsControllerTestsBase
     {
         _deviceEventsRepository = new InMemoryDeviceEventsRepository(_timeProvider);
         var webClientOptions = Options.Create(new WebClientOptions { BaseUrl = "https://example.test" });
-        var deviceTokenOptions = Options.Create(new DeviceTokenOptions { Issuer = DeviceTokenIssuer, SigningKey = new string('k', 32) });
-        var accessTokensService = new AccessTokensService(deviceTokenOptions, _timeProvider);
+        var accessTokensService = new AccessTokensService(TokenSigningOptionsFixtures.Default(), _timeProvider);
         var service = new PartnerAlertsService(
-            _devicesRepository, _devicesRepository, _rateLimitsRepository, accessTokensService, _mailProxy,
+            _devicesRepository, _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, accessTokensService, _mailProxy,
             webClientOptions, _timeProvider);
 
         var devicesService = new DevicesService(
@@ -53,7 +50,7 @@ public abstract class PartnerAlertsControllerTestsBase
         _controller = new PartnerAlertsController(_requestContext, service);
 
         UninstalledDevicesService = new UninstalledDevicesService(
-            _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, _silenceChecksRepository, accessTokensService, _mailProxy,
+            _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, _silenceChecksRepository, service, accessTokensService, _mailProxy,
             Options.Create(new PartnerAlertsOptions()), webClientOptions, _timeProvider, NullLogger<UninstalledDevicesService>.Instance);
 
         _device = new Device { Id = "device-1", LastSeenAt = _timeProvider.Now };

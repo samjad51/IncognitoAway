@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace KeepItBlocked.Dtos.PartnerAlerts;
 
-/// <summary>What the link in a partner's emails is for.</summary>
 public class PartnerInvitationResponse
 {
     /// <summary>The device user's name.</summary>

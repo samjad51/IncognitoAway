@@ -12,6 +12,7 @@ import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.interfaces.ECPublicKey
+import java.security.interfaces.RSAPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 
@@ -29,7 +30,7 @@ class PartnerTokenTest {
     private fun encode(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     private fun fixed(n: BigInteger) = n.toByteArray().let { b -> ByteArray(32).also { val s = b.takeLast(32); s.toByteArray().copyInto(it, 32 - s.size) } }
     private fun publicKey(pair: KeyPair, kid: String) =
-        (pair.public as ECPublicKey).w.let { UnlockKey(kid, encode(fixed(it.affineX)), encode(fixed(it.affineY))) }
+        (pair.public as ECPublicKey).w.let { UnlockKey.Ec(kid, encode(fixed(it.affineX)), encode(fixed(it.affineY))) }
 
     private fun claims(iss: String = "https://api.prod.keepitblocked.com", aud: String = "incognito-away-unlock", exp: Long = now / 1000 + 86400) =
         """{"accountability-partner":"$email","iss":"$iss","aud":"$aud","iat":${now / 1000},"exp":$exp}"""
@@ -44,13 +45,13 @@ class PartnerTokenTest {
     }
 
     private fun check(token: String = this.token, partner: String = email, at: Long = now, keys: List<UnlockKey> = this.keys) =
-        PartnerToken.check(token, partner, at, keys)
+        PartnerToken.check(token, partner, at, keys, issuer = "https://api.prod.keepitblocked.com")
 
     /** Made by the API's UnlockCodesService.cs with a throwaway key. Fails if the two stop agreeing. */
     @Test
     fun acceptsACodeFromTheApi() {
         val code = "eyJhbGciOiJFUzI1NiIsImtpZCI6InRlc3QiLCJ0eXAiOiJKV1QifQ.eyJhdWQiOiJpbmNvZ25pdG8tYXdheS11bmxvY2siLCJpc3MiOiJodHRwczovL2FwaS5wcm9kLmtlZXBpdGJsb2NrZWQuY29tIiwiZXhwIjoxNzk4ODgyMjAwLCJpYXQiOjE3OTg3OTU4MDAsImFjY291bnRhYmlsaXR5LXBhcnRuZXIiOiJhQGV4YW1wbGUuY29tIn0.c50JbB9y-jJXB-gbrMcqlSa6CATPbItG0nB_5h4u6ThmXxkPH-4xlLyFmBr4Mrkwk2qk70zALsRBy3S1_PiC5g"
-        val keys = listOf(UnlockKey(
+        val keys = listOf(UnlockKey.Ec(
             kid = "test",
             x = "DuZlsWZKQgGaU_-6eb3YSgZuOTEJYCc47EpCVvb4Ico",
             y = "nL89uIcskNFol3xqWWLUOS_wwiZDlB25S8yFpy67a1E"
@@ -59,6 +60,42 @@ class PartnerTokenTest {
         assertTrue(PartnerToken.matches(code))
         assertEquals(Result.Valid, check(code, partner = "a@example.com", at = requested, keys = keys))
         assertEquals(Result.Expired, check(code, partner = "a@example.com", at = requested + 24 * 60 * 60 * 1000, keys = keys))
+    }
+
+    private fun rsaKeyPair(bits: Int = 2048): KeyPair = KeyPairGenerator.getInstance("RSA").run { initialize(bits); generateKeyPair() }
+
+    private fun rsaPublicKey(pair: KeyPair, kid: String) =
+        (pair.public as RSAPublicKey).let { UnlockKey.Rsa(kid, encode(it.modulus.toByteArray()), encode(it.publicExponent.toByteArray())) }
+
+    private fun signRsa(pair: KeyPair, alg: String = "RS256", kid: String = "r1"): String {
+        val body = encode("""{"alg":"$alg","typ":"JWT","kid":"$kid"}""".toByteArray()) + "." + encode(claims.toByteArray())
+        return body + "." + encode(Signature.getInstance("SHA256withRSA").run { initSign(pair.private); update(body.toByteArray()); sign() })
+    }
+
+    @Test
+    fun acceptsRsaKeys() {
+        val rsa = rsaKeyPair()
+        val both = keys + rsaPublicKey(rsa, "r1")
+        assertTrue(PartnerToken.matches(signRsa(rsa)))
+        assertEquals(Result.Valid, check(signRsa(rsa), keys = both))
+        assertEquals(Result.Valid, check(keys = both))
+        assertEquals(Result.Invalid, check(signRsa(rsaKeyPair()), keys = both))
+    }
+
+    @Test
+    fun theKeyDecidesTheAlgorithm() {
+        val rsa = rsaKeyPair()
+        val both = keys + rsaPublicKey(rsa, "r1")
+        listOf("ES256", "HS256", "none").forEach { assertEquals(it, Result.Invalid, check(signRsa(rsa, alg = it), keys = both)) }
+        assertEquals(Result.Invalid, check(signRsa(rsa, kid = "k1"), keys = both))
+        assertEquals(Result.Invalid, check(sign(claims, alg = "RS256"), keys = both))
+        assertEquals(Result.Invalid, check(sign(claims, kid = "r1"), keys = both))
+    }
+
+    @Test
+    fun rejectsShortRsaKeys() {
+        val short = rsaKeyPair(bits = 1024)
+        assertEquals(Result.Invalid, check(signRsa(short), keys = listOf(rsaPublicKey(short, "r1"))))
     }
 
     @Test

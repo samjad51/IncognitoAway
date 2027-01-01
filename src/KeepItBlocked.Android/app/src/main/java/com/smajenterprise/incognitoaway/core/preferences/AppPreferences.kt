@@ -288,7 +288,7 @@ class AppPreferences(private val context: Context) {
 
     /**
      * Whether [accountabilityPartner] is emailed alerts. On for partners who were added before this could be chosen.
-     * Change it with PartnerAlerts.setEmailAlerts, so the API knows.
+     * Change it with PartnerAlerts.turnOnEmailAlerts and turnOffEmailAlerts, so the API knows.
      */
     var partnerAlertsEnabled: Boolean
         get() = preferences.getBoolean("partnerAlertsEnabled", accountabilityPartner.isNotEmpty())

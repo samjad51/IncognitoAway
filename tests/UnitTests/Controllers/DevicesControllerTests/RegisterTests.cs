@@ -21,10 +21,10 @@ public class RegisterTests : PartnerAlertsControllerTestsBase
         var response = await _devicesController.Register();
 
         var token = new JsonWebToken(response.Token);
-        token.Alg.Should().Be("HS256");
+        token.Alg.Should().Be("ES256");
         var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(Base64UrlEncoder.Decode(token.EncodedPayload))!;
         payload.Keys.Should().BeEquivalentTo("sub", "iss", "aud", "iat");
-        token.Issuer.Should().Be(DeviceTokenIssuer);
+        token.Issuer.Should().Be(TokenSigningOptionsFixtures.Issuer);
         token.Audiences.Should().Equal("keep-it-blocked-device");
         token.IssuedAt.Should().Be(SyncDeviceRequestFixtures.Now.UtcDateTime);
 

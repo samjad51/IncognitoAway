@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using KeepItBlocked.Api.Configuration.Options;
@@ -20,6 +19,7 @@ public class PartnerAlertsService
 
     private readonly IDevicesRepository _devicesRepository;
     private readonly IPartnersRepository _partnersRepository;
+    private readonly IDeviceEventsRepository _deviceEventsRepository;
     private readonly IRateLimitsRepository _rateLimitsRepository;
     private readonly AccessTokensService _accessTokensService;
     private readonly IMailProxy _mailProxy;
@@ -29,6 +29,7 @@ public class PartnerAlertsService
     public PartnerAlertsService(
         IDevicesRepository devicesRepository,
         IPartnersRepository partnersRepository,
+        IDeviceEventsRepository deviceEventsRepository,
         IRateLimitsRepository rateLimitsRepository,
         AccessTokensService accessTokensService,
         IMailProxy mailProxy,
@@ -37,6 +38,7 @@ public class PartnerAlertsService
     {
         _devicesRepository = devicesRepository;
         _partnersRepository = partnersRepository;
+        _deviceEventsRepository = deviceEventsRepository;
         _rateLimitsRepository = rateLimitsRepository;
         _accessTokensService = accessTokensService;
         _mailProxy = mailProxy;
@@ -44,25 +46,26 @@ public class PartnerAlertsService
         _timeProvider = timeProvider;
     }
 
-    /// <summary>Emails the partner what happened, if they've accepted.</summary>
-    public async Task NotifyEvents(Device device, IReadOnlyCollection<DeviceEvent> events)
+    public async Task NotifyEvents(Device device)
     {
-        if (device.Partner?.Status != Partner.PartnerStatus.Confirmed)
+        if (device.Partner is not { Status: Partner.PartnerStatus.Confirmed, ConfirmedAt: { } confirmedAt })
         {
             return;
         }
 
-        var notifications = events.Select(x => x.ToPartnerNotification()).OfType<PartnerNotification>().ToList();
+        var unsent = await _deviceEventsRepository.GetUnsent(device.Id!, confirmedAt);
+        var events = unsent.Where(x => x.ToPartnerNotification() != null).ToList();
 
-        if (notifications.Count == 0)
+        if (events.Count == 0)
         {
             return;
         }
 
+        var notifications = events.Select(x => x.ToPartnerNotification()!);
         await _mailProxy.SendEmail(PartnerAlertEmails.Events(GetRecipient(device), notifications));
+        await _deviceEventsRepository.MarkAsSent(events);
     }
 
-    /// <summary>Tells the partner they won't get any more alerts. Only for those who accepted, because the others were never getting them.</summary>
     public async Task NotifyRemoved(Device device)
     {
         if (device.Partner?.Status == Partner.PartnerStatus.Confirmed)
@@ -71,7 +74,6 @@ public class PartnerAlertsService
         }
     }
 
-    /// <summary>Emails the partner their invitation, if it hasn't been sent.</summary>
     public async Task NotifyInvitation(Device device)
     {
         if (device.Partner is { Status: Partner.PartnerStatus.Pending, InvitationLastSentAt: null })
@@ -80,7 +82,6 @@ public class PartnerAlertsService
         }
     }
 
-    /// <summary>Emails the partner the invitation again. Does nothing if they've already answered.</summary>
     public async Task<ResendPartnerInvitationResponse> ResendPartnerInvitation(string deviceId)
     {
         var status = await _devicesRepository.WithLock(deviceId, async () =>
@@ -127,6 +128,11 @@ public class PartnerAlertsService
             if (device?.Partner?.Id != partnerId)
             {
                 throw new NotFoundException();
+            }
+
+            if (answer == PartnerAnswer.Confirmed && device.Partner.Status != Partner.PartnerStatus.Confirmed)
+            {
+                device.Partner.ConfirmedAt = _timeProvider.GetUtcNow();
             }
 
             device.Partner.Status = answer == PartnerAnswer.Confirmed ? Partner.PartnerStatus.Confirmed : Partner.PartnerStatus.Stopped;

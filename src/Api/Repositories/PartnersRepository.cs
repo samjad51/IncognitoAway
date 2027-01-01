@@ -9,7 +9,6 @@ namespace KeepItBlocked.Api.Repositories;
 /// <summary>To change a device's partner, lock the device first with <see cref="IDevicesRepository.WithLock{T}"/>.</summary>
 public interface IPartnersRepository
 {
-    /// <summary>The partner and their device, for reading only.</summary>
     Task<Partner?> GetById(string id);
 
     Task<Partner> Create(Partner record);

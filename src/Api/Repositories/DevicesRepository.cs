@@ -13,11 +13,10 @@ public interface IDevicesRepository
 {
     /// <summary>
     /// Runs <paramref name="action"/> while no other request can work on the same device. If the action throws, what it
-    /// had already saved is kept, because the emails that go with it have been sent.
+    /// had already saved is kept.
     /// </summary>
     Task<T> WithLock<T>(string id, Func<Task<T>> action);
 
-    /// <summary>The device and its partner.</summary>
     Task<Device?> GetById(string id);
 
     /// <summary>
@@ -47,7 +46,7 @@ public class DevicesRepository : IDevicesRepository
         _applicationDbContext.ChangeTracker.Clear();
         await using var transaction = await _applicationDbContext.Database.BeginTransactionAsync();
 
-        // Released when the transaction ends, so it also works through a transaction-mode connection pooler.
+        // Released when the transaction ends, so it works through a transaction-mode connection pooler.
         await _applicationDbContext.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({id}, 0))");
 

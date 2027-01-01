@@ -46,7 +46,13 @@ adb shell am start -n com.smajenterprise.incognitoaway.direct/com.smajenterprise
 
 ### Accountability partner alerts
 
-Debug builds use the API on your computer, at `http://localhost:5080`. Start it as described in `src/Api/README.md`, run the website with `npm run dev` in `src/Client`, then run `adb reverse tcp:5080 tcp:5080`. Emails appear at http://localhost:8026. Release builds use `API_BASE_URL` in `app/build.gradle`.
+Debug builds use the API on your computer, at `http://localhost:5080`. Start it as described in `src/Api/README.md`, run the website with `npm run dev` in `src/Client`, then run `adb reverse tcp:5080 tcp:5080`. Emails appear at http://localhost:8025. Release builds use `API_BASE_URL` in `app/build.gradle`.
+
+Release builds also need the production API's key, which is `/keep-it-blocked/x-api-key` in its SSM. Add it to `~/.gradle/gradle.properties`, outside the repo:
+
+```properties
+keepItBlockedApiKey=<key>
+```
 
 APKs are written to `app/build/outputs/apk/<flavour>/<build type>/` and bundles to `app/build/outputs/bundle/<variant>/`.
 

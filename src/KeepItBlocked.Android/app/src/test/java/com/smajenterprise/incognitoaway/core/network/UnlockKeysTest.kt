@@ -9,7 +9,11 @@ class UnlockKeysTest {
 
     @Test
     fun websiteKeysReplaceTheBuiltInOne() {
-        assertEquals(listOf(UnlockKey("new", "xx", "yy")), UnlockKeys.current { """{"keys":[$key,{"kty":"RSA","kid":"r"}]}""" })
+        val rsa = """{"kty":"RSA","n":"nn","e":"AQAB","kid":"r","alg":"RS256","use":"sig"}"""
+        assertEquals(
+            listOf(UnlockKey.Ec("new", "xx", "yy"), UnlockKey.Rsa("r", "nn", "AQAB")),
+            UnlockKeys.current { """{"keys":[$key,{"kty":"OKP","kid":"o"},$rsa]}""" }
+        )
         assertEquals(emptyList<UnlockKey>(), UnlockKeys.current { """{"keys":[]}""" })
     }
 

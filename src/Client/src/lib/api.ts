@@ -42,7 +42,9 @@ function isUnknownLink(error: unknown) {
 async function call(path: string, { method = "GET", token, body }: { method?: string; token?: string; body?: object }) {
   const baseUrl = process.env.API_BASE_URL;
   if (!baseUrl) throw new Error("API_BASE_URL isn't set");
-  const headers = new Headers();
+  const apiKey = process.env.API_KEY;
+  if (!apiKey) throw new Error("API_KEY isn't set");
+  const headers = new Headers({ "X-API-Key": apiKey });
   if (token) headers.set("Authorization", `Bearer ${encodeURIComponent(token)}`);
   if (body) headers.set("Content-Type", "application/json");
   const response = await fetch(`${baseUrl}${path}`, {

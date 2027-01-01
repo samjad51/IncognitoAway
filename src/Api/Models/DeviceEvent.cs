@@ -14,6 +14,11 @@ public class DeviceEvent
     public Device? Device { get; set; }
 
     public DateTimeOffset OccurredAt { get; set; }
+
+    public int UtcOffsetMinutes { get; set; }
+
+    public DateTimeOffset? NotifiedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public enum EventCategory

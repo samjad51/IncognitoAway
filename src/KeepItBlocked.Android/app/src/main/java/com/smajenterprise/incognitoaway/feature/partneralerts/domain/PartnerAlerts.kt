@@ -58,7 +58,7 @@ object PartnerAlerts {
     }
 
     /**
-     * Saves a new partner, or none if [email] is empty. A first partner isn't emailed alerts until [setEmailAlerts]. If
+     * Saves a new partner, or none if [email] is empty. A first partner isn't emailed alerts until [turnOnEmailAlerts]. If
      * alerts are already on, the API tells the old partner, and asks the new one to accept.
      */
     fun setPartner(context: Context, email: String) {
@@ -73,10 +73,42 @@ object PartnerAlerts {
     }
 
     /**
-     * Starts or stops emailing alerts to the partner, who can still be sent unlock codes. When stopped, the API forgets
-     * the partner, and tells them if they had accepted. When started again, it asks them to accept.
+     * Invites the partner to get email alerts, and turns them on once the API has accepted that. Blocks: call off the
+     * main thread. If it throws, like [PartnerAlertsApi], alerts are still off.
+     *
+     * @param name the name of the person who uses the phone.
      */
-    fun setEmailAlerts(context: Context, on: Boolean) {
+    fun turnOnEmailAlerts(context: Context, name: String) {
+        val prefs = AppPreferences(context.applicationContext)
+        val email = prefs.accountabilityPartner
+        val status = try {
+            invite(prefs, email, name)
+        } catch (e: Exception) {
+            PartnerSyncWorker.runSoon(context) // removes the partner from the API, in case only its answer was lost
+            throw e
+        }
+        prefs.partnerUserName = name
+        setEmailAlerts(context, true)
+        saveStatus(context, status)
+    }
+
+    private fun invite(prefs: AppPreferences, email: String, name: String): PartnerStatus? {
+        val token = deviceToken(prefs)
+        return try {
+            savePartner(prefs, token, email, name)
+        } catch (e: PartnerAlertsApi.UnknownDevice) {
+            forgetDeviceToken(prefs, token)
+            savePartner(prefs, deviceToken(prefs), email, name)
+        }
+    }
+
+    /**
+     * Stops emailing alerts to the partner, who can still be sent unlock codes. The API forgets the partner, and tells
+     * them if they had accepted.
+     */
+    fun turnOffEmailAlerts(context: Context) = setEmailAlerts(context, false)
+
+    private fun setEmailAlerts(context: Context, on: Boolean) {
         val prefs = AppPreferences(context.applicationContext)
         prefs.partnerAlertsEnabled = on
         prefs.partnerStatus = ""
@@ -122,9 +154,10 @@ object PartnerAlerts {
         prefs.partnerSaved == savedForm(prefs.alertsPartner, prefs.partnerUserName)
 
     /** Saves the current partner and name on the API. Sends waiting events first, so a partner being replaced hears about them. */
-    fun savePartner(prefs: AppPreferences, token: String): PartnerStatus? {
-        val email = prefs.alertsPartner
-        val name = prefs.partnerUserName
+    fun savePartner(prefs: AppPreferences, token: String): PartnerStatus? =
+        savePartner(prefs, token, prefs.alertsPartner, prefs.partnerUserName)
+
+    private fun savePartner(prefs: AppPreferences, token: String, email: String, name: String): PartnerStatus? {
         sendEvents(prefs, token)
         prefs.partnerOnWebsite = true // set first: if the answer is lost, the API may still have the partner
         return PartnerAlertsApi.setPartner(token, email, name).also { prefs.partnerSaved = savedForm(email, name) }

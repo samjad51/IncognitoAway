@@ -11,7 +11,7 @@ public static class UnlockCodeEmails
             "Someone who added your address in Keep It Blocked asked for a code that turns off protection on their phone.",
             "Talk to them first. If you agree, send them this code. It works for 24 hours.",
             Part.Code(code),
-            "If you don't agree, or don't know who asked, ignore this email. The code does nothing unless you share it."
+            Part.Note("If you don't agree, or don't know who asked, ignore this email. The code does nothing unless you share it.")
         ]);
     }
 }

@@ -22,7 +22,6 @@ public class PartnerAlertsController : ControllerBase
         _service = service;
     }
 
-    /// <summary>What a partner's link is for. The bearer token is the one in the link, which keeps it out of request logs.</summary>
     [HttpGet("invitation")]
     [Authorize(AuthenticationSchemes = AuthenticationSchemes.PartnerLink)]
     public async Task<PartnerInvitationResponse> GetInvitation()
@@ -30,7 +29,6 @@ public class PartnerAlertsController : ControllerBase
         return await _service.GetInvitation(_requestContext.PartnerId);
     }
 
-    /// <summary>The partner accepting or stopping alerts.</summary>
     [HttpPut("invitation")]
     [Authorize(AuthenticationSchemes = AuthenticationSchemes.PartnerLink)]
     public async Task<PartnerInvitationResponse> Respond([Required] RespondToInvitationRequest request)

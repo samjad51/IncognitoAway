@@ -1,5 +1,6 @@
 using System;
-using System.Linq;
+using System.Collections.Generic;
+using System.Net.Http;
 using System.Threading.Tasks;
 using FluentAssertions;
 using KeepItBlocked.Api.Configuration.Constants;
@@ -17,6 +18,7 @@ namespace KeepItBlocked.IntegrationTests.Admin;
 public class SupportTests
 {
     private const string PartnerEmailVariable = "SUPPORT_PARTNER_EMAIL";
+    private const string SigningKeysVariable = "SUPPORT_SIGNING_KEYS";
     private static readonly TimeSpan ValidFor = TimeSpan.FromDays(3);
 
     private readonly ITestOutputHelper _output;
@@ -39,29 +41,31 @@ public class SupportTests
 
         var code = UnlockCodesService.CreateCode(options, partnerEmail, now, ValidFor);
 
+        using var client = new HttpClient();
+        var publishedKeys = await client.GetStringAsync($"{options.Issuer}/jwks", TestContext.Current.CancellationToken);
         var result = await new JsonWebTokenHandler().ValidateTokenAsync(code, new TokenValidationParameters
         {
-            IssuerSigningKeys = UnlockPublicKeys.All.Select(x => new JsonWebKey { Kty = "EC", Crv = "P-256", Kid = x.Kid, X = x.X, Y = x.Y }),
+            IssuerSigningKeys = new JsonWebKeySet(publishedKeys).Keys,
             ValidIssuer = options.Issuer,
-            ValidAudience = UnlockCodesService.Audience
+            ValidAudience = TokenAudiences.UnlockCode
         });
-        result.IsValid.Should().BeTrue("the private key must match one in UnlockPublicKeys.cs, or devices reject the code");
+        result.IsValid.Should().BeTrue("the key must be one that the API publishes, or devices reject the code");
 
         _output.WriteLine($"Unlock code for {partnerEmail}, until {now + ValidFor:d MMM yyyy, h:mm tt} UTC:");
         _output.WriteLine(code);
     }
 
-    private static UnlockCodeOptions GetOptions()
+    private static TokenSigningOptions GetOptions()
     {
+        var keys = Environment.GetEnvironmentVariable(SigningKeysVariable);
+        keys.Should().NotBeNullOrEmpty($"{SigningKeysVariable} signs the code");
+
         var configuration = new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)
-            .AddJsonFile("appsettings.json")
-            .AddUserSecrets(typeof(UnlockCodesService).Assembly)
-            .AddEnvironmentVariables()
+            .AddJsonFile("appsettings.Aws.Production.json")
+            .AddInMemoryCollection([KeyValuePair.Create<string, string?>("tokenSigningOptions:signingKeys", keys)])
             .Build();
 
-        var options = configuration.GetSection("unlockCodeOptions").Get<UnlockCodeOptions>();
-        options?.PrivateKeyJwk.Should().NotBeNullOrEmpty("UnlockCodeOptions:PrivateKeyJwk signs the code");
-        return options!;
+        return configuration.GetSection("tokenSigningOptions").Get<TokenSigningOptions>()!;
     }
 }

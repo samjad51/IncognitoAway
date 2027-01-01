@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace KeepItBlocked.Api.Repositories.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20270101023950_UseEventEnums")]
-    partial class UseEventEnums
+    [Migration("20270101095312_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -72,12 +72,18 @@ namespace KeepItBlocked.Api.Repositories.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<DateTimeOffset?>("NotifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("UtcOffsetMinutes")
+                        .HasColumnType("integer");
+
                     b.HasKey("DeviceId", "Id");
 
-                    b.HasIndex("OccurredAt");
+                    b.HasIndex("CreatedAt");
 
                     b.HasIndex("DeviceId", "OccurredAt");
 
@@ -89,6 +95,9 @@ namespace KeepItBlocked.Api.Repositories.Migrations
                     b.Property<string>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");

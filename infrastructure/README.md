@@ -5,7 +5,7 @@ AWS CDK stacks in C#. Settings for each environment are in `Configuration.cs`.
 | Stack | Contains |
 |---|---|
 | `keep-it-blocked-shared-stack` | Docker image repository (ECR). Looks up the Route 53 zone |
-| `keep-it-blocked-api-stack` | API Gateway, the API function, the scheduled blocking status notifier function, certificate, DNS record, alarms |
+| `keep-it-blocked-api-stack` | HTTP API Gateway, the function that checks API keys, the API function, the scheduled blocking status notifier function, certificate, DNS record, alarms |
 
 Both functions run the image built from `src/Api/lambda.Dockerfile`. They aren't in a VPC, so there's no NAT gateway to pay
 for. The Postgres database is hosted separately and must accept connections from the internet, over TLS.
@@ -15,9 +15,11 @@ for. The Postgres database is hosted separately and must accept connections from
 Needs AWS CDK CLI 2.1152.0 or later: `npm install -g aws-cdk@latest`.
 
 ```bash
-# Dev: AWS_PROFILE=default, CDK_ENVIRONMENT=development. Prod: AWS_PROFILE=prod, CDK_ENVIRONMENT=production.
-export AWS_PROFILE=default AWS_REGION=eu-central-1 CDK_ENVIRONMENT=development
-export AWS_ACCOUNT_ID=<account id>
+# Dev
+export AWS_PROFILE=default AWS_REGION=us-east-2 CDK_ENVIRONMENT=development AWS_ACCOUNT_ID=$AWS_DEVIZOR_DEV_ACCOUNT_ID
+
+# Prod
+export AWS_PROFILE=prod AWS_REGION=us-east-2 CDK_ENVIRONMENT=production AWS_ACCOUNT_ID=$AWS_DEVIZOR_PROD_ACCOUNT_ID
 aws sso login --profile $AWS_PROFILE
 ```
 
@@ -32,25 +34,30 @@ aws sso login --profile $AWS_PROFILE
 aws ssm put-parameter --type SecureString --name "/keep-it-blocked/ConnectionStrings/Postgres" \
   --value "Host=<host>;Port=<port>;Database=<name>;Username=<user>;Password=<password>;SSL Mode=Require;Maximum Pool Size=5"
 
-# Signs device tokens. Don't change it later: see src/Api/README.md.
-aws ssm put-parameter --type SecureString --name "/keep-it-blocked/DeviceTokenOptions/SigningKey" --value "$(openssl rand -base64 48)"
+# signing-keys.json holds an array of private keys as JWKs. Delete the file afterwards. See "Signing keys" in src/Api/README.md.
+aws ssm put-parameter --type SecureString --name "/keep-it-blocked/TokenSigningOptions/SigningKeys" --value file://signing-keys.json
 
-# unlock-key.json holds the private key. Delete the file afterwards.
-aws ssm put-parameter --type SecureString --name "/keep-it-blocked/UnlockCodeOptions/PrivateKeyJwk" --value file://unlock-key.json
+# Every request needs this key in its X-API-Key header. Must be a String, because CloudFormation can't read a SecureString here.
+aws ssm put-parameter --type String --name "/keep-it-blocked/x-api-key" --value "$(openssl rand -hex 32)"
 ```
+
+Give the website the same key (`API_KEY`, see `src/Client/README.md`), and the Android app production's key (see
+`src/KeepItBlocked.Android/README.md`). Anyone can extract it from the app, so it only keeps out casual traffic and isn't a
+replacement for the bearer tokens. The API stack reads it when it's deployed, so run `cdk deploy` after changing it. Installed
+apps keep sending the old key until they're updated.
 
 ## Building an environment from scratch
 
 Run from `infrastructure`. The image has to be pushed before the API stack is created.
 
 ```bash
-cdk bootstrap aws://$AWS_ACCOUNT_ID/$AWS_REGION   # once for each account and region
+cdk bootstrap --context environment=$CDK_ENVIRONMENT
 cdk deploy keep-it-blocked-shared-stack --context environment=$CDK_ENVIRONMENT
 
-export IMAGE=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/keep-it-blocked-api-ecr-repository:latest
-aws ecr get-login-password | docker login --username AWS --password-stdin ${IMAGE%%/*}
-docker build --platform linux/arm64 --provenance=false -t $IMAGE -f ../src/Api/lambda.Dockerfile ..
-docker push $IMAGE
+aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+docker build --platform linux/arm64 --provenance=false -t keep-it-blocked-api:latest -f ../src/Api/lambda.Dockerfile ..
+docker tag keep-it-blocked-api:latest $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/keep-it-blocked-api-ecr-repository:latest
+docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/keep-it-blocked-api-ecr-repository:latest
 
 cdk deploy keep-it-blocked-api-stack --context environment=$CDK_ENVIRONMENT
 ```

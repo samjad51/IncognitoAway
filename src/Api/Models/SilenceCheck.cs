@@ -10,6 +10,6 @@ public class SilenceCheck
     public int Id { get; set; } = SingleId;
     public DateTimeOffset LastRunAt { get; set; }
 
-    /// <summary>When the checks started, or started again after a gap. Silence before this may have been our own downtime.</summary>
+    /// <summary>When the checks started, or started again after a gap.</summary>
     public DateTimeOffset RunningSince { get; set; }
 }

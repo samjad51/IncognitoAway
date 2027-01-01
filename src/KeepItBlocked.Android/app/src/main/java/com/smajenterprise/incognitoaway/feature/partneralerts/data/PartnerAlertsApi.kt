@@ -76,6 +76,7 @@ object PartnerAlertsApi {
             connection.connectTimeout = TIMEOUT_MS
             connection.readTimeout = TIMEOUT_MS
             connection.instanceFollowRedirects = false
+            connection.setRequestProperty("X-API-Key", BuildConfig.API_KEY)
             if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
             if (body != null) {
                 connection.doOutput = true

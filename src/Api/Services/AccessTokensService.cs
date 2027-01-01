@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using KeepItBlocked.Api.Configuration.Constants;
 using KeepItBlocked.Api.Configuration.Options;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -9,10 +10,10 @@ namespace KeepItBlocked.Api.Services;
 
 public class AccessTokensService
 {
-    private readonly IOptions<DeviceTokenOptions> _options;
+    private readonly IOptions<TokenSigningOptions> _options;
     private readonly TimeProvider _timeProvider;
 
-    public AccessTokensService(IOptions<DeviceTokenOptions> options, TimeProvider timeProvider)
+    public AccessTokensService(IOptions<TokenSigningOptions> options, TimeProvider timeProvider)
     {
         _options = options;
         _timeProvider = timeProvider;
@@ -20,12 +21,12 @@ public class AccessTokensService
 
     public string CreateDeviceToken(string deviceId)
     {
-        return Create(deviceId, DeviceTokenOptions.Audience);
+        return Create(deviceId, TokenAudiences.Device);
     }
 
     public string CreatePartnerLinkToken(string partnerId)
     {
-        return Create(partnerId, DeviceTokenOptions.PartnerLinkAudience);
+        return Create(partnerId, TokenAudiences.PartnerLink);
     }
 
     private string Create(string subject, string audience)
@@ -38,7 +39,7 @@ public class AccessTokensService
             Audience = audience,
             IssuedAt = _timeProvider.GetUtcNow().UtcDateTime,
             Claims = new Dictionary<string, object> { [JwtRegisteredClaimNames.Sub] = subject },
-            SigningCredentials = new SigningCredentials(_options.Value.GetSecurityKey(), SecurityAlgorithms.HmacSha256)
+            SigningCredentials = _options.Value.GetSigningCredentials()
         });
     }
 }

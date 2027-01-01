@@ -16,7 +16,6 @@ public record EnvironmentConfiguration
     /// <summary>The domain that emails are sent from. It must be verified in SES.</summary>
     public required string EmailDomain { get; init; }
 
-    /// <summary>Where CloudWatch alarms are sent.</summary>
     public required string CloudWatchAlarmEmail { get; init; }
 }
 

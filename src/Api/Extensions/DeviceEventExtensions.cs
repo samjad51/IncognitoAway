@@ -40,7 +40,8 @@ public static class DeviceEventExtensions
             Id = deviceEvent.Id.ToString(),
             Category = (EventCategory)deviceEvent.Category,
             Detail = (EventDetail)deviceEvent.Detail,
-            OccurredAt = deviceEvent.At
+            OccurredAt = deviceEvent.At,
+            UtcOffsetMinutes = (int)deviceEvent.At.Offset.TotalMinutes
         };
     }
 
@@ -48,7 +49,7 @@ public static class DeviceEventExtensions
     public static PartnerNotification? ToPartnerNotification(this DeviceEvent deviceEvent)
     {
         return deviceEvent.Detail is { } detail && Descriptions.TryGetValue((deviceEvent.Category, detail), out var description)
-            ? new PartnerNotification(description, deviceEvent.OccurredAt)
+            ? new PartnerNotification(description, deviceEvent.OccurredAt.ToOffset(TimeSpan.FromMinutes(deviceEvent.UtcOffsetMinutes)))
             : null;
     }
 }

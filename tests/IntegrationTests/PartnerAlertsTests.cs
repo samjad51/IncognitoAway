@@ -5,7 +5,6 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using FluentAssertions;
@@ -127,7 +126,7 @@ public class PartnerAlertsTests : IClassFixture<ApiFactory>
         var confirmedId = ids[(int)Partner.PartnerStatus.Confirmed];
 
         var before = await GetSilentIds();
-        await ReportSilence(lastSeenAt.AddHours(-1)); // an earlier silence
+        await ReportSilence(lastSeenAt.AddHours(-1));
         var afterEarlier = await GetSilentIds();
         await ReportSilence(lastSeenAt.AddHours(24));
         var afterCurrent = await GetSilentIds();
@@ -154,6 +153,47 @@ public class PartnerAlertsTests : IClassFixture<ApiFactory>
                     OccurredAt = occurredAt
                 }
             ]);
+        }
+    }
+
+    [Fact]
+    public async Task GetDeviceIdsWithUnsent_ReturnsDevicesWithEventsSinceTheirPartnerAccepted()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var devices = scope.ServiceProvider.GetRequiredService<IDevicesRepository>();
+        var partners = scope.ServiceProvider.GetRequiredService<IPartnersRepository>();
+        var events = scope.ServiceProvider.GetRequiredService<IDeviceEventsRepository>();
+        var now = DateTimeOffset.UtcNow;
+        var expected = await CreateDevice(Partner.PartnerStatus.Confirmed, now.AddMinutes(-1));
+        var acceptedLater = await CreateDevice(Partner.PartnerStatus.Confirmed, now.AddMinutes(5));
+        var stopped = await CreateDevice(Partner.PartnerStatus.Stopped, now.AddMinutes(-1));
+        var pending = await CreateDevice(Partner.PartnerStatus.Pending, null);
+
+        var before = await events.GetDeviceIdsWithUnsent();
+        var unsent = await events.GetUnsent(expected, now.AddMinutes(-1));
+        await events.MarkAsSent(unsent);
+        var after = await events.GetDeviceIdsWithUnsent();
+
+        before.Intersect([expected, acceptedLater, stopped, pending]).Should().Equal(expected);
+        unsent.Should().ContainSingle();
+        after.Should().NotContain(expected);
+
+        async Task<string> CreateDevice(Partner.PartnerStatus status, DateTimeOffset? confirmedAt)
+        {
+            var device = await devices.Create(new Device { LastSeenAt = now });
+            await partners.Create(new Partner { DeviceId = device.Id!, Email = _partnerEmail, Status = status, ConfirmedAt = confirmedAt });
+            await events.Create(
+            [
+                new DeviceEvent
+                {
+                    DeviceId = device.Id!,
+                    Id = Guid.NewGuid().ToString(),
+                    Category = DeviceEvent.EventCategory.ProtectionReduced,
+                    Detail = DeviceEvent.EventDetail.WebFilter,
+                    OccurredAt = now
+                }
+            ]);
+            return device.Id!;
         }
     }
 
@@ -242,14 +282,14 @@ public class PartnerAlertsTests : IClassFixture<ApiFactory>
     [InlineData("GET", "devices/partner")]
     public async Task Send_WhenDeviceTokenIsNotOurs_ReturnsUnauthorized(string method, string path)
     {
-        const string issuer = "https://api.prod.keepitblocked.com";
+        const string issuer = ApiFactory.Issuer;
         const string audience = "keep-it-blocked-device";
-        const string key = "local-only-device-token-signing-key";
+        var key = ApiFactory.SigningKey;
         string?[] tokens =
         [
             null,
             "not-a-jwt",
-            CreateToken(issuer, audience, "another-signing-key-of-enough-length"),
+            CreateToken(issuer, audience, ApiFactory.CreateKey()),
             CreateToken("https://example.com", audience, key),
             CreateToken(issuer, "incognito-away-unlock", key),
             CreateToken(issuer, audience, key) // for a device that doesn't exist
@@ -274,7 +314,8 @@ public class PartnerAlertsTests : IClassFixture<ApiFactory>
     {
         var body = await _client.GetStringAsync("jwks", TestContext.Current.CancellationToken);
 
-        body.Should().StartWith("""{"keys":[{"kid":"BUxn4YPKD23u5hw_","x":"Ff1vQ3""").And.Contain("\"kty\":\"EC\",\"crv\":\"P-256\"");
+        var key = ApiFactory.SigningKey;
+        body.Should().StartWith($$"""{"keys":[{"kid":"{{key.Kid}}","kty":"EC","alg":"ES256","use":"sig","crv":"P-256","x":"{{key.X}}","y":"{{key.Y}}"}""");
     }
 
     private async Task<string> Register()
@@ -285,15 +326,14 @@ public class PartnerAlertsTests : IClassFixture<ApiFactory>
         return body!.Token;
     }
 
-    private static string CreateToken(string issuer, string audience, string key)
+    private static string CreateToken(string issuer, string audience, JsonWebKey key)
     {
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             Issuer = issuer,
             Audience = audience,
             Claims = new Dictionary<string, object> { ["sub"] = Guid.NewGuid().ToString() },
-            SigningCredentials = new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256)
+            SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.EcdsaSha256)
         });
     }
 

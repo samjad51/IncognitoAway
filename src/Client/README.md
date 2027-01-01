@@ -28,4 +28,6 @@ unlock code pages. Start the API to use those two pages locally.
 
 `API_BASE_URL` is the API's address. `.env.development` sets it for `npm run dev`, and it must be set where the site is hosted.
 
+`API_KEY` must be set there too. It's the value of `/keep-it-blocked/x-api-key` in that environment's SSM. Any value works locally.
+
 Password recovery is still handled by smajenterprise.com.

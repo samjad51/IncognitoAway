@@ -1,18 +1,20 @@
 package com.smajenterprise.incognitoaway.feature.changelock.domain
 
+import com.smajenterprise.incognitoaway.BuildConfig
 import com.smajenterprise.incognitoaway.core.network.UnlockKey
 import org.json.JSONObject
 import java.math.BigInteger
 import java.security.KeyFactory
 import java.security.PublicKey
 import java.security.Signature
+import java.security.spec.RSAPublicKeySpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Locale
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
- * An unlock code from the API (JWT, ES256), sent to the user's accountability partner. Unlike a [DelayToken]
+ * An unlock code from the API (a JWT signed with ES256 or RS256), sent to the user's accountability partner. Unlike a [DelayToken]
  * it works straight away, because the partner decides whether to share it. The API's UnlockCodesService.cs creates them.
  */
 @OptIn(ExperimentalEncodingApi::class)
@@ -30,20 +32,21 @@ object PartnerToken {
     }
 
     /** Whether [token] says it's this kind of code. Doesn't check that it's real. */
-    fun matches(token: String): Boolean = json(clean(token).substringBefore('.'))?.optString("alg") == ALGORITHM
+    fun matches(token: String): Boolean = json(clean(token).substringBefore('.'))?.optString("alg") in ALGORITHMS
 
-    fun check(token: String, partnerEmail: String, now: Long, keys: List<UnlockKey>): Result {
+    /** [issuer] is the address of the API that the app uses. It must match tokenSigningOptions:issuer in the API's settings. */
+    fun check(token: String, partnerEmail: String, now: Long, keys: List<UnlockKey>, issuer: String = BuildConfig.API_BASE_URL): Result {
         val parts = clean(token).split(".")
         if (parts.size != 3) return Result.Invalid
         val header = json(parts[0]) ?: return Result.Invalid
-        // Never let the token choose how it's checked.
-        if (header.optString("alg") != ALGORITHM) return Result.Invalid
         val key = keys.firstOrNull { it.kid == header.optString("kid") } ?: return Result.Invalid
+        // The key decides how the token is checked, never the token.
+        if (header.optString("alg") != key.algorithm) return Result.Invalid
         val signature = decode(parts[2]) ?: return Result.Invalid
         if (!verify(key, "${parts[0]}.${parts[1]}".toByteArray(), signature)) return Result.Invalid
 
         val claims = json(parts[1]) ?: return Result.Invalid
-        if (claims.optString("iss") != ISSUER || claims.optString("aud") != AUDIENCE) return Result.Invalid
+        if (claims.optString("iss") != issuer || claims.optString("aud") != AUDIENCE) return Result.Invalid
         val expiry = claims.optLong("exp")
         if (expiry <= 0) return Result.Invalid
         if (partnerEmail.isEmpty()) return Result.NoPartner
@@ -56,22 +59,34 @@ object PartnerToken {
         input.trim().lowercase(Locale.ROOT).takeIf { it.length <= 254 && EMAIL.matches(it) }
 
     private fun verify(key: UnlockKey, data: ByteArray, signature: ByteArray): Boolean = runCatching {
-        Signature.getInstance("SHA256withECDSA").run {
-            initVerify(publicKey(key))
-            update(data)
-            verify(toDer(signature))
+        when (key) {
+            is UnlockKey.Ec -> verify("SHA256withECDSA", publicKey(key), data, toDer(signature))
+            is UnlockKey.Rsa -> verify("SHA256withRSA", publicKey(key), data, signature)
         }
     }.getOrDefault(false)
 
+    private fun verify(algorithm: String, key: PublicKey, data: ByteArray, signature: ByteArray): Boolean =
+        Signature.getInstance(algorithm).run {
+            initVerify(key)
+            update(data)
+            verify(signature)
+        }
+
+    private fun publicKey(key: UnlockKey.Rsa): PublicKey {
+        val modulus = BigInteger(1, requireNotNull(decode(key.n)))
+        require(modulus.bitLength() >= 2048)
+        return KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(modulus, BigInteger(1, requireNotNull(decode(key.e)))))
+    }
+
     /** ECPublicKeySpec would need the curve's parameters, which Android can only look up by name from version 8. */
-    private fun publicKey(key: UnlockKey): PublicKey {
+    private fun publicKey(key: UnlockKey.Ec): PublicKey {
         val x = requireNotNull(decode(key.x))
         val y = requireNotNull(decode(key.y))
         require(x.size == 32 && y.size == 32)
         return KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(P256_PREFIX + x + y))
     }
 
-    /** JWTs hold the signature's two numbers side by side. Java expects them as an ASN.1 sequence. */
+    /** JWTs hold an ES256 signature's two numbers side by side. Java expects them as an ASN.1 sequence. */
     private fun toDer(signature: ByteArray): ByteArray {
         require(signature.size == 64)
         val numbers = listOf(signature.copyOfRange(0, 32), signature.copyOfRange(32, 64)).map { BigInteger(1, it) }
@@ -87,8 +102,7 @@ object PartnerToken {
     private fun decode(text: String): ByteArray? =
         runCatching { Base64.UrlSafe.decode(text.padEnd((text.length + 3) / 4 * 4, '=')) }.getOrNull()
 
-    private const val ALGORITHM = "ES256"
-    private const val ISSUER = "https://api.prod.keepitblocked.com"
+    private val ALGORITHMS = setOf("ES256", "RS256")
     private const val AUDIENCE = "incognito-away-unlock"
     private const val PARTNER_CLAIM = "accountability-partner"
     private val EMAIL = Regex("""[^\s@"\\<>,;]+@[^\s@"\\<>,;]+\.[^\s@"\\<>,;]+""")

@@ -4,7 +4,7 @@ import { RequestForm } from "./RequestForm";
 
 export const metadata: Metadata = {
   title: "Request an unlock code",
-  description: "Send an Keep It Blocked unlock code to your accountability partner.",
+  description: "Send a Keep It Blocked unlock code to your accountability partner.",
   alternates: { canonical: "/request-unlock-code" },
 };
 

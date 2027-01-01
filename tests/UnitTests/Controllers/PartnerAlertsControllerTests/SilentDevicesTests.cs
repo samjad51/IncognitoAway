@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Net.Http;
 using System.Threading.Tasks;
 using FluentAssertions;
 using KeepItBlocked.Api.Models;
@@ -56,6 +57,22 @@ public class SilentDevicesTests : PartnerAlertsControllerTestsBase
         await UninstalledDevicesService.Check();
 
         _mailProxy.Sent.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Check_WhenAnEventEmailFailed_SendsItOnce()
+    {
+        await SetUpConfirmedPartner();
+        _mailProxy.IsDown = true;
+        var request = SyncDeviceRequestFixtures.Default(events: SyncDeviceRequestFixtures.Event(at: SyncDeviceRequestFixtures.Now.ToOffset(TimeSpan.FromHours(11))));
+        await Assert.ThrowsAsync<HttpRequestException>(() => Sync(request));
+        await UninstalledDevicesService.Check();
+
+        _mailProxy.IsDown = false;
+        await UninstalledDevicesService.Check();
+        await UninstalledDevicesService.Check();
+
+        _mailProxy.Sent.Should().ContainSingle().Which.Text.Should().Contain("- 1 Jan 2027, 8:30 PM: The web filter");
     }
 
     [Fact]

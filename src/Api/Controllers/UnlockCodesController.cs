@@ -17,7 +17,6 @@ public class UnlockCodesController : ControllerBase
         _service = service;
     }
 
-    /// <summary>Emails an unlock code to an accountability partner.</summary>
     [HttpPost]
     public async Task<AcceptedResult> Create([Required] CreateUnlockCodeRequest request)
     {

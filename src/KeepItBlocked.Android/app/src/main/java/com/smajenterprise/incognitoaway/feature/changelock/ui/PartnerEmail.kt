@@ -150,6 +150,8 @@ fun PartnerSheet(
  * Explains email alerts before they're turned on, and asks for the name of the person who uses the phone.
  *
  * @param justAdded the partner was only just saved, and this is being offered as the next step.
+ * @param sending the invitation is being sent.
+ * @param error why the last attempt failed, or null.
  */
 @Composable
 fun EmailAlertsSheet(
@@ -157,6 +159,8 @@ fun EmailAlertsSheet(
     currentName: String,
     setupFor: SetupFor,
     justAdded: Boolean,
+    sending: Boolean,
+    error: String?,
     onTurnOn: (name: String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -165,16 +169,17 @@ fun EmailAlertsSheet(
 
     fun save() {
         val normalised = PartnerAlerts.normaliseName(name)
-        if (normalised == null) nameError = USER_NAME_ERROR else onTurnOn(normalised)
+        if (normalised == null) nameError = USER_NAME_ERROR else if (!sending) onTurnOn(normalised)
     }
 
     AppSheet(
         title = if (justAdded) "Email them alerts too?" else "Turn on email alerts?",
-        confirmLabel = "Turn on",
+        confirmLabel = if (sending) "Sending invitation…" else "Turn on",
         onConfirm = ::save,
         onDismiss = onDismiss,
-        dismissLabel = if (justAdded) "Not now" else "Cancel",
-        confirmEnabled = name.isNotBlank()
+        dismissLabel = if (sending) null else if (justAdded) "Not now" else "Cancel",
+        confirmEnabled = name.isNotBlank() && !sending,
+        dismissible = !sending
     ) {
         Text(
             (if (justAdded) "$partner is saved, and can give you unlock codes.\n\n" else "") +
@@ -183,6 +188,7 @@ fun EmailAlertsSheet(
                     "They won't see which sites are visited or which apps are used.",
             style = MaterialTheme.typography.bodyMedium
         )
+        error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
         UserNameField(name, { name = it; nameError = null }, setupFor, nameError, onDone = ::save)
     }
 }

@@ -2,10 +2,8 @@ namespace KeepItBlocked.Dtos.PartnerAlerts;
 
 public enum PartnerAlertStatus
 {
-    /// <summary>The device has no accountability partner.</summary>
     None,
 
-    /// <summary>The partner hasn't answered yet.</summary>
     Pending,
     Confirmed,
 

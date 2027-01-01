@@ -23,6 +23,7 @@ public class UninstalledDevicesService
     private readonly IDeviceEventsRepository _deviceEventsRepository;
     private readonly IRateLimitsRepository _rateLimitsRepository;
     private readonly ISilenceChecksRepository _silenceChecksRepository;
+    private readonly PartnerAlertsService _partnerAlertsService;
     private readonly AccessTokensService _accessTokensService;
     private readonly IMailProxy _mailProxy;
     private readonly IOptions<PartnerAlertsOptions> _options;
@@ -35,6 +36,7 @@ public class UninstalledDevicesService
         IDeviceEventsRepository deviceEventsRepository,
         IRateLimitsRepository rateLimitsRepository,
         ISilenceChecksRepository silenceChecksRepository,
+        PartnerAlertsService partnerAlertsService,
         AccessTokensService accessTokensService,
         IMailProxy mailProxy,
         IOptions<PartnerAlertsOptions> options,
@@ -46,6 +48,7 @@ public class UninstalledDevicesService
         _deviceEventsRepository = deviceEventsRepository;
         _rateLimitsRepository = rateLimitsRepository;
         _silenceChecksRepository = silenceChecksRepository;
+        _partnerAlertsService = partnerAlertsService;
         _accessTokensService = accessTokensService;
         _mailProxy = mailProxy;
         _options = options;
@@ -55,8 +58,8 @@ public class UninstalledDevicesService
     }
 
     /// <summary>
-    /// Emails the partners of devices that have gone quiet, and deletes data that's too old to keep. After a gap
-    /// in the checks, devices get the full time to check in again, so our own downtime isn't reported as theirs.
+    /// Emails partners about events they weren't told about and devices that have gone quiet, and deletes data that's too
+    /// old to keep. After a gap in the checks, devices get the full time to check in again.
     /// </summary>
     public async Task Check()
     {
@@ -66,6 +69,8 @@ public class UninstalledDevicesService
 
         await _rateLimitsRepository.DeleteOlderThan(now - LongestRateLimitWindow);
         await _deviceEventsRepository.DeleteOlderThan(now - KeepEventsFor);
+
+        await SendUnsentEvents();
 
         if (now - runningSince < silence)
         {
@@ -82,10 +87,38 @@ public class UninstalledDevicesService
             }
             catch (Exception exception)
             {
-                // Tried again at the next check. One bad address mustn't stop the others.
                 _logger.LogError(exception, "Couldn't report a silent device");
             }
         }
+    }
+
+    private async Task SendUnsentEvents()
+    {
+        var deviceIds = await _deviceEventsRepository.GetDeviceIdsWithUnsent();
+
+        foreach (var deviceId in deviceIds)
+        {
+            try
+            {
+                await _devicesRepository.WithLock(deviceId, () => SendUnsentEvents(deviceId));
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception, "Couldn't email a device's events");
+            }
+        }
+    }
+
+    private async Task<Device?> SendUnsentEvents(string deviceId)
+    {
+        var device = await _devicesRepository.GetById(deviceId);
+
+        if (device != null)
+        {
+            await _partnerAlertsService.NotifyEvents(device);
+        }
+
+        return device;
     }
 
     private async Task<DateTimeOffset> RecordRun(DateTimeOffset now)
@@ -123,7 +156,8 @@ public class UninstalledDevicesService
                     DeviceId = device.Id!,
                     Id = Guid.NewGuid().ToString(),
                     Category = DeviceEvent.EventCategory.DeviceSilent,
-                    OccurredAt = now
+                    OccurredAt = now,
+                    NotifiedAt = now
                 }
             ]);
             return true;

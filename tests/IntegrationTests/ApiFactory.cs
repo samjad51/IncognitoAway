@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Net;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
@@ -12,8 +13,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Tokens;
 
 namespace KeepItBlocked.IntegrationTests;
 
@@ -23,13 +26,32 @@ namespace KeepItBlocked.IntegrationTests;
 /// </summary>
 public class ApiFactory : WebApplicationFactory<KeepItBlocked.Api.Controllers.PartnerAlertsController>
 {
+    private const string DatabaseName = "keepitblocked_tests";
+
+    public const string Issuer = "http://localhost:5080";
+
+    public static JsonWebKey SigningKey { get; } = CreateKey();
+
     public RecordingMailProxy Mail { get; } = new();
+
+    public static JsonWebKey CreateKey()
+    {
+        var key = new ECDsaSecurityKey(ECDsa.Create(ECCurve.NamedCurves.nistP256)) { KeyId = Guid.NewGuid().ToString() };
+        return JsonWebKeyConverter.ConvertFromECDsaSecurityKey(key);
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.UseSetting("ConnectionStrings:Postgres",
-            "Host=localhost;Port=5434;Database=keepitblocked_tests;Username=app;Password=P@ssw0rd01");
+        builder.UseSetting("aspireDashboard:otlpEndpoint", "");
+        // Added last, so that user secrets can't send the tests to another database.
+        builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Postgres"] = $"Host=localhost;Port=5434;Database={DatabaseName};Username=app;Password=P@ssw0rd01",
+            ["tokenSigningOptions:issuer"] = Issuer,
+            ["tokenSigningOptions:signingKeys"] =
+                $$"""[{"kty":"EC","crv":"P-256","kid":"{{SigningKey.Kid}}","x":"{{SigningKey.X}}","y":"{{SigningKey.Y}}","d":"{{SigningKey.D}}"}]"""
+        }));
         builder.ConfigureTestServices(services => services
             .AddSingleton<IMailProxy>(Mail)
             .AddSingleton<IStartupFilter, RandomIpAddressFilter>());
@@ -39,7 +61,15 @@ public class ApiFactory : WebApplicationFactory<KeepItBlocked.Api.Controllers.Pa
     {
         var host = base.CreateHost(builder);
         using var scope = host.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+        var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database;
+        var connection = database.GetDbConnection();
+
+        if (connection.Database != DatabaseName || !connection.DataSource.Contains("localhost"))
+        {
+            throw new InvalidOperationException("The integration tests can only use their own local database");
+        }
+
+        database.Migrate();
         return host;
     }
 

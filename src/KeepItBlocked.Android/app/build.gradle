@@ -20,9 +20,11 @@ android {
         debug {
             // The API on your computer: run `adb reverse tcp:5080 tcp:5080`.
             buildConfigField "String", "API_BASE_URL", '"http://localhost:5080"'
+            buildConfigField "String", "API_KEY", '"local"'
         }
         release {
             buildConfigField "String", "API_BASE_URL", '"https://api.prod.keepitblocked.com"'
+            buildConfigField "String", "API_KEY", "'y@AO4HS\$gYJ%rf9O'"
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

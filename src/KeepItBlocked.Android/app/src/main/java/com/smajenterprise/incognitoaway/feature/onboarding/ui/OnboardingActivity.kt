@@ -93,7 +93,7 @@ class OnboardingActivity : ScreenActivity() {
         else showMessage("To use the web filter, allow the VPN when Android asks")
     }
     private val alertPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { openHome() }
-    private val willAskForAlerts get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !HealthAlerts.canBeShown(this)
+    private val willAskForAlerts get() = prefConfig.protectionAlertsEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !HealthAlerts.canBeShown(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,6 +133,7 @@ class OnboardingActivity : ScreenActivity() {
         prefConfig.activityLoggingMode = if (recordActivity) ActivityLoggingMode.ALWAYS else ActivityLoggingMode.OFF
         // On your own phone, a tab that vanishes without a word looks like a fault.
         prefConfig.closedTabMessageEnabled = choice == SetupFor.SELF
+        prefConfig.protectionAlertsEnabled = choice == SetupFor.SELF
     }
 
     private fun finishOnboarding() {

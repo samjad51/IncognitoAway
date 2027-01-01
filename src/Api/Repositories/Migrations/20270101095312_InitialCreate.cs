@@ -1,5 +1,4 @@
-using System;
-using System.Collections.Generic;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -8,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace KeepItBlocked.Api.Repositories.Migrations
 {
     /// <inheritdoc />
-    public partial class AddDevicesEventsAndUsers : Migration
+    public partial class InitialCreate : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -38,6 +37,48 @@ namespace KeepItBlocked.Api.Repositories.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_AspNetUsers", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Devices",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "text", nullable: false),
+                    Name = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: true),
+                    LastSeenAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Devices", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "RateLimitUses",
+                columns: table => new
+                {
+                    Id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    Key = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    UsedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_RateLimitUses", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "SilenceChecks",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "integer", nullable: false),
+                    LastRunAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    RunningSince = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SilenceChecks", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -101,31 +142,17 @@ namespace KeepItBlocked.Api.Repositories.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.RenameTable(name: "Phones", newName: "Devices");
-            migrationBuilder.DropPrimaryKey(name: "PK_Phones", table: "Devices");
-            migrationBuilder.AddPrimaryKey(name: "PK_Devices", table: "Devices", column: "Id");
-            migrationBuilder.RenameIndex(name: "IX_Phones_LastSeenAt", newName: "IX_Devices_LastSeenAt", table: "Devices");
-            migrationBuilder.RenameIndex(name: "IX_Phones_LinkToken", newName: "IX_Devices_LinkToken", table: "Devices");
-            migrationBuilder.RenameIndex(name: "IX_Phones_TokenHash", newName: "IX_Devices_TokenHash", table: "Devices");
-            migrationBuilder.DropColumn(name: "SentEventIds", table: "Devices");
-            migrationBuilder.AddColumn<string>(name: "PartnerUserId", table: "Devices", type: "text", nullable: true);
-            migrationBuilder.AddForeignKey(
-                name: "FK_Devices_AspNetUsers_PartnerUserId",
-                table: "Devices",
-                column: "PartnerUserId",
-                principalTable: "AspNetUsers",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.SetNull);
-
             migrationBuilder.CreateTable(
                 name: "DeviceEvents",
                 columns: table => new
                 {
-                    DeviceId = table.Column<string>(type: "text", nullable: false),
                     Id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    Type = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
+                    DeviceId = table.Column<string>(type: "text", nullable: false),
+                    Category = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
                     Detail = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: true),
                     OccurredAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UtcOffsetMinutes = table.Column<int>(type: "integer", nullable: false),
+                    NotifiedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
@@ -133,6 +160,37 @@ namespace KeepItBlocked.Api.Repositories.Migrations
                     table.PrimaryKey("PK_DeviceEvents", x => new { x.DeviceId, x.Id });
                     table.ForeignKey(
                         name: "FK_DeviceEvents_Devices_DeviceId",
+                        column: x => x.DeviceId,
+                        principalTable: "Devices",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Partners",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "text", nullable: false),
+                    DeviceId = table.Column<string>(type: "text", nullable: false),
+                    Email = table.Column<string>(type: "character varying(254)", maxLength: 254, nullable: false),
+                    UserId = table.Column<string>(type: "text", nullable: true),
+                    Status = table.Column<string>(type: "text", nullable: false),
+                    InvitationLastSentAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ConfirmedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Partners", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Partners_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.SetNull);
+                    table.ForeignKey(
+                        name: "FK_Partners_Devices_DeviceId",
                         column: x => x.DeviceId,
                         principalTable: "Devices",
                         principalColumn: "Id",
@@ -161,20 +219,40 @@ namespace KeepItBlocked.Api.Repositories.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_DeviceEvents_CreatedAt",
+                table: "DeviceEvents",
+                column: "CreatedAt");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_DeviceEvents_DeviceId_OccurredAt",
                 table: "DeviceEvents",
                 columns: new[] { "DeviceId", "OccurredAt" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_DeviceEvents_OccurredAt",
-                table: "DeviceEvents",
-                column: "OccurredAt");
+                name: "IX_Devices_LastSeenAt",
+                table: "Devices",
+                column: "LastSeenAt");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Devices_PartnerUserId",
-                table: "Devices",
-                column: "PartnerUserId");
+                name: "IX_Partners_DeviceId",
+                table: "Partners",
+                column: "DeviceId",
+                unique: true);
 
+            migrationBuilder.CreateIndex(
+                name: "IX_Partners_UserId",
+                table: "Partners",
+                column: "UserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_RateLimitUses_Key_UsedAt",
+                table: "RateLimitUses",
+                columns: new[] { "Key", "UsedAt" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_RateLimitUses_UsedAt",
+                table: "RateLimitUses",
+                column: "UsedAt");
         }
 
         /// <inheritdoc />
@@ -192,20 +270,20 @@ namespace KeepItBlocked.Api.Repositories.Migrations
             migrationBuilder.DropTable(
                 name: "DeviceEvents");
 
-            migrationBuilder.DropForeignKey(name: "FK_Devices_AspNetUsers_PartnerUserId", table: "Devices");
-            migrationBuilder.DropIndex(name: "IX_Devices_PartnerUserId", table: "Devices");
-            migrationBuilder.DropColumn(name: "PartnerUserId", table: "Devices");
-            migrationBuilder.AddColumn<List<string>>(
-                name: "SentEventIds", table: "Devices", type: "text[]", nullable: false, defaultValueSql: "'{}'");
-            migrationBuilder.RenameIndex(name: "IX_Devices_LastSeenAt", newName: "IX_Phones_LastSeenAt", table: "Devices");
-            migrationBuilder.RenameIndex(name: "IX_Devices_LinkToken", newName: "IX_Phones_LinkToken", table: "Devices");
-            migrationBuilder.RenameIndex(name: "IX_Devices_TokenHash", newName: "IX_Phones_TokenHash", table: "Devices");
-            migrationBuilder.DropPrimaryKey(name: "PK_Devices", table: "Devices");
-            migrationBuilder.AddPrimaryKey(name: "PK_Phones", table: "Devices", column: "Id");
-            migrationBuilder.RenameTable(name: "Devices", newName: "Phones");
+            migrationBuilder.DropTable(
+                name: "Partners");
+
+            migrationBuilder.DropTable(
+                name: "RateLimitUses");
+
+            migrationBuilder.DropTable(
+                name: "SilenceChecks");
 
             migrationBuilder.DropTable(
                 name: "AspNetUsers");
+
+            migrationBuilder.DropTable(
+                name: "Devices");
         }
     }
 }

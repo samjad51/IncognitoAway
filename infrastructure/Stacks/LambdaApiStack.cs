@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Amazon.CDK;
-using Amazon.CDK.AWS.APIGateway;
+using Amazon.CDK.AWS.Apigatewayv2;
 using Amazon.CDK.AWS.CertificateManager;
 using Amazon.CDK.AWS.CloudWatch;
 using Amazon.CDK.AWS.CloudWatch.Actions;
@@ -10,20 +10,21 @@ using Amazon.CDK.AWS.IAM;
 using Amazon.CDK.AWS.Lambda;
 using Amazon.CDK.AWS.Logs;
 using Amazon.CDK.AWS.Route53;
+using Amazon.CDK.AWS.Route53.Targets;
 using Amazon.CDK.AWS.SNS;
 using Amazon.CDK.AWS.SNS.Subscriptions;
+using Amazon.CDK.AWS.SSM;
+using Amazon.CDK.AwsApigatewayv2Authorizers;
+using Amazon.CDK.AwsApigatewayv2Integrations;
 using Constructs;
 using KeepItBlocked.Infrastructure.Props;
-using ApiGatewayTarget = Amazon.CDK.AWS.Route53.Targets.ApiGateway;
-using StageOptions = Amazon.CDK.AWS.APIGateway.StageOptions;
 using LogGroupProps = Amazon.CDK.AWS.Logs.LogGroupProps;
 
 namespace KeepItBlocked.Infrastructure.Stacks;
 
 /// <summary>
 /// The API and the scheduled check for silent devices, as two Lambda functions that run the same Docker image.
-/// They aren't in a VPC, so they can reach the internet without a NAT gateway. The Postgres database is hosted elsewhere,
-/// and must accept connections from the internet.
+/// The Postgres database is hosted elsewhere, and must accept connections from the internet.
 /// </summary>
 public sealed class LambdaApiStack : Stack
 {
@@ -48,9 +49,6 @@ public sealed class LambdaApiStack : Stack
         CreateAlarms(api, blockingStatusNotifier);
     }
 
-    /// <param name="name">Added to the end of the function's name.</param>
-    /// <param name="description">What the function does.</param>
-    /// <param name="timeout">How long one run can take.</param>
     /// <param name="job">What the image runs instead of the API.</param>
     private DockerImageFunction CreateFunction(string name, string description, Duration timeout, string? job = null)
     {
@@ -120,41 +118,92 @@ public sealed class LambdaApiStack : Stack
             Validation = CertificateValidation.FromDns(_props.HostedZone)
         });
 
-        var restApi = new LambdaRestApi(this, ResourceName("rest-api"), new LambdaRestApiProps
+        var domainName = new DomainName(this, ResourceName("domain-name"), new DomainNameProps
         {
-            RestApiName = ResourceName("rest-api"),
-            Handler = target,
-            DisableExecuteApiEndpoint = true,
-            CloudWatchRole = true,
-            DomainName = new DomainNameOptions
-            {
-                DomainName = host,
-                Certificate = certificate
-            },
-            DeployOptions = new StageOptions
-            {
-                StageName = "prod",
-                TracingEnabled = true,
-                ThrottlingRateLimit = 50,
-                ThrottlingBurstLimit = 100,
-                AccessLogDestination = new LogGroupLogDestination(new LogGroup(this, ResourceName("access-logs"), new LogGroupProps
-                {
-                    LogGroupName = ResourceName("access-logs"),
-                    Retention = RetentionDays.ONE_MONTH,
-                    RemovalPolicy = RemovalPolicy.DESTROY
-                })),
-                AccessLogFormat = AccessLogFormat.JsonWithStandardFields()
-            }
+            DomainName = host,
+            Certificate = certificate
         });
+
+        var httpApi = new HttpApi(this, ResourceName("http-api"), new HttpApiProps
+        {
+            ApiName = ResourceName("http-api"),
+            DefaultIntegration = new HttpLambdaIntegration(ResourceName("lambda-integration"), target),
+            DefaultAuthorizer = CreateApiKeyAuthorizer(),
+            DisableExecuteApiEndpoint = true,
+            CreateDefaultStage = false
+        });
+
+        var stage = new HttpStage(this, ResourceName("default-stage"), new HttpStageProps
+        {
+            HttpApi = httpApi,
+            StageName = "$default",
+            AutoDeploy = true,
+            DomainMapping = new DomainMappingOptions { DomainName = domainName },
+            Throttle = new ThrottleSettings { RateLimit = 50, BurstLimit = 100 }
+        });
+
+        var accessLogs = new LogGroup(this, ResourceName("access-logs"), new LogGroupProps
+        {
+            LogGroupName = ResourceName("access-logs"),
+            Retention = RetentionDays.ONE_MONTH,
+            RemovalPolicy = RemovalPolicy.DESTROY
+        });
+
+        ((CfnStage)stage.Node.DefaultChild!).AccessLogSettings = new CfnStage.AccessLogSettingsProperty
+        {
+            DestinationArn = accessLogs.LogGroupArn,
+            Format = """{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","path":"$context.path","status":"$context.status","protocol":"$context.protocol","responseLength":"$context.responseLength","integrationError":"$context.integrationErrorMessage","authorizerError":"$context.authorizer.error"}"""
+        };
 
         _ = new ARecord(this, ResourceName("a-record"), new ARecordProps
         {
             Zone = _props.HostedZone,
             RecordName = host,
-            Target = RecordTarget.FromAlias(new ApiGatewayTarget(restApi))
+            Target = RecordTarget.FromAlias(new ApiGatewayv2DomainProperties(
+                domainName.RegionalDomainName,
+                domainName.RegionalHostedZoneId))
         });
 
         _ = new CfnOutput(this, "ApiUrl", new CfnOutputProps { Value = $"https://{host}" });
+    }
+
+    /// <summary>
+    /// Only lets requests through if their X-API-Key header matches the /keep-it-blocked/x-api-key parameter, which is read
+    /// when the stack is deployed. API Gateway answers 401 if the header is missing and 403 if it's wrong.
+    /// </summary>
+    private HttpLambdaAuthorizer CreateApiKeyAuthorizer()
+    {
+        var apiKey = StringParameter.FromStringParameterName(this, ResourceName("x-api-key-param"), $"/{Constants.AppName}/x-api-key");
+
+        var function = new Function(this, ResourceName("api-key-authorizer-lambda"), new FunctionProps
+        {
+            FunctionName = ResourceName("api-key-authorizer-lambda"),
+            Description = "Checks the X-API-Key header of requests to the Keep It Blocked API",
+            Runtime = Runtime.NODEJS_24_X,
+            Architecture = Architecture.ARM_64,
+            Handler = "index.handler",
+            Code = Code.FromInline(
+                """
+                exports.handler = async (event) => ({
+                    isAuthorized: event.headers?.['x-api-key'] === process.env.API_KEY,
+                });
+                """),
+            Timeout = Duration.Seconds(5),
+            Environment = new Dictionary<string, string> { ["API_KEY"] = apiKey.StringValue },
+            LogGroup = new LogGroup(this, ResourceName("api-key-authorizer-lambda-log-group"), new LogGroupProps
+            {
+                LogGroupName = ResourceName("api-key-authorizer-lambda-log-group"),
+                Retention = RetentionDays.ONE_MONTH,
+                RemovalPolicy = RemovalPolicy.DESTROY
+            })
+        });
+
+        return new HttpLambdaAuthorizer(ResourceName("api-key-authorizer"), function, new HttpLambdaAuthorizerProps
+        {
+            AuthorizerName = ResourceName("api-key-authorizer"),
+            ResponseTypes = [HttpLambdaResponseType.SIMPLE],
+            IdentitySource = ["$request.header.X-API-Key"]
+        });
     }
 
     private void CreateAlarms(IFunction api, IFunction blockingStatusNotifier)
@@ -172,7 +221,6 @@ public sealed class LambdaApiStack : Stack
         AddAlarm("blocking-status-notifier-failed-alarm", "The check for silent devices failed or timed out", topic,
             blockingStatusNotifier.MetricErrors(new MetricOptions { Period = Duration.Minutes(15) }));
 
-        // Without checks, partners aren't told when the app is uninstalled.
         var notRunning = new Alarm(this, ResourceName("blocking-status-notifier-not-running-alarm"), new AlarmProps
         {
             AlarmName = ResourceName("blocking-status-notifier-not-running-alarm"),
@@ -201,7 +249,6 @@ public sealed class LambdaApiStack : Stack
         alarm.AddAlarmAction(new SnsAction(topic));
     }
 
-    /// <summary>Counts errors in the function's JSON console logs.</summary>
     private Metric ErrorLogMetric(string name, IFunction function)
     {
         var filter = new MetricFilter(this, ResourceName($"{name}-filter"), new MetricFilterProps
