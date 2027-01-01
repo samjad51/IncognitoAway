@@ -429,7 +429,7 @@ class BlockedAppsActivity : ScreenActivity() {
             ) {
                 HeroButton("Turn back on") { showAccessDialog = true }
                 HeroButton("Leave off", secondary = true) {
-                    gate.weaken("Leave app blocking off?", "Your blocked apps can be opened. Your list of apps is kept.", "Leave off", PartnerEvent.APP_BLOCKING_REDUCED, ::leaveOff)
+                    gate.weaken("Leave app blocking off?", "Your blocked apps can be opened. Your list of apps is kept.", "Leave off", PartnerEvent.APP_BLOCKING_LEFT_OFF, ::leaveOff)
                 }
             }
             AppBlockingStatus.OFF -> StatusHero(
@@ -475,7 +475,7 @@ class BlockedAppsActivity : ScreenActivity() {
             title = "Unblock ${entry.title}?",
             message = "${entry.title} can be opened again.",
             confirmLabel = "Unblock",
-            event = PartnerEvent.APP_BLOCKING_REDUCED,
+            event = PartnerEvent.APP_UNBLOCKED,
             destructive = true,
             onApproved = { toUnblock = null; unblock(entry) },
             onDismiss = { toUnblock = null }

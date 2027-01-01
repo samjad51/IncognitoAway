@@ -185,7 +185,8 @@ export const FAQ: FaqGroup[] = [
             </p>
             <p>
               If you turn on email alerts for your accountability partner, the app sends us their email, the name of the person who uses the phone, and when protection stops or is
-              turned off, so we can email them. Alerts are off unless you turn them on in Settings. We keep a record of when that happens for 90 days. The app never sends the sites you visit or the apps you use.
+              turned off, so we can email them. Alerts are off unless you turn them on in Settings. We&rsquo;re told which setting was changed, such
+              as SafeSearch, the filter type, or pictures and videos on Reddit, but never names the sites or apps you&rsquo;ve chosen to block. We keep a record of this for 90 days. The app never sends the sites you visit or the apps you use.
             </p>
             <p>The <Link href="/privacy">privacy policy</Link> has the details.</p>
           </>
@@ -244,6 +245,10 @@ export const FAQ: FaqGroup[] = [
             <p>
               A phone that&rsquo;s switched off or offline for a day can&rsquo;t check in either, so that last email doesn&rsquo;t
               always mean something is wrong.
+            </p>
+            <p>
+              The email says which setting was changed, such as SafeSearch, the filter type, or pictures and videos on Reddit. If you
+              unblock a site or app from your own list, it doesn&rsquo;t say which one.
             </p>
             <p>They aren&rsquo;t told which sites you visit or which apps you use, and can stop the emails at any time. You can also turn them off in Settings.</p>
           </>

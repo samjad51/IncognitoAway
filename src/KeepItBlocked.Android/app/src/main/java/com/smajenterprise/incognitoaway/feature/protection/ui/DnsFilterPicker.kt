@@ -54,7 +54,7 @@ class DnsFilterPicker(
         Thread {
             val error = dom.changeDnsHost(host)
             // Here rather than on approval, because the change can fail, and doesn't need approval without a password.
-            if (error == null) PartnerAlerts.record(activity, PartnerEvent.FILTER_TYPE_CHANGED)
+            if (error == null) PartnerAlerts.record(activity, PartnerEvent.filterChangedTo(DnsProvider.forHost(host)))
             activity.runOnUiThread {
                 checking = null
                 onChanged()

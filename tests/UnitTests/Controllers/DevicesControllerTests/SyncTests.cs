@@ -80,6 +80,19 @@ public class SyncTests : PartnerAlertsControllerTestsBase
         _deviceEventsRepository.Events.Should().ContainSingle();
     }
 
+    [Theory]
+    [InlineData(SyncDeviceRequest.EventDetail.RedditMediaShown, "Pictures and videos on Reddit are no longer hidden.")]
+    [InlineData(SyncDeviceRequest.EventDetail.SafeSearchOff, "SafeSearch is no longer locked on.")]
+    [InlineData(SyncDeviceRequest.EventDetail.TabBlocking, "Tab blocking was turned off or reduced in the app.")]
+    public async Task Sync_WhenProtectionIsReduced_EmailsWhatChanged(SyncDeviceRequest.EventDetail detail, string description)
+    {
+        await SetUpConfirmedPartner();
+
+        await Sync(Default(events: Event(detail: detail)));
+
+        _mailProxy.Sent.Should().ContainSingle().Which.Text.Should().Contain(description);
+    }
+
     [Fact]
     public void EventEnums_MatchTheModel()
     {

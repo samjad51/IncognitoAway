@@ -46,6 +46,24 @@ public class SyncDeviceRequest
         Password,
         Delay,
         Partner,
-        PasswordRemoved
+        PasswordRemoved,
+        WebFilterOff,
+        SiteUnblocked,
+        RedditMediaShown,
+        XMediaShown,
+        SafeSearchOff,
+        FilterAdult,
+        FilterAdultAds,
+        FilterAdultAdsDrugs,
+        FilterAdultMixed,
+        FilterAdultBackup,
+        FilterCustom,
+        TabBlockingOff,
+        TabBlockingHours,
+        ChromeIncognitoAllowed,
+        AppUnblocked,
+        AppBlockingOff,
+        ActivityHistoryScheduled,
+        ActivityHistoryOff
     }
 }

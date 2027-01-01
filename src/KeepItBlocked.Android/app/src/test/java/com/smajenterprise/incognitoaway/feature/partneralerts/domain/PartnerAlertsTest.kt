@@ -1,5 +1,7 @@
 package com.smajenterprise.incognitoaway.feature.partneralerts.domain
 
+import com.smajenterprise.incognitoaway.core.model.DnsProvider
+import com.smajenterprise.incognitoaway.core.model.MediaBlock
 import com.smajenterprise.incognitoaway.feature.partneralerts.data.PartnerAlertsApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -28,6 +30,12 @@ class PartnerAlertsTest {
         assertEquals("2027-01-01T06:00:00-03:30", sent(newYear, "America/St_Johns"))
         assertEquals("1970-01-01T00:00:00+00:00", sent(Long.MIN_VALUE, "UTC"))
         assertEquals("2100-01-01T00:00:00+00:00", sent(Long.MAX_VALUE, "UTC"))
+    }
+
+    @Test fun eachSettingHasItsOwnEvent() {
+        assertEquals(PartnerEvent.entries.size, PartnerEvent.entries.map { it.category to it.detail }.toSet().size)
+        assertEquals(MediaBlock.entries.size, MediaBlock.entries.map(PartnerEvent::mediaShown).toSet().size)
+        assertEquals(DnsProvider.entries.size, DnsProvider.entries.map(PartnerEvent::filterChangedTo).toSet().size)
     }
 
     @Test fun queueSurvivesSaving() {

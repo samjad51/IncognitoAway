@@ -54,7 +54,8 @@ export default function Privacy() {
           <li>an ID that identifies your copy of the app, and your time zone</li>
           <li>
             when protection stops working or is turned off, when the way to turn it off changes, and when an unlock code is
-            created. This says which type of protection it was, but not which sites or apps.
+            created. This says which setting was changed, such as SafeSearch, the filter type you chose, or pictures and
+            videos on Reddit or X. It never names the sites or apps you&rsquo;ve chosen to block, or the address of a custom filter.
           </li>
           <li>a regular check-in, about every 6 hours, so we can tell if the app has been uninstalled or stopped.</li>
         </ul>

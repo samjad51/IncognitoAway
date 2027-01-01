@@ -132,7 +132,7 @@ fun ChangeGate.changeActivityHistory(prefs: AppPreferences, mode: ActivityLoggin
     fun save() { prefs.activityLoggingMode = mode; onChanged() }
     // The modes are listed from most to least recorded.
     if (mode <= prefs.activityLoggingMode) save()
-    else weaken("Record less activity?", mode.summary, "Change", PartnerEvent.ACTIVITY_HISTORY_REDUCED, ::save)
+    else weaken("Record less activity?", mode.summary, "Change", PartnerEvent.activityHistoryReducedTo(mode), ::save)
 }
 
 @Composable

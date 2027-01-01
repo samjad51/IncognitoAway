@@ -186,7 +186,7 @@ class ContentFilterActivity : ScreenActivity() {
 
     private fun onToggle(enabled: Boolean) {
         if (!enabled) {
-            gate.weaken("Turn off the web filter?", "Adult sites and your blocked sites can be opened.", "Turn off", PartnerEvent.WEB_FILTER_REDUCED) {
+            gate.weaken("Turn off the web filter?", "Adult sites and your blocked sites can be opened.", "Turn off", PartnerEvent.WEB_FILTER_TURNED_OFF) {
                 prefConfig.contentFilterEnabled = false
                 ContentFilterVpnService.stop(this)
                 refresh()
@@ -632,7 +632,7 @@ class ContentFilterActivity : ScreenActivity() {
                 title = "Unblock $site?",
                 message = "You'll be able to open $site again.",
                 confirmLabel = "Unblock",
-                event = PartnerEvent.WEB_FILTER_REDUCED,
+                event = PartnerEvent.SITE_UNBLOCKED,
                 destructive = true,
                 onApproved = { siteToRemove = null; removeSite(site) },
                 onDismiss = { siteToRemove = null }
@@ -647,7 +647,7 @@ class ContentFilterActivity : ScreenActivity() {
             title = "Show pictures and videos on ${media.site}?",
             message = "Pictures and videos on ${media.site} will load again.",
             confirmLabel = "Show",
-            event = PartnerEvent.WEB_FILTER_REDUCED,
+            event = PartnerEvent.mediaShown(media),
             destructive = true,
             onApproved = { mediaToUnblock = null; unblockMedia(media) },
             onDismiss = { mediaToUnblock = null }
@@ -661,7 +661,7 @@ class ContentFilterActivity : ScreenActivity() {
             title = "Turn off SafeSearch?",
             message = "Explicit results may show on ${SafeSearch.SITES}. Yahoo Search will work again.",
             confirmLabel = "Turn off",
-            event = PartnerEvent.WEB_FILTER_REDUCED,
+            event = PartnerEvent.SAFE_SEARCH_TURNED_OFF,
             destructive = true,
             onApproved = { confirmSafeSearchOff = false; updateSafeSearch(false) },
             onDismiss = { confirmSafeSearchOff = false }

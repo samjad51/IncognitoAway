@@ -1,13 +1,17 @@
 package com.smajenterprise.incognitoaway.feature.partneralerts.domain
 
+import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
 import com.smajenterprise.incognitoaway.core.model.ChangeMethod
+import com.smajenterprise.incognitoaway.core.model.DnsProvider
+import com.smajenterprise.incognitoaway.core.model.MediaBlock
 import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionProblem
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * Something the accountability partner is emailed about. [category] and [detail] must match the enums in the API's
- * SyncDeviceRequest.cs, which refuses check-ins with any others. Never add site or app names: those stay on the phone.
+ * SyncDeviceRequest.cs, which refuses check-ins with any others. Never add sites or apps
+ * that the user chose: those stay on the phone. Only the app's own settings, such as [MediaBlock], can be named.
  */
 enum class PartnerEvent(val category: String, val detail: String) {
     NOTIFICATION_ACCESS_LOST("protectionStopped", "notificationAccess"),
@@ -16,12 +20,29 @@ enum class PartnerEvent(val category: String, val detail: String) {
     APP_BLOCKING_STOPPED("protectionStopped", "appBlockingStopped"),
     STRICT_INCOMPLETE("protectionStopped", "strictIncomplete"),
 
-    TAB_BLOCKING_REDUCED("protectionReduced", "tabBlocking"),
-    WEB_FILTER_REDUCED("protectionReduced", "webFilter"),
-    FILTER_TYPE_CHANGED("protectionReduced", "filterType"),
-    APP_BLOCKING_REDUCED("protectionReduced", "appBlocking"),
+    WEB_FILTER_TURNED_OFF("protectionReduced", "webFilterOff"),
+    SITE_UNBLOCKED("protectionReduced", "siteUnblocked"),
+    REDDIT_MEDIA_SHOWN("protectionReduced", "redditMediaShown"),
+    X_MEDIA_SHOWN("protectionReduced", "xMediaShown"),
+    SAFE_SEARCH_TURNED_OFF("protectionReduced", "safeSearchOff"),
+
+    FILTER_CHANGED_TO_ADULT("protectionReduced", "filterAdult"),
+    FILTER_CHANGED_TO_ADULT_ADS("protectionReduced", "filterAdultAds"),
+    FILTER_CHANGED_TO_ADULT_ADS_DRUGS("protectionReduced", "filterAdultAdsDrugs"),
+    FILTER_CHANGED_TO_ADULT_MIXED("protectionReduced", "filterAdultMixed"),
+    FILTER_CHANGED_TO_ADULT_BACKUP("protectionReduced", "filterAdultBackup"),
+    FILTER_CHANGED_TO_CUSTOM("protectionReduced", "filterCustom"),
+
+    TAB_BLOCKING_TURNED_OFF("protectionReduced", "tabBlockingOff"),
+    TAB_BLOCKING_HOURS_REDUCED("protectionReduced", "tabBlockingHours"),
+    CHROME_INCOGNITO_ALLOWED("protectionReduced", "chromeIncognitoAllowed"),
+
+    APP_UNBLOCKED("protectionReduced", "appUnblocked"),
+    APP_BLOCKING_LEFT_OFF("protectionReduced", "appBlockingOff"),
+
     STRICT_REMOVED("protectionReduced", "strict"),
-    ACTIVITY_HISTORY_REDUCED("protectionReduced", "activityHistory"),
+    ACTIVITY_HISTORY_SCHEDULED("protectionReduced", "activityHistoryScheduled"),
+    ACTIVITY_HISTORY_TURNED_OFF("protectionReduced", "activityHistoryOff"),
     ALERTS_TURNED_OFF("protectionReduced", "alerts"),
 
     CHANGED_TO_PASSWORD("unlockMethodChanged", "password"),
@@ -38,6 +59,27 @@ enum class PartnerEvent(val category: String, val detail: String) {
             ProtectionProblem.Kind.WEB_FILTER_STOPPED -> WEB_FILTER_STOPPED
             ProtectionProblem.Kind.APP_BLOCKING_STOPPED -> APP_BLOCKING_STOPPED
             ProtectionProblem.Kind.STRICT_INCOMPLETE -> STRICT_INCOMPLETE
+        }
+
+        fun mediaShown(media: MediaBlock): PartnerEvent = when (media) {
+            MediaBlock.REDDIT -> REDDIT_MEDIA_SHOWN
+            MediaBlock.X -> X_MEDIA_SHOWN
+        }
+
+        fun filterChangedTo(provider: DnsProvider): PartnerEvent = when (provider) {
+            DnsProvider.CLEANBROWSING_ADULT -> FILTER_CHANGED_TO_ADULT
+            DnsProvider.ADGUARD_FAMILY -> FILTER_CHANGED_TO_ADULT_ADS
+            DnsProvider.CONTROLD_FAMILY -> FILTER_CHANGED_TO_ADULT_ADS_DRUGS
+            DnsProvider.CLEANBROWSING_FAMILY -> FILTER_CHANGED_TO_ADULT_MIXED
+            DnsProvider.CLOUDFLARE_FAMILY -> FILTER_CHANGED_TO_ADULT_BACKUP
+            DnsProvider.CUSTOM -> FILTER_CHANGED_TO_CUSTOM
+        }
+
+        /** Null for [ActivityLoggingMode.ALWAYS], which records the most. */
+        fun activityHistoryReducedTo(mode: ActivityLoggingMode): PartnerEvent? = when (mode) {
+            ActivityLoggingMode.ALWAYS -> null
+            ActivityLoggingMode.SCHEDULED -> ACTIVITY_HISTORY_SCHEDULED
+            ActivityLoggingMode.OFF -> ACTIVITY_HISTORY_TURNED_OFF
         }
 
         fun changedTo(method: ChangeMethod): PartnerEvent = when (method) {

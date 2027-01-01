@@ -9,7 +9,8 @@ namespace KeepItBlocked.Api.Extensions;
 
 public static class DeviceEventExtensions
 {
-    // A fixed list, so the emails can't be used to send someone's own text, and no site or app names are shared.
+    // A fixed list, so the emails can't be used to send someone's own text. Reddit and X are named because the app has a setting for each.
+    // Sites and apps that the user chose are never named.
     private static readonly IReadOnlyDictionary<(EventCategory Category, EventDetail Detail), string> Descriptions =
         new Dictionary<(EventCategory, EventDetail), string>
         {
@@ -18,12 +19,31 @@ public static class DeviceEventExtensions
             [(EventCategory.ProtectionStopped, EventDetail.WebFilterStopped)] = "The web filter stopped.",
             [(EventCategory.ProtectionStopped, EventDetail.AppBlockingStopped)] = "App blocking stopped, because accessibility access is off.",
             [(EventCategory.ProtectionStopped, EventDetail.StrictIncomplete)] = "Some Strict protections are off.",
+            // TabBlocking, WebFilter, FilterType, AppBlocking and ActivityHistory are sent by older versions of the app.
             [(EventCategory.ProtectionReduced, EventDetail.TabBlocking)] = "Tab blocking was turned off or reduced in the app.",
             [(EventCategory.ProtectionReduced, EventDetail.WebFilter)] = "The web filter was turned off or reduced in the app.",
             [(EventCategory.ProtectionReduced, EventDetail.FilterType)] = "The web filter was changed to a different type.",
             [(EventCategory.ProtectionReduced, EventDetail.AppBlocking)] = "App blocking was turned off or reduced in the app.",
             [(EventCategory.ProtectionReduced, EventDetail.Strict)] = "Strict protection was removed.",
             [(EventCategory.ProtectionReduced, EventDetail.ActivityHistory)] = "Activity history was set to record less.",
+            [(EventCategory.ProtectionReduced, EventDetail.WebFilterOff)] = "The web filter was turned off in the app.",
+            [(EventCategory.ProtectionReduced, EventDetail.SiteUnblocked)] = "A website was removed from the blocked sites.",
+            [(EventCategory.ProtectionReduced, EventDetail.RedditMediaShown)] = "Pictures and videos on Reddit are no longer hidden.",
+            [(EventCategory.ProtectionReduced, EventDetail.XMediaShown)] = "Pictures and videos on X are no longer hidden.",
+            [(EventCategory.ProtectionReduced, EventDetail.SafeSearchOff)] = "SafeSearch is no longer locked on.",
+            [(EventCategory.ProtectionReduced, EventDetail.FilterAdult)] = "The web filter's type was changed to: Adult content only.",
+            [(EventCategory.ProtectionReduced, EventDetail.FilterAdultAds)] = "The web filter's type was changed to: Adult + ads.",
+            [(EventCategory.ProtectionReduced, EventDetail.FilterAdultAdsDrugs)] = "The web filter's type was changed to: Adult + ads + drugs.",
+            [(EventCategory.ProtectionReduced, EventDetail.FilterAdultMixed)] = "The web filter's type was changed to: Adult + sites with some adult content.",
+            [(EventCategory.ProtectionReduced, EventDetail.FilterAdultBackup)] = "The web filter's type was changed to: Adult content only (backup).",
+            [(EventCategory.ProtectionReduced, EventDetail.FilterCustom)] = "The web filter was changed to a custom server, which may not block adult sites.",
+            [(EventCategory.ProtectionReduced, EventDetail.TabBlockingOff)] = "Tab blocking was turned off in the app.",
+            [(EventCategory.ProtectionReduced, EventDetail.TabBlockingHours)] = "Tab blocking was set to fewer hours.",
+            [(EventCategory.ProtectionReduced, EventDetail.ChromeIncognitoAllowed)] = "Incognito tabs were allowed in Chrome.",
+            [(EventCategory.ProtectionReduced, EventDetail.AppUnblocked)] = "An app was unblocked.",
+            [(EventCategory.ProtectionReduced, EventDetail.AppBlockingOff)] = "App blocking had stopped, and was left off in the app.",
+            [(EventCategory.ProtectionReduced, EventDetail.ActivityHistoryScheduled)] = "Activity history was set to record only during scheduled hours.",
+            [(EventCategory.ProtectionReduced, EventDetail.ActivityHistoryOff)] = "Activity history was turned off.",
             [(EventCategory.ProtectionReduced, EventDetail.Alerts)] = "Protection alerts on the phone were turned off. You'll still get these emails.",
             [(EventCategory.UnlockMethodChanged, EventDetail.Password)] = "Turning off protection now needs the app password, if one is set.",
             [(EventCategory.UnlockMethodChanged, EventDetail.Delay)] = "Turning off protection now needs an unlock code: one made 3 days earlier, or one sent to you.",
