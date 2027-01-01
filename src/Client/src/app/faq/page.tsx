@@ -5,7 +5,7 @@ import { FAQ } from "@/content/faq";
 
 export const metadata: Metadata = {
   title: "FAQ",
-  description: "Supported browsers, permissions, privacy, blocking sites and apps, and keeping protection on.",
+  description: "What the web filter blocks, supported browsers, blocking sites and apps, privacy, and keeping protection on.",
   alternates: { canonical: "/faq" },
 };
 

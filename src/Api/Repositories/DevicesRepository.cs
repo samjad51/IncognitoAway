@@ -17,13 +17,11 @@ public interface IDevicesRepository
     /// </summary>
     Task<T> WithLock<T>(string id, Func<Task<T>> action);
 
+    /// <summary>The device and its partner.</summary>
     Task<Device?> GetById(string id);
 
-    /// <summary>For reading only. To change the device, get it by its ID inside a lock.</summary>
-    Task<Device?> GetByLinkToken(string linkToken);
-
     /// <summary>
-    /// IDs of confirmed devices not seen since <paramref name="silentSince"/> whose partner hasn't been told,
+    /// IDs of devices not seen since <paramref name="silentSince"/> whose partner accepted and hasn't been told,
     /// and of all devices not seen since <paramref name="forgetSince"/>.
     /// </summary>
     Task<IReadOnlyList<string>> GetSilentIds(DateTimeOffset silentSince, DateTimeOffset forgetSince);
@@ -70,19 +68,17 @@ public class DevicesRepository : IDevicesRepository
 
     public async Task<Device?> GetById(string id)
     {
-        return await _applicationDbContext.Devices.FirstOrDefaultAsync(x => x.Id == id);
-    }
-
-    public async Task<Device?> GetByLinkToken(string linkToken)
-    {
-        return await _applicationDbContext.Devices.AsNoTracking().FirstOrDefaultAsync(x => x.LinkToken == linkToken);
+        return await _applicationDbContext.Devices.Include(x => x.Partner).FirstOrDefaultAsync(x => x.Id == id);
     }
 
     public async Task<IReadOnlyList<string>> GetSilentIds(DateTimeOffset silentSince, DateTimeOffset forgetSince)
     {
         return await _applicationDbContext.Devices
             .Where(x => x.LastSeenAt <= forgetSince ||
-                        (x.LastSeenAt <= silentSince && x.Status == Device.PartnerStatus.Confirmed && !x.SilenceReported))
+                        (x.LastSeenAt <= silentSince &&
+                         x.Partner!.Status == Partner.PartnerStatus.Confirmed &&
+                         !_applicationDbContext.DeviceEvents.Any(y =>
+                             y.DeviceId == x.Id && y.Category == DeviceEvent.EventCategory.DeviceSilent && y.OccurredAt > x.LastSeenAt)))
             .OrderBy(x => x.LastSeenAt)
             .Select(x => x.Id!)
             .ToListAsync();

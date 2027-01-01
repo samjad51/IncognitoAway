@@ -279,12 +279,23 @@ class AppPreferences(private val context: Context) {
         set(value) { preferences.edit().putString("changeMethod", value.name).apply() }
 
     /**
-     * Email of the person who's told when protection is weakened, and who's sent unlock codes unless [changeMethod] is
+     * Email of the person who's told when protection is weakened if [partnerAlertsEnabled], and who's sent unlock codes unless [changeMethod] is
      * the password. Empty if there isn't one. Change it with PartnerAlerts.setPartner, so the API knows.
      */
     var accountabilityPartner: String
         get() = preferences.getString("accountabilityPartner", null).orEmpty()
         set(value) { preferences.edit().putString("accountabilityPartner", value).apply() }
+
+    /**
+     * Whether [accountabilityPartner] is emailed alerts. On for partners who were added before this could be chosen.
+     * Change it with PartnerAlerts.setEmailAlerts, so the API knows.
+     */
+    var partnerAlertsEnabled: Boolean
+        get() = preferences.getBoolean("partnerAlertsEnabled", accountabilityPartner.isNotEmpty())
+        set(value) { preferences.edit().putBoolean("partnerAlertsEnabled", value).apply() }
+
+    /** Who gets email alerts, or empty if nobody does. The API only knows about this partner. */
+    val alertsPartner: String get() = if (partnerAlertsEnabled) accountabilityPartner else ""
 
     /** The user's name, so the partner knows whose phone an email is about. */
     var partnerUserName: String
@@ -300,6 +311,11 @@ class AppPreferences(private val context: Context) {
     var partnerOnWebsite: Boolean
         get() = preferences.getBoolean("partnerOnWebsite", false)
         set(value) { preferences.edit().putBoolean("partnerOnWebsite", value).apply() }
+
+    /** The name and email the API last accepted, in the form PartnerAlerts compares. Empty if it has none. */
+    var partnerSaved: String
+        get() = preferences.getString("partnerSaved", null).orEmpty()
+        set(value) { preferences.edit().putString("partnerSaved", value).apply() }
 
     /** Use PartnerAlerts.deviceToken, which registers the phone to get it. */
     var partnerDeviceToken: String
@@ -324,7 +340,7 @@ class AppPreferences(private val context: Context) {
         set(value) { preferences.edit().putStringSet("partnerProblemTimes", value.map { "${it.key}=${it.value}" }.toSet()).apply() }
 
     /** Someone wants to know when protection stops working: the user, their partner, or both. */
-    val healthChecksNeeded: Boolean get() = protectionAlertsEnabled || accountabilityPartner.isNotEmpty()
+    val healthChecksNeeded: Boolean get() = protectionAlertsEnabled || alertsPartner.isNotEmpty()
 
     /** Calls [onChange] when [partnerStatus] changes. Keep the result, and pass it to [stopWatching] when done. */
     fun watchPartnerStatus(onChange: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener =

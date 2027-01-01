@@ -5,7 +5,7 @@ import { getInvitation, type PartnerInvitation, type PartnerStatus } from "@/lib
 import { respondToAlerts } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Accountability partner alerts",
+  title: "Phone protection alerts",
   robots: { index: false },
   referrer: "no-referrer", // the address contains the partner's secret link
 };
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function PartnerAlertsPage({ searchParams }: PageProps<"/partner-alerts">) {
   return (
     <>
-      <PageHeader title="Accountability partner alerts" />
+      <PageHeader title="Phone protection alerts" />
       <Container className="max-w-[46rem]! pb-28">
         <Tile>
           <Suspense fallback={<p className="text-mist">Loading…</p>}>
@@ -38,7 +38,7 @@ async function Response({ searchParams }: Pick<PageProps<"/partner-alerts">, "se
   if (!invitation || typeof token !== "string") {
     return (
       <p className="text-mist">
-        This link doesn&rsquo;t work any more. You may have been removed as a partner, or there may be a newer email with a new link.
+        This link doesn&rsquo;t work any more. Your address may have been removed in the app, or there may be a newer email with a new link.
       </p>
     );
   }
@@ -63,7 +63,7 @@ function Message({ name, status }: { name: string; status: PartnerStatus }) {
   }
   return (
     <>
-      <p className="font-medium">{name} would like you to be their accountability partner.</p>
+      <p className="font-medium">Your address was added to get alerts about {name}&rsquo;s phone.</p>
       <p className="mt-3 text-mist">
         If you accept, we&rsquo;ll email you when protection on their phone stops working or is turned off, when an unlock code is
         created, and when the app hasn&rsquo;t checked in for 24 hours. We won&rsquo;t share the sites they visit or the apps they use.

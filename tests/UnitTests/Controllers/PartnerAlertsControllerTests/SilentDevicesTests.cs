@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
@@ -17,15 +18,15 @@ public class SilentDevicesTests : PartnerAlertsControllerTestsBase
         await SetUpConfirmedPartner();
 
         _timeProvider.Now += TimeSpan.FromHours(24) - TimeSpan.FromMinutes(1);
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
         _mailProxy.Sent.Should().BeEmpty();
 
         _timeProvider.Now += TimeSpan.FromMinutes(1);
-        await _silentDevicesService.Check();
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
+        await UninstalledDevicesService.Check();
         _mailProxy.Sent.Should().ContainSingle().Which.Text.Should().Contain("hasn't checked in for 24 hours");
         var silentEvent = _deviceEventsRepository.Events.Should().ContainSingle().Subject;
-        silentEvent.Type.Should().Be(DeviceEvent.DeviceSilentType);
+        silentEvent.Category.Should().Be(DeviceEvent.EventCategory.DeviceSilent);
         silentEvent.OccurredAt.Should().Be(_timeProvider.Now);
     }
 
@@ -34,11 +35,11 @@ public class SilentDevicesTests : PartnerAlertsControllerTestsBase
     {
         await SetUpConfirmedPartner();
         _timeProvider.Now += TimeSpan.FromHours(24);
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
 
         await Sync();
         _timeProvider.Now += TimeSpan.FromHours(24);
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
 
         _mailProxy.Sent.Should().HaveCount(2);
     }
@@ -49,10 +50,10 @@ public class SilentDevicesTests : PartnerAlertsControllerTestsBase
         await SetUpConfirmedPartner();
         _timeProvider.Now += TimeSpan.FromHours(24);
         _mailProxy.IsDown = true;
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
 
         _mailProxy.IsDown = false;
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
 
         _mailProxy.Sent.Should().ContainSingle();
     }
@@ -64,7 +65,7 @@ public class SilentDevicesTests : PartnerAlertsControllerTestsBase
         _timeProvider.Now += TimeSpan.FromHours(30);
         SetLastCheck(TimeSpan.FromHours(30), TimeSpan.FromDays(100));
 
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
 
         _mailProxy.Sent.Should().BeEmpty();
         var saved = (SilenceCheck)_silenceChecksRepository.ReceivedCalls()
@@ -73,19 +74,22 @@ public class SilentDevicesTests : PartnerAlertsControllerTestsBase
         saved.Should().BeEquivalentTo(new SilenceCheck { LastRunAt = _timeProvider.Now, RunningSince = _timeProvider.Now });
     }
 
-    [Fact]
-    public async Task Check_WhenEventsAreOlderThan90Days_DeletesThem()
+    [Theory]
+    [InlineData("2027-01-01T20:30:00+11:00")]
+    [InlineData("1970-01-01T00:00:00+11:00")]
+    [InlineData("2099-01-01T00:00:00+11:00")]
+    public async Task Check_WhenEventsWereReceivedOver90DaysAgo_DeletesThem(string at)
     {
         await SetUpConfirmedPartner();
-        await Sync(SyncDeviceRequestFixtures.Default(events: SyncDeviceRequestFixtures.Event()));
+        await Sync(SyncDeviceRequestFixtures.Default(events: SyncDeviceRequestFixtures.Event(at: DateTimeOffset.Parse(at, CultureInfo.InvariantCulture))));
 
         _timeProvider.Now += TimeSpan.FromDays(90);
         await Sync();
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
         _deviceEventsRepository.Events.Should().ContainSingle();
 
         _timeProvider.Now += TimeSpan.FromMinutes(1);
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
         _deviceEventsRepository.Events.Should().BeEmpty();
     }
 
@@ -95,8 +99,8 @@ public class SilentDevicesTests : PartnerAlertsControllerTestsBase
         await SetUpConfirmedPartner();
         _timeProvider.Now += TimeSpan.FromDays(30);
 
-        await _silentDevicesService.Check();
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
+        await UninstalledDevicesService.Check();
 
         _mailProxy.Sent.Should().ContainSingle();
         var device = await _devicesRepository.GetById(_device.Id!);

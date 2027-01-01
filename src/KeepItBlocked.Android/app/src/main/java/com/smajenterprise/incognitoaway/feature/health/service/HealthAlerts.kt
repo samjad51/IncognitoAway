@@ -11,7 +11,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.smajenterprise.incognitoaway.R
 import com.smajenterprise.incognitoaway.app.LauncherActivity
+import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
+import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionHealth
 import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionProblem
 
 /**
@@ -19,6 +21,7 @@ import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionProblem
  * is deliberately neutral: what's wrong is only shown inside the app, behind the password.
  */
 object HealthAlerts {
+    private const val TAG = "HealthAlerts"
     private const val CHANNEL_ID = "protection_status"
     private const val NOTIFICATION_ID = 1002
     private const val REMIND_AFTER_MS = 24 * 60 * 60 * 1000L
@@ -48,6 +51,23 @@ object HealthAlerts {
             prefs.lastAlertAt = now
         }
         prefs.alertedProblems = keys
+    }
+
+    /**
+     * Alerts straight away if [kind] is a problem now and the user hasn't been told. Leaves other problems to the
+     * background check. A failure here must never take down the protection services that call it.
+     */
+    fun alertNow(context: Context, kind: ProtectionProblem.Kind) {
+        runCatching {
+            val prefs = AppPreferences(context)
+            if (!prefs.protectionAlertsEnabled || !prefs.onboardingComplete || !canBeShown(context)) return
+            val keys = ProtectionHealth.check(context).filter { it.kind == kind }.map { it.key }.toSet()
+            val alerted = prefs.alertedProblems
+            if (alerted.containsAll(keys)) return
+            show(context)
+            prefs.lastAlertAt = System.currentTimeMillis()
+            prefs.alertedProblems = alerted + keys
+        }.onFailure { AppLog.d(TAG, "Couldn't alert: ${it.message}") }
     }
 
     /** Called when Home is showing [problems], so there's no need to alert about them as well. */

@@ -1,0 +1,25 @@
+meta {
+  name: Remove Partner
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{host}}/devices/partner
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{deviceToken}}
+}
+
+tests {
+  test("Partner removed", function () {
+      expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Emails the partner if they had accepted.
+}

@@ -13,21 +13,7 @@ public class DeviceConfiguration : IEntityTypeConfiguration<Device>
             .Property(e => e.Id)
             .ValueGeneratedOnAdd();
 
-        builder.Property(e => e.LinkToken).HasMaxLength(43);
-        builder.Property(e => e.PartnerEmail).HasMaxLength(254);
         builder.Property(e => e.Name).HasMaxLength(40);
-
-        builder.Property(e => e.Status)
-            .IsRequired()
-            .HasConversion<string>();
-
-        builder.HasOne(e => e.PartnerUser)
-            .WithMany()
-            .HasForeignKey(e => e.PartnerUserId)
-            .OnDelete(DeleteBehavior.SetNull);
-
-        builder.HasIndex(e => e.PartnerUserId);
-        builder.HasIndex(e => e.LinkToken).IsUnique();
         builder.HasIndex(e => e.LastSeenAt);
     }
 }

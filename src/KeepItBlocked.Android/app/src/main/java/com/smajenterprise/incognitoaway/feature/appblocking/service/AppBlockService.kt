@@ -6,6 +6,8 @@ import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.appblocking.ui.AppBlockedActivity
+import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionProblem
+import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
 import com.smajenterprise.incognitoaway.feature.health.service.HealthCheckWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +47,7 @@ class AppBlockService : AccessibilityService() {
 
     override fun onDestroy() {
         _connected.value = false
+        if (!AppBlocking.isSwitchedOn(this)) HealthAlerts.alertNow(this, ProtectionProblem.Kind.APP_BLOCKING_STOPPED)
         HealthCheckWorker.runSoon(this)
         super.onDestroy()
     }

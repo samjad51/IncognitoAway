@@ -2,7 +2,7 @@ export const SITE = {
   name: "Keep It Blocked",
   url: "https://keepitblocked.com",
   description:
-    "Keep It Blocked closes incognito tabs the moment they open, filters adult websites and blocks the apps you choose on Android.",
+    "Block adult websites in every app and browser on Android. Add any site you choose, close incognito tabs and block apps, for your child’s phone or your own.",
   email: "smajenterprise@gmail.com",
   company: "Smaj Enterprise",
 } as const;

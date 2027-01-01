@@ -10,10 +10,10 @@ export const metadata: Metadata = {
 };
 
 const COMPARISON = [
-  ["Incognito in Chrome", "Tabs are closed when they open", "Removed from Chrome’s menu"],
-  ["Incognito in other supported browsers", "Tabs are closed when they open", "Tabs are closed when they open"],
   ["Adult filter", "Can be turned off in Android’s settings", "Locked on, and other VPNs can’t be set up"],
   ["Your blocked sites", "Blocked in every app and browser", "Blocked in Chrome"],
+  ["Incognito in Chrome", "Tabs are closed when they open", "Removed from Chrome’s menu"],
+  ["Incognito in other supported browsers", "Tabs are closed when they open", "Tabs are closed when they open"],
   ["Blocked apps", "Covered by a block screen", "Can’t be opened at all"],
   ["SafeSearch", "Optional, on six search sites", "Always on for Google and YouTube in Chrome"],
   ["Hide pictures and videos on Reddit and X", "Yes", "No"],

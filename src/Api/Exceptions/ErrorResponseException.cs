@@ -11,8 +11,6 @@ public abstract class ErrorResponseException(int statusCode, ErrorResponse error
     public ErrorResponse ErrorResponse { get; } = errorResponse;
 }
 
-public class BadRequestException() : ErrorResponseException(StatusCodes.Status400BadRequest, ErrorResponses.BadRequest);
-
 public class UnauthorizedException() : ErrorResponseException(StatusCodes.Status401Unauthorized, ErrorResponses.Unauthorized);
 
 public class NotFoundException() : ErrorResponseException(StatusCodes.Status404NotFound, ErrorResponses.NotFound);

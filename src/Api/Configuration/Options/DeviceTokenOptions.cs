@@ -7,11 +7,12 @@ namespace KeepItBlocked.Api.Configuration.Options;
 public class DeviceTokenOptions
 {
     public const string Audience = "keep-it-blocked-device";
+    public const string PartnerLinkAudience = "keep-it-blocked-partner-link";
 
     [Required]
     public required string Issuer { get; set; }
 
-    /// <summary>The secret that signs and checks device tokens. Changing it makes every device register again.</summary>
+    /// <summary>The secret that signs and checks device tokens and partner links. Changing it makes every device register again.</summary>
     [Required]
     [MinLength(32)]
     public required string SigningKey { get; set; }

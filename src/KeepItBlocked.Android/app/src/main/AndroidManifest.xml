@@ -182,14 +182,14 @@
         <activity
             android:name=".feature.tabblocking.ui.TabBlockingActivity"
             android:excludeFromRecents="true"
-            android:label="Incognito"
+            android:label="Incognito Tabs"
             android:screenOrientation="portrait"
             android:theme="@style/AppTheme.NoActionBar" />
 
         <activity
             android:name=".feature.webfilter.ui.ContentFilterActivity"
             android:excludeFromRecents="true"
-            android:label="Websites"
+            android:label="Website Filter"
             android:screenOrientation="portrait"
             android:theme="@style/AppTheme.NoActionBar" />
 

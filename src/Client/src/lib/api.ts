@@ -34,7 +34,7 @@ export async function respondToInvitation(linkToken: string, answer: "confirmed"
   }
 }
 
-/** The API answers 401 to anything that isn't shaped like a token, and 404 to one it doesn't have. */
+/** The API answers 401 to a token it didn't sign, and 404 to one for a partner who was changed or removed. */
 function isUnknownLink(error: unknown) {
   return error instanceof ApiError && (error.status === 401 || error.status === 404);
 }

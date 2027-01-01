@@ -479,7 +479,7 @@ class ProtectionLevelActivity : ScreenActivity() {
                 message = changes.joinToString("\n") + "\n\nYou can undo all of this with " + when (prefConfig.changeMethod) {
                     ChangeMethod.PASSWORD -> "your app password."
                     ChangeMethod.DELAY -> "an unlock code."
-                    ChangeMethod.PARTNER -> "a code sent to ${prefConfig.accountabilityPartner}. If that address is wrong, the only other way is a factory reset."
+                    ChangeMethod.PARTNER -> "a code sent to ${prefConfig.accountabilityPartner}."
                 },
                 confirmLabel = "Turn on Strict",
                 onConfirm = { showStrictConfirm = false; applyStrict() },

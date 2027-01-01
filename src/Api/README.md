@@ -21,23 +21,28 @@ To see a silence email without waiting a day, run `PartnerAlertsOptions__Silence
 | Endpoint | Used by | Bearer token |
 |---|---|---|
 | `POST /devices` | Android app, before its first check-in | None |
-| `POST /partner-alerts` | Android app, every 6 hours and after events | The one from `POST /devices` |
-| `POST /partner-alerts/invitation` | Android app, to send the invitation again | The one from `POST /devices` |
+| `POST /devices/sync` | Android app, every 6 hours and after events | The one from `POST /devices` |
+| `PUT /devices/partner` (or `POST`) | Android app, when the partner or the user's name changes | The one from `POST /devices` |
+| `GET /devices/partner` | Android app, after each check-in, for the partner's answer | The one from `POST /devices` |
+| `DELETE /devices/partner` | Android app, when the partner is removed | The one from `POST /devices` |
+| `POST /partner-alerts/resend-partner-invitation` | Android app, to send the invitation again | The one from `POST /devices` |
 | `GET /partner-alerts/invitation` | Website | The one in the partner's link |
 | `PUT /partner-alerts/invitation` | Website | The one in the partner's link |
 | `POST /unlock-codes` | Website | None |
 | `GET /jwks` | Android app | None |
 | `GET /health/live` | | None |
 
-The Android app calls the first three and `GET /jwks`, so those paths must not change once it's released.
+The paths that the Android app uses must not change once it's released.
 
 ## Device tokens
 
 `POST /devices` saves a device and returns a JWT with its ID as `sub`. Controllers read it from `IRequestContext.DeviceId`.
+The links in a partner's emails hold a JWT with the partner's ID, signed with the same key but for a different audience. It
+stops working when the partner is changed or removed.
 Tokens don't expire. To revoke one, delete the device: the API then answers 401, and the app registers again.
 
 `DeviceTokenOptions:SigningKey` signs them, and is at least 32 characters. Locally it's in `appsettings.Development.json`,
-and on AWS it's an SSM parameter. If it changes, every device registers again, partners have to accept again, and they're
+and on AWS it's an SSM parameter. If it changes, partners' links stop working, every device registers again, partners have to accept again, and they're
 emailed that the old device went silent.
 
 ## Silent devices
@@ -49,13 +54,17 @@ devices get another 24 hours once they start again, so our downtime isn't report
 
 ## Events
 
-Every alert emailed to a partner is also saved in `DeviceEvents`, including silence. Events are deleted after 90 days,
-or sooner if the partner is changed or removed. Nothing is saved for partners who haven't accepted.
+A check-in with a category or detail that the API doesn't know is refused. To add one, deploy the API before releasing the
+app, and never remove or rename one that a released app sends.
+
+Events from a device that has a partner are saved in `DeviceEvents`, but only emailed if the partner has accepted. Ones from
+before that aren't emailed later. Silence is saved too once it's been emailed, which is how the API knows not to email about
+it twice. Events are deleted 90 days after the API receives them, or sooner if the partner is changed or removed.
 
 ## Partner accounts
 
-ASP.NET Core Identity's tables are in place for a future partner portal, and `Device.PartnerUserId` links a device to its
-partner's account. Nothing creates accounts yet, and there's no sign-in.
+ASP.NET Core Identity's tables are in place for a future partner portal, and `Partner.UserId` links a partner to their
+account. Nothing creates accounts yet, and there's no sign-in.
 
 ## Database
 
@@ -75,6 +84,21 @@ dotnet ef migrations script --idempotent --output ./script.sql
   key's public half, or devices reject the codes. The API doesn't check this.
 - `unlockCodeOptions:issuer` in `appsettings.json` must match `PartnerToken.kt`.
 - The Android app has the public key built in (`UnlockKeys.kt`), for when it can't reach the API.
+
+### Codes from support
+
+If someone is locked out because their partner's email is wrong or can't be reached, `tests/IntegrationTests/Admin/SupportTests.cs`
+creates a code that works for 3 days. It's skipped unless `SUPPORT_PARTNER_EMAIL` is set. Use the address exactly as it's
+saved in the app's settings, including any mistake in it. From the repo root:
+
+```bash
+SUPPORT_PARTNER_EMAIL="partner@example.com" \
+UnlockCodeOptions__PrivateKeyJwk="$(aws ssm get-parameter --with-decryption --name /keep-it-blocked/UnlockCodeOptions/PrivateKeyJwk --query Parameter.Value --output text)" \
+dotnet test tests/IntegrationTests --filter "FullyQualifiedName~SupportTests" --logger "console;verbosity=detailed"
+```
+
+The code unlocks every phone with that partner, and can't be cancelled. Check who's asking first: a partner's own user may
+be trying to get around them.
 
 To change the key:
 

@@ -18,9 +18,9 @@ export const FAQ: FaqGroup[] = [
         question: "What does Keep It Blocked do?",
         answer: (
           <p>
-            It closes incognito tabs as soon as they open. You can also turn on a web filter that blocks adult sites and
-            sites you choose, and block apps such as TikTok or Reddit. It&rsquo;s made for parents setting up a child&rsquo;s
-            phone, and for anyone who wants to block content on their own.
+            Its web filter blocks adult sites, and any sites you choose, in every app and browser. It can also close incognito
+            tabs as soon as they open, and block apps such as TikTok or Reddit. It&rsquo;s made for parents setting up a
+            child&rsquo;s phone, and for anyone who wants to block content on their own.
           </p>
         ),
       },
@@ -29,19 +29,19 @@ export const FAQ: FaqGroup[] = [
         question: "Which browsers does it work with?",
         answer: (
           <>
+            <p>The web filter blocks adult sites in every browser and app.</p>
             <p>Closing incognito tabs works in:</p>
             <ul>{BROWSERS.map((b) => <li key={b}>{b}</li>)}</ul>
             <p>
-              It doesn&rsquo;t work in other browsers, such as Firefox or Samsung Internet. You can block those browsers on the
-              Apps screen.
+              Incognito tabs in other browsers, such as Firefox or Samsung Internet, aren&rsquo;t closed. You can block those
+              browsers on the Apps screen.
             </p>
-            <p>The web filter blocks adult sites in every browser and app.</p>
           </>
         ),
       },
       {
         id: "more-browsers",
-        question: "Will more browsers be supported?",
+        question: "Will incognito blocking support more browsers?",
         answer: (
           <p>
             We&rsquo;d like to add more. The app can only close incognito tabs in browsers that show a notification it can
@@ -63,77 +63,26 @@ export const FAQ: FaqGroup[] = [
     ],
   },
   {
-    id: "privacy",
-    title: "Privacy and permissions",
-    items: [
-      {
-        id: "notification-access",
-        question: "Why does it need notification access?",
-        answer: (
-          <>
-            <p>
-              When you open an incognito tab, your browser shows a notification. Keep It Blocked looks for that notification, so
-              it knows a tab is open and can close it straight away.
-            </p>
-            <p>
-              It only uses notifications from supported browsers. It ignores notifications from all your other apps, such as
-              messages and email.
-            </p>
-          </>
-        ),
-      },
-      {
-        id: "accessibility-access",
-        question: "Why does app blocking need accessibility access?",
-        answer: (
-          <>
-            <p>
-              It&rsquo;s how the app knows a blocked app has been opened, so it can cover it with a block screen. It only sees
-              which app is opened. It can&rsquo;t read your screen or what you type, and it never stores or sends which apps you
-              open.
-            </p>
-            <p>
-              If Android says <strong>Restricted setting</strong> when you turn it on, open Settings › Apps › Keep It Blocked,
-              tap the menu in the top corner and choose <strong>Allow restricted settings</strong>.
-            </p>
-          </>
-        ),
-      },
-      {
-        id: "data",
-        question: "What leaves my phone?",
-        answer: (
-          <>
-            <p>
-              Your activity history, app password and blocked sites and apps stay on your phone. If you turn on the web filter, the
-              addresses of the websites and services your phone uses are checked by the filter service you choose, so it can
-              block adult sites. The service doesn&rsquo;t see the pages you view or anything you type.
-            </p>
-            <p>
-              If you add an accountability partner, the app sends us their email, your name, and when protection stops or is
-              turned off, so we can email them. We keep a record of those emails for 90 days. The app never sends the sites you visit or the apps you use.
-            </p>
-            <p>The <Link href="/privacy">privacy policy</Link> has the details.</p>
-          </>
-        ),
-      },
-      {
-        id: "activity",
-        question: "Why doesn’t Activity show every website visited?",
-        answer: (
-          <p>
-            Android doesn&rsquo;t let apps read your browser history, so Keep It Blocked can&rsquo;t list every page. It can
-            record videos and music played, files downloaded and incognito tabs opened in supported browsers. You can turn this
-            off under Activity.
-          </p>
-        ),
-      },
-    ],
-  },
-  {
     id: "blocking",
     title: "Blocking sites and apps",
     items: [
+      {
+        id: "web-filter",
+        question: "What does the web filter block?",
+        answer: (
+          <>
+            <p>
+              The recommended filter blocks adult sites, and known scam and malware sites. Under Websites, you can choose one that
+              also blocks ads, sites about drugs, or sites with some adult content, such as Reddit. You can add your own sites to
+              any of them.
+            </p>
+            <p>
+              It works in every app and browser, including incognito tabs, on Wi-Fi and mobile data. It&rsquo;s off until you turn
+              it on. No filter catches everything, so if a site gets through, add it to your blocked sites.
+            </p>
+          </>
+        ),
+      },
       {
         id: "block-sites",
         question: "How do I block a specific website?",
@@ -188,6 +137,74 @@ export const FAQ: FaqGroup[] = [
     ],
   },
   {
+    id: "privacy",
+    title: "Privacy and permissions",
+    items: [
+      {
+        id: "notification-access",
+        question: "Why does it need notification access?",
+        answer: (
+          <>
+            <p>
+              When you open an incognito tab, your browser shows a notification. Keep It Blocked looks for that notification, so
+              it knows a tab is open and can close it straight away.
+            </p>
+            <p>
+              It only uses notifications from supported browsers. It ignores notifications from all your other apps, such as
+              messages and email.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: "accessibility-access",
+        question: "Why does app blocking need accessibility access?",
+        answer: (
+          <>
+            <p>
+              It&rsquo;s how the app knows a blocked app has been opened, so it can cover it with a block screen. It only sees
+              which app is opened. It can&rsquo;t read your screen or what you type, and it never stores or sends which apps you
+              open.
+            </p>
+            <p>
+              If Android says <strong>Restricted setting</strong> when you turn it on, open Settings › Apps › Keep It Blocked,
+              tap the menu in the top corner and choose <strong>Allow restricted settings</strong>.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: "data",
+        question: "What leaves my phone?",
+        answer: (
+          <>
+            <p>
+              Your activity history, app password and blocked sites and apps stay on your phone. If you turn on the web filter, the
+              addresses of the websites and services your phone uses are checked by the filter service you choose, so it can
+              block adult sites. The service doesn&rsquo;t see the pages you view or anything you type.
+            </p>
+            <p>
+              If you turn on email alerts for your accountability partner, the app sends us their email, the name of the person who uses the phone, and when protection stops or is
+              turned off, so we can email them. Alerts are off unless you turn them on in Settings. We keep a record of when that happens for 90 days. The app never sends the sites you visit or the apps you use.
+            </p>
+            <p>The <Link href="/privacy">privacy policy</Link> has the details.</p>
+          </>
+        ),
+      },
+      {
+        id: "activity",
+        question: "Why doesn’t Activity show every website visited?",
+        answer: (
+          <p>
+            Android doesn&rsquo;t let apps read your browser history, so Keep It Blocked can&rsquo;t list every page. It can
+            record videos and music played, files downloaded and incognito tabs opened in supported browsers. You can turn this
+            off under Activity.
+          </p>
+        ),
+      },
+    ],
+  },
+  {
     id: "staying-on",
     title: "Keeping protection on",
     items: [
@@ -197,9 +214,9 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <ul>
-              <li>Set an app password, so nobody else can change your protection.</li>
+              <li>Go to Settings › Unlock method and choose App password, so nobody else can change your protection.</li>
               <li>Turn on Always-on VPN if you use the web filter.</li>
-              <li>Leave Protection alerts on, so you&rsquo;re told if something stops working.</li>
+              <li>Leave Alerts on this phone on in Settings, so you&rsquo;re told if something stops working.</li>
             </ul>
             <p>
               Android still lets anyone using the phone uninstall the app or remove its access in settings. To prevent that,
@@ -213,7 +230,11 @@ export const FAQ: FaqGroup[] = [
         question: "What is an accountability partner told?",
         answer: (
           <>
-            <p>Add someone you trust under Settings › Accountability partner. If they accept, we email them when:</p>
+            <p>
+              Nothing, unless you turn on email alerts. Adding someone in Settings under Accountability partner (called Parent or
+              guardian if the app is set up for someone else) only lets them give you unlock codes.
+            </p>
+            <p>To tell them about problems too, turn on Email them alerts. If they accept, we email them when:</p>
             <ul>
               <li>protection stops working, or is turned off or reduced</li>
               <li>an unlock code is created on your phone, or the way to turn off protection changes</li>
@@ -224,7 +245,7 @@ export const FAQ: FaqGroup[] = [
               A phone that&rsquo;s switched off or offline for a day can&rsquo;t check in either, so that last email doesn&rsquo;t
               always mean something is wrong.
             </p>
-            <p>They aren&rsquo;t told which sites you visit or which apps you use, and can stop the emails at any time.</p>
+            <p>They aren&rsquo;t told which sites you visit or which apps you use, and can stop the emails at any time. You can also turn them off in Settings.</p>
           </>
         ),
       },
@@ -234,8 +255,8 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              It gives you time to change your mind before you turn something off or unblock it. To turn it on, go to Settings ›
-              Disabling protection and choose 3-day delay.
+              It gives you time to change your mind before you turn something off or unblock it. To turn it on, go to
+              Settings › Unlock method and choose 3-day delay.
             </p>
             <p>
               After that, when you want to turn something off, you create an unlock code and save it. It starts working 3 days
@@ -248,16 +269,12 @@ export const FAQ: FaqGroup[] = [
               share it with you. It works straight away, for 24 hours.
             </p>
             <p>
-              Make sure your partner&rsquo;s email is correct. Ask them to confirm it, and that they can open emails sent to it.
-            </p>
-            <p>
-              For the strictest option, choose Accountability partner only under Disabling protection. Then 3-day codes don&rsquo;t
-              work either, so if the email is wrong or your partner can&rsquo;t be reached, you won&rsquo;t be able to turn
-              anything off.
+              For the strictest option, choose Accountability partner only as the unlock method. Then 3-day codes don&rsquo;t
+              work either.
             </p>
             <p>
               The delay covers changes made in the app. It can&rsquo;t stop someone uninstalling it or removing its access in
-              Android&rsquo;s settings, but an accountability partner is emailed if that happens.
+              Android&rsquo;s settings, but your accountability partner is told if that happens and you&rsquo;ve turned on email alerts for them.
             </p>
           </>
         ),

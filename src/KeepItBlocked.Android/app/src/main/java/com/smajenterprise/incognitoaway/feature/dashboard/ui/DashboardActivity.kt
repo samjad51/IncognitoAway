@@ -91,6 +91,7 @@ import com.smajenterprise.incognitoaway.feature.tabblocking.ui.openBrowserNotifi
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.timeLabel
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.AlwaysOnVpn
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.WebFilterStatus
+import com.smajenterprise.incognitoaway.feature.tabblocking.ui.TabBlockingActivity
 import com.smajenterprise.incognitoaway.feature.webfilter.service.ContentFilterVpnService
 import com.smajenterprise.incognitoaway.feature.webfilter.ui.AlwaysOnVpnSheet
 import com.smajenterprise.incognitoaway.feature.webfilter.ui.ContentFilterActivity
@@ -227,14 +228,25 @@ class DashboardActivity : ScreenActivity() {
             }
         }
         // Suggestions, most useful first.
-        // With unlock codes, changes to your own phone are already held back without a password.
-        if (!prefConfig.appPasswordExists() && !(prefConfig.changeMethod.needsCode && prefConfig.setupFor == SetupFor.SELF)) {
-            issues += Issue(
-                Icons.Default.Key, "Set an app password",
-                "Recommended. Stops other people changing settings in this app.",
-                Tone.NEUTRAL, "Set password"
-            ) {
-                startActivity(SettingsActivity.setPasswordIntent(this))
+        if (!prefConfig.appPasswordExists()) {
+            val someoneElse = prefConfig.setupFor == SetupFor.SOMEONE_ELSE
+            if (!prefConfig.changeMethod.needsCode) {
+                issues += Issue(
+                    Icons.Default.Key, "Set up an unlock method",
+                    if (someoneElse) "Right now, the person using this phone can change these settings and turn everything off."
+                    else "Make sure protection can't be turned off on impulse, or by someone else. Choose a password, a 3-day delay or codes from someone you trust.",
+                    if (someoneElse) Tone.WARNING else Tone.NEUTRAL, "Set up"
+                ) {
+                    startActivity(SettingsActivity.setUpUnlockMethodIntent(this))
+                }
+            } else if (someoneElse) {
+                issues += Issue(
+                    Icons.Default.Key, "Set an app password",
+                    "Recommended. Stops them opening this app and seeing its settings.",
+                    Tone.NEUTRAL, "Set password"
+                ) {
+                    startActivity(SettingsActivity.setPasswordIntent(this))
+                }
             }
         }
         coverage.unconfirmedNames?.let { names ->
@@ -242,7 +254,7 @@ class DashboardActivity : ScreenActivity() {
                 Icons.Default.Block, "Test tab blocking",
                 "Check that incognito tabs are really closed in $names. It takes a few seconds.",
                 Tone.NEUTRAL, if (prefConfig.incognitoTestBrowser != null) "Finish test" else "Test"
-            ) { openTab(this, TopLevelDestination.BLOCKING) }
+            ) { openTab(this, TopLevelDestination.BLOCKING) { putExtra(TabBlockingActivity.EXTRA_START_TEST, true) } }
         }
         if (strictStatus == null && filterStatus == WebFilterStatus.ON && ContentFilterVpnService.alwaysOn(prefConfig) == AlwaysOnVpn.OFF) {
             issues += Issue(

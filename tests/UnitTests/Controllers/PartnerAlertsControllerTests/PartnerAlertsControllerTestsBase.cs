@@ -9,25 +9,28 @@ using KeepItBlocked.Api.EmailTemplates;
 using KeepItBlocked.Api.Models;
 using KeepItBlocked.Api.Repositories;
 using KeepItBlocked.Api.Services;
+using KeepItBlocked.Dtos.Devices;
 using KeepItBlocked.Dtos.PartnerAlerts;
 using KeepItBlocked.UnitTests.Fakes;
 using KeepItBlocked.UnitTests.Fixtures;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using NSubstitute;
 
 namespace KeepItBlocked.UnitTests.Controllers.PartnerAlertsControllerTests;
 
 public abstract class PartnerAlertsControllerTestsBase
 {
+    protected const string DeviceTokenIssuer = "https://issuer.example.com";
+
+    protected readonly DevicesController _devicesController;
     protected readonly PartnerAlertsController _controller;
     protected readonly Device _device;
     protected readonly IRequestContext _requestContext = RequestContextFakes.Default;
-    protected readonly SilentDevicesService _silentDevicesService;
+    protected readonly UninstalledDevicesService UninstalledDevicesService;
     protected readonly InMemoryDevicesRepository _devicesRepository = new();
-    protected readonly InMemoryDeviceEventsRepository _deviceEventsRepository = new();
+    protected readonly InMemoryDeviceEventsRepository _deviceEventsRepository;
     protected readonly IRateLimitsRepository _rateLimitsRepository = RateLimitsRepositoryFakes.Default;
     protected readonly ISilenceChecksRepository _silenceChecksRepository = Substitute.For<ISilenceChecksRepository>();
     protected readonly FakeMailProxy _mailProxy = new();
@@ -35,18 +38,23 @@ public abstract class PartnerAlertsControllerTestsBase
 
     protected PartnerAlertsControllerTestsBase()
     {
+        _deviceEventsRepository = new InMemoryDeviceEventsRepository(_timeProvider);
         var webClientOptions = Options.Create(new WebClientOptions { BaseUrl = "https://example.test" });
+        var deviceTokenOptions = Options.Create(new DeviceTokenOptions { Issuer = DeviceTokenIssuer, SigningKey = new string('k', 32) });
+        var accessTokensService = new AccessTokensService(deviceTokenOptions, _timeProvider);
         var service = new PartnerAlertsService(
-            _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, _mailProxy, webClientOptions, _timeProvider);
+            _devicesRepository, _devicesRepository, _rateLimitsRepository, accessTokensService, _mailProxy,
+            webClientOptions, _timeProvider);
 
-        _controller = new PartnerAlertsController(_requestContext, service)
-        {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
-        };
+        var devicesService = new DevicesService(
+            _devicesRepository, _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, service, accessTokensService, _timeProvider);
+        _devicesController = new DevicesController(_requestContext, devicesService);
 
-        _silentDevicesService = new SilentDevicesService(
-            _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, _silenceChecksRepository, _mailProxy,
-            Options.Create(new PartnerAlertsOptions()), webClientOptions, _timeProvider, NullLogger<SilentDevicesService>.Instance);
+        _controller = new PartnerAlertsController(_requestContext, service);
+
+        UninstalledDevicesService = new UninstalledDevicesService(
+            _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, _silenceChecksRepository, accessTokensService, _mailProxy,
+            Options.Create(new PartnerAlertsOptions()), webClientOptions, _timeProvider, NullLogger<UninstalledDevicesService>.Instance);
 
         _device = new Device { Id = "device-1", LastSeenAt = _timeProvider.Now };
         _devicesRepository.Update(_device);
@@ -54,9 +62,14 @@ public abstract class PartnerAlertsControllerTestsBase
         SetLastCheck(TimeSpan.FromHours(6), TimeSpan.FromDays(100));
     }
 
-    protected Task<SyncDeviceResponse> Sync(SyncDeviceRequest? request = null)
+    protected Task Sync(SyncDeviceRequest? request = null)
     {
-        return _controller.Sync(request ?? SyncDeviceRequestFixtures.Default());
+        return _devicesController.Sync(request ?? SyncDeviceRequestFixtures.Default());
+    }
+
+    protected Task<SetPartnerResponse> SetPartner(string partnerEmail = "a@example.com", string name = "Alex")
+    {
+        return _devicesController.SetPartner(SetPartnerRequestFixtures.Default(partnerEmail, name));
     }
 
     protected Task<PartnerInvitationResponse> Respond(string linkToken, PartnerAnswer answer)
@@ -65,10 +78,10 @@ public abstract class PartnerAlertsControllerTestsBase
         return _controller.Respond(new RespondToInvitationRequest { Answer = answer });
     }
 
-    /// <summary>Checks in with a partner who then accepts. Returns the partner's link token.</summary>
+    /// <summary>Sets a partner who then accepts. Returns the partner's link token.</summary>
     protected async Task<string> SetUpConfirmedPartner()
     {
-        await Sync();
+        await SetPartner();
         var linkToken = GetLinkToken(_mailProxy.Sent.Last());
         await Respond(linkToken, PartnerAnswer.Confirmed);
         _mailProxy.Sent.Clear();
@@ -77,7 +90,7 @@ public abstract class PartnerAlertsControllerTestsBase
 
     protected void SetToken(string token)
     {
-        _controller.Request.Headers.Authorization = $"Bearer {token}";
+        _requestContext.PartnerId.Returns(new JsonWebToken(token).Subject);
     }
 
     protected void SetLastCheck(TimeSpan ago, TimeSpan runningFor)

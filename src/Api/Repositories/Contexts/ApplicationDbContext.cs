@@ -9,6 +9,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 {
     public DbSet<Device> Devices { get; set; }
 
+    public DbSet<Partner> Partners { get; set; }
+
     public DbSet<DeviceEvent> DeviceEvents { get; set; }
 
     public DbSet<RateLimitUse> RateLimitUses { get; set; }
@@ -20,6 +22,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.ApplyConfiguration(new DeviceConfiguration());
+        modelBuilder.ApplyConfiguration(new PartnerConfiguration());
         modelBuilder.ApplyConfiguration(new DeviceEventConfiguration());
         modelBuilder.ApplyConfiguration(new RateLimitUseConfiguration());
         modelBuilder.ApplyConfiguration(new SilenceCheckConfiguration());

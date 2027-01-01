@@ -4,13 +4,25 @@ import { BROWSERS } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Features",
-  description: "Incognito tab blocking, web filtering, app blocking, activity and the settings that keep them on.",
+  description: "Block adult websites and any site you choose, keep SafeSearch on, close incognito tabs, block apps, and stop it all being turned off.",
   alternates: { canonical: "/features" },
 };
 
 const FEATURES = [
   {
-    title: "Tab blocking",
+    id: "web-filter",
+    title: "Web filter",
+    intro: "Blocks adult sites in every app and browser, in incognito too, on Wi-Fi and mobile data.",
+    points: [
+      ["Choice of filter", "The recommended filter blocks adult, scam and malware sites. Others add ads, drugs, or VPN and proxy sites. You can also use your own NextDNS or Control D profile."],
+      ["Your blocked sites", "Add any website. The whole site is blocked."],
+      ["SafeSearch", "Keep it on in Google, Bing, YouTube, DuckDuckGo, Brave Search and Yandex."],
+      ["Pictures and videos", "Hide media on Reddit and X while posts and replies keep working."],
+    ],
+  },
+  {
+    id: "tab-blocking",
+    title: "Incognito blocking",
     intro: "Closes incognito and private tabs as soon as they open.",
     points: [
       ["Schedule", "Block all day, or only during hours you set, such as 9 pm to 7 am."],
@@ -19,16 +31,7 @@ const FEATURES = [
     ],
   },
   {
-    title: "Web filtering",
-    intro: "Blocks adult sites in every app and browser, on Wi-Fi and mobile data.",
-    points: [
-      ["Your blocked sites", "Add any website. The whole site is blocked."],
-      ["Choice of filter", "Adult content only, or add ads, drugs, or VPN and proxy sites. You can also use your own NextDNS or Control D profile."],
-      ["SafeSearch", "Keep it on in Google, Bing, YouTube, DuckDuckGo, Brave Search and Yandex."],
-      ["Pictures and videos", "Hide media on Reddit and X while posts and replies keep working."],
-    ],
-  },
-  {
+    id: "app-blocking",
     title: "App blocking",
     intro: "Covers the apps you choose with a block screen when they’re opened.",
     points: [
@@ -38,6 +41,7 @@ const FEATURES = [
     ],
   },
   {
+    id: "activity",
     title: "Activity",
     intro: "A record of what was played, downloaded or opened privately in supported browsers.",
     points: [
@@ -46,13 +50,14 @@ const FEATURES = [
     ],
   },
   {
+    id: "staying-on",
     title: "Staying on",
     intro: "Adding protection is instant. Disabling it takes more.",
     points: [
       ["App password", "Needed to turn anything off or unblock it."],
       ["3-day delay", "Swap the password for an unlock code that only starts working three days after you create it."],
-      ["Accountability partner", "Someone you trust is emailed if protection stops, is turned off or the app is uninstalled. They can also hold your unlock codes, and you can make theirs the only codes that work."],
-      ["Protection alerts", "A notification on the phone if something stops working."],
+      ["Accountability partner", "Someone you trust can give you an unlock code without the 3-day wait. You can make theirs the only codes that work, and choose to email them if protection stops."],
+      ["Protection alerts", "Be told if something stops working: on the phone, by email to your accountability partner, or both."],
     ],
   },
 ];
@@ -64,8 +69,8 @@ export default function Features() {
         Use one feature or all of them. Each can be switched on separately.
       </PageHeader>
       <Container>
-        {FEATURES.map(({ title, intro, points }) => (
-          <section key={title} className="grid gap-8 border-t border-line py-14 md:grid-cols-[2fr_3fr] md:gap-16 md:py-20">
+        {FEATURES.map(({ id, title, intro, points }) => (
+          <section key={id} id={id} className="grid gap-8 border-t border-line py-14 md:grid-cols-[2fr_3fr] md:gap-16 md:py-20">
             <div>
               <h2 className="headline-lg">{title}</h2>
               <p className="mt-4 text-lg text-mist">{intro}</p>
@@ -81,7 +86,7 @@ export default function Features() {
           </section>
         ))}
         <section id="browsers" className="rounded-tile bg-tile p-7 sm:p-12">
-          <h2 className="headline-md">Browsers supported by tab blocking</h2>
+          <h2 className="headline-md">Browsers supported by incognito blocking</h2>
           <ul className="mt-6 grid gap-x-8 gap-y-2 text-mist sm:grid-cols-2 lg:grid-cols-3">
             {BROWSERS.map((b) => <li key={b}>{b}</li>)}
           </ul>

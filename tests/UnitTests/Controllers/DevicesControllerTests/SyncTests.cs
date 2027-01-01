@@ -1,0 +1,105 @@
+using System;
+using System.Net.Http;
+using System.Threading.Tasks;
+using FluentAssertions;
+using KeepItBlocked.Api.Exceptions;
+using KeepItBlocked.Api.Models;
+using KeepItBlocked.Dtos.Devices;
+using KeepItBlocked.UnitTests.Controllers.PartnerAlertsControllerTests;
+using Xunit;
+using static KeepItBlocked.UnitTests.Fixtures.SyncDeviceRequestFixtures;
+
+namespace KeepItBlocked.UnitTests.Controllers.DevicesControllerTests;
+
+public class SyncTests : PartnerAlertsControllerTestsBase
+{
+    [Fact]
+    public async Task Sync_WhenPartnerHasNotAnswered_SavesTheEventWithoutSendingIt()
+    {
+        await SetPartner();
+        _mailProxy.Sent.Clear();
+
+        await Sync(Default(events: Event()));
+
+        _mailProxy.Sent.Should().BeEmpty();
+        _deviceEventsRepository.Events.Should().ContainSingle().Which.Id.Should().Be(EventId.ToString());
+    }
+
+    [Fact]
+    public async Task Sync_WhenEventIsSentTwice_EmailsItOnce()
+    {
+        await SetUpConfirmedPartner();
+        var deviceEvent = Event(at: Now.ToOffset(TimeSpan.FromHours(5.5)));
+        var request = Default(events: [deviceEvent, deviceEvent]);
+
+        await Sync(request);
+        await Sync(request);
+
+        var email = _mailProxy.Sent.Should().ContainSingle().Subject;
+        email.To.Should().Be("a@example.com");
+        email.Text.Split("- 1 Jan 2027, 3:00 PM: The web filter was turned off or reduced in the app.").Should().HaveCount(2);
+
+        var device = await _devicesRepository.GetById(_device.Id!);
+        _deviceEventsRepository.Events.Should().BeEquivalentTo([new DeviceEvent
+        {
+            DeviceId = device!.Id!,
+            Id = EventId.ToString(),
+            Category = DeviceEvent.EventCategory.ProtectionReduced,
+            Detail = DeviceEvent.EventDetail.WebFilter,
+            OccurredAt = Now,
+            CreatedAt = Now
+        }]);
+    }
+
+    [Fact]
+    public async Task Sync_WhenEventEmailFails_SendsItNextTime()
+    {
+        await SetUpConfirmedPartner();
+        _mailProxy.IsDown = true;
+        await Assert.ThrowsAsync<HttpRequestException>(() => Sync(Default(events: Event())));
+        _deviceEventsRepository.Events.Should().BeEmpty();
+
+        _mailProxy.IsDown = false;
+        await Sync(Default(events: Event()));
+
+        _mailProxy.Sent.Should().ContainSingle();
+        _deviceEventsRepository.Events.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Sync_WhenDetailDoesNotFitTheCategory_SavesTheEventWithoutSendingIt()
+    {
+        await SetUpConfirmedPartner();
+
+        await Sync(Default(events: Event(SyncDeviceRequest.EventCategory.UnlockCodeCreated, SyncDeviceRequest.EventDetail.Strict)));
+
+        _mailProxy.Sent.Should().BeEmpty();
+        _deviceEventsRepository.Events.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void EventEnums_MatchTheModel()
+    {
+        Enum.GetNames<DeviceEvent.EventCategory>().Should().StartWith(Enum.GetNames<SyncDeviceRequest.EventCategory>());
+        Enum.GetNames<DeviceEvent.EventDetail>().Should().Equal(Enum.GetNames<SyncDeviceRequest.EventDetail>());
+    }
+
+    [Fact]
+    public async Task Sync_WhenThereIsNoPartner_SavesNothing()
+    {
+        await Sync(Default(events: Event()));
+
+        _mailProxy.Sent.Should().BeEmpty();
+        _deviceEventsRepository.Events.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Sync_WhenDeviceWasDeleted_ThrowsUnauthorized()
+    {
+        await _devicesRepository.Delete(_device);
+
+        await Assert.ThrowsAsync<UnauthorizedException>(() => Sync());
+
+        _mailProxy.Sent.Should().BeEmpty();
+    }
+}

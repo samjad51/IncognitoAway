@@ -11,16 +11,16 @@ using Microsoft.Extensions.Options;
 namespace KeepItBlocked.Api.Jobs;
 
 /// <summary>Checks for silent devices every 6 hours, or more often if the silence limit has been shortened for testing.</summary>
-public class SilentDevicesBackgroundService : BackgroundService
+public class BlockingStatusNotifierBackgroundService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IOptions<PartnerAlertsOptions> _options;
-    private readonly ILogger<SilentDevicesBackgroundService> _logger;
+    private readonly ILogger<BlockingStatusNotifierBackgroundService> _logger;
 
-    public SilentDevicesBackgroundService(
+    public BlockingStatusNotifierBackgroundService(
         IServiceScopeFactory scopeFactory,
         IOptions<PartnerAlertsOptions> options,
-        ILogger<SilentDevicesBackgroundService> logger)
+        ILogger<BlockingStatusNotifierBackgroundService> logger)
     {
         _scopeFactory = scopeFactory;
         _options = options;
@@ -36,7 +36,7 @@ public class SilentDevicesBackgroundService : BackgroundService
             try
             {
                 using var scope = _scopeFactory.CreateScope();
-                await scope.ServiceProvider.GetRequiredService<SilentDevicesService>().Check();
+                await scope.ServiceProvider.GetRequiredService<UninstalledDevicesService>().Check();
             }
             catch (Exception exception)
             {

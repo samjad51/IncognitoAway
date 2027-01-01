@@ -1,0 +1,19 @@
+meta {
+  name: Get Partner
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{host}}/devices/partner
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{deviceToken}}
+}
+
+docs {
+  `status`: none, pending, confirmed, stopped.
+}

@@ -128,7 +128,18 @@ class TabBlockingActivity : ScreenActivity() {
         super.onResume()
         refresh()
         testToFinish = prefConfig.incognitoTestBrowser?.let { pkg -> coverage?.browsers?.find { it.packageName == pkg } }
+        if (intent.getBooleanExtra(EXTRA_START_TEST, false)) {
+            intent.removeExtra(EXTRA_START_TEST)
+            if (testToFinish == null) testToStart = nextToTest()
+        }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    private fun nextToTest(): BrowserCheck? = coverage?.browsers?.find { it.status == BrowserCheck.Status.UNCONFIRMED }
 
     private fun refresh() {
         prefConfig = AppPreferences(applicationContext)
@@ -468,7 +479,7 @@ class TabBlockingActivity : ScreenActivity() {
                 description = "Run a quick test to check that incognito tabs are closed in ${coverage?.unconfirmedNames}.",
                 tone = Tone.WARNING
             ) {
-                HeroButton("Test now") { testToStart = coverage?.browsers?.find { it.status == BrowserCheck.Status.UNCONFIRMED } }
+                HeroButton("Test now") { testToStart = nextToTest() }
             }
             else -> StatusHero(
                 icon = Icons.Default.CheckCircle,
@@ -591,5 +602,10 @@ class TabBlockingActivity : ScreenActivity() {
                 onDismiss = { confirmAllowChrome = false }
             )
         }
+    }
+
+    companion object {
+        /** Opens the sheet that starts the next browser test. */
+        const val EXTRA_START_TEST = "StartTest"
     }
 }

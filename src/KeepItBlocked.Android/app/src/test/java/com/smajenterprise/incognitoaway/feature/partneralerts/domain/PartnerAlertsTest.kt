@@ -6,16 +6,28 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.IOException
+import java.util.TimeZone
 
 class PartnerAlertsTest {
     private val hour = 60 * 60 * 1000L
-    private fun event(id: Int) = QueuedEvent("id-$id", "PROTECTION_REDUCED", "WEB_FILTER", id.toLong())
+    private fun event(id: Int) = QueuedEvent("id-$id", "protectionReduced", "webFilter", id.toLong())
 
     @Test fun readsTheTokenFromRegistration() {
         assertEquals("aa.b-b.c_c", PartnerAlertsApi.parseToken("""{"token":"aa.b-b.c_c"}"""))
         listOf("<html>", "{}", """{"token":""}""", """{"token":"a.b"}""").forEach {
             assertThrows(IOException::class.java) { PartnerAlertsApi.parseToken(it) }
         }
+    }
+
+    @Test fun sendsTimesInThePhonesTimeZone() {
+        fun sent(at: Long, zone: String) =
+            PartnerAlertsApi.eventsJson(listOf(QueuedEvent("id", "T", "D", at)), TimeZone.getTimeZone(zone)).getJSONObject(0).getString("at")
+        val newYear = 1_798_795_800_000L // 2027-01-01T09:30:00Z
+        assertEquals("2027-01-01T09:30:00+00:00", sent(newYear, "UTC"))
+        assertEquals("2027-01-01T20:30:00+11:00", sent(newYear, "Australia/Sydney"))
+        assertEquals("2027-01-01T06:00:00-03:30", sent(newYear, "America/St_Johns"))
+        assertEquals("1970-01-01T00:00:00+00:00", sent(Long.MIN_VALUE, "UTC"))
+        assertEquals("2100-01-01T00:00:00+00:00", sent(Long.MAX_VALUE, "UTC"))
     }
 
     @Test fun queueSurvivesSaving() {

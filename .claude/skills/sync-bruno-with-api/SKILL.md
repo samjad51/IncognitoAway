@@ -174,20 +174,11 @@ def status_test(label, code, var=None, field="id"):
 
 # ---------- Partner Alerts ----------
 folder("Partner Alerts", "Partner Alerts", 2)
-req("Partner Alerts", "Sync Device", 1, "post", "{{host}}/partner-alerts", token="{{deviceToken}}", body={
-    "partnerEmail": "partner@example.com",
-    "name": "Alex",
-    "events": [{"id": "event-0001", "type": "PROTECTION_REDUCED", "detail": "WEB_FILTER", "at": 1798761600000}],
-    "utcOffsetMinutes": 600,
-}, tests=status_test("Device synced", 200),
-    docs="`deviceToken` is set by Register Device. An empty `partnerEmail` removes the partner.\n"
-         "Event types and details are listed in PartnerEvent.cs.")
-req("Partner Alerts", "Get Invitation", 2, "get", "{{host}}/partner-alerts/invitation", token="{{linkToken}}",
+req("Partner Alerts", "Get Invitation", 1, "get", "{{host}}/partner-alerts/invitation", token="{{linkToken}}",
     docs="`linkToken` is the token in the link of the partner's emails (http://localhost:8026).")
-req("Partner Alerts", "Respond to Invitation", 3, "put", "{{host}}/partner-alerts/invitation", token="{{linkToken}}",
+req("Partner Alerts", "Respond to Invitation", 2, "put", "{{host}}/partner-alerts/invitation", token="{{linkToken}}",
     body={"answer": "confirmed"}, docs="`answer`: confirmed, stopped.")
-
-req("Partner Alerts", "Resend Invitation", 4, "post", "{{host}}/partner-alerts/invitation", token="{{deviceToken}}",
+req("Partner Alerts", "Resend Partner Invitation", 3, "post", "{{host}}/partner-alerts/resend-partner-invitation", token="{{deviceToken}}",
     tests=status_test("Invitation sent", 200),
     docs="Sends nothing if the partner has answered. An address gets at most 3 invitations a day.")
 
@@ -196,6 +187,22 @@ folder("Devices", "Devices", 5)
 req("Devices", "Register Device", 1, "post", "{{host}}/devices", auth="none",
     tests=status_test("Device registered", 200, var="deviceToken", field="token"),
     docs="Sets `deviceToken`, which the device's other requests use.")
+req("Devices", "Sync Device", 2, "post", "{{host}}/devices/sync", token="{{deviceToken}}", body={
+    "events": [{"id": "0b2f1c5e-3d4a-4f6b-8c7d-9e0f1a2b3c4d", "category": "protectionReduced", "detail": "webFilter", "at": "2027-01-01T20:30:00+11:00"}],
+}, tests=status_test("Device synced", 202),
+    docs="`deviceToken` is set by Register Device.\n"
+         "Categories and details are listed in SyncDeviceRequest.cs, and the pairs that go together in DeviceEventExtensions.cs.")
+req("Devices", "Set Partner", 3, "put", "{{host}}/devices/partner", token="{{deviceToken}}",
+    body={"partnerEmail": "partner@example.com", "name": "Alex"}, tests=status_test("Partner set", 200),
+    docs="Emails a new partner an invitation, and tells the old one if they had accepted.")
+req("Devices", "Remove Partner", 4, "delete", "{{host}}/devices/partner", token="{{deviceToken}}",
+    tests=status_test("Partner removed", 204), docs="Emails the partner if they had accepted.")
+req("Devices", "Get Partner", 6, "get", "{{host}}/devices/partner", token="{{deviceToken}}",
+    docs="`status`: none, pending, confirmed, stopped.")
+
+req("Devices", "Add Partner", 5, "post", "{{host}}/devices/partner", token="{{deviceToken}}",
+    body={"partnerEmail": "partner@example.com", "name": "Alex"}, tests=status_test("Partner added", 200),
+    docs="Does the same as Set Partner.")
 
 # ---------- Unlock Codes ----------
 folder("Unlock Codes", "Unlock Codes", 3)

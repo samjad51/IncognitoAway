@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using FluentAssertions;
 using KeepItBlocked.Api.Exceptions;
 using KeepItBlocked.Dtos.PartnerAlerts;
+using NSubstitute;
 using Xunit;
 using static KeepItBlocked.UnitTests.Fixtures.SyncDeviceRequestFixtures;
 
@@ -14,7 +15,7 @@ public class InvitationTests : PartnerAlertsControllerTestsBase
     [Fact]
     public async Task GetInvitation_WhenLinkIsOpened_ReturnsItWithoutAccepting()
     {
-        await Sync();
+        await SetPartner();
         SetToken(GetLinkToken(_mailProxy.Sent.Single()));
 
         await _controller.GetInvitation();
@@ -26,7 +27,7 @@ public class InvitationTests : PartnerAlertsControllerTestsBase
     [Fact]
     public async Task GetInvitation_WhenLinkIsUnknown_ThrowsNotFound()
     {
-        SetToken("link-token-link-token-link-token-link-token");
+        _requestContext.PartnerId.Returns("partner-1");
 
         await Assert.ThrowsAsync<NotFoundException>(() => _controller.GetInvitation());
     }
@@ -37,16 +38,15 @@ public class InvitationTests : PartnerAlertsControllerTestsBase
         var link = await SetUpConfirmedPartner();
 
         var stopped = await Respond(link, PartnerAnswer.Stopped);
-        var sync = await Sync(Default(events: Event()));
+        await Sync(Default(events: Event()));
         _timeProvider.Now += TimeSpan.FromHours(25);
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
 
         stopped.Status.Should().Be(PartnerAlertStatus.Stopped);
-        sync.Status.Should().Be(PartnerAlertStatus.Stopped);
         _mailProxy.Sent.Should().BeEmpty();
 
         await Respond(link, PartnerAnswer.Confirmed);
-        await _silentDevicesService.Check();
+        await UninstalledDevicesService.Check();
 
         _mailProxy.Sent.Should().ContainSingle();
     }

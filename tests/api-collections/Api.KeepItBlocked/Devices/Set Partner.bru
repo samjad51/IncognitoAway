@@ -1,0 +1,32 @@
+meta {
+  name: Set Partner
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{host}}/devices/partner
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{deviceToken}}
+}
+
+body:json {
+  {
+    "partnerEmail": "partner@example.com",
+    "name": "Alex"
+  }
+}
+
+tests {
+  test("Partner set", function () {
+      expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  Emails a new partner an invitation, and tells the old one if they had accepted.
+}

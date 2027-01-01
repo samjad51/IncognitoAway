@@ -56,7 +56,7 @@ export function Tile({ children, className = "" }: { children: ReactNode; classN
   return <div className={`rise overflow-hidden rounded-tile bg-tile p-7 sm:p-10 ${className}`}>{children}</div>;
 }
 
-export function DownloadBand({ title = "Take incognito off the table." }: { title?: string }) {
+export function DownloadBand({ title = "Block it today. Keep it blocked." }: { title?: string }) {
   return (
     <section className="py-24 text-center sm:py-32">
       <Container>

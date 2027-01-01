@@ -34,18 +34,18 @@ public sealed class LambdaApiStack : Stack
         _props = props;
 
         var api = CreateFunction("lambda", "The Keep It Blocked API", Duration.Seconds(29));
-        var silentDevices = CreateFunction("silent-devices-lambda", "Emails partners of devices that have stopped checking in",
-            Duration.Minutes(5), job: "CheckSilentDevices");
+        var blockingStatusNotifier = CreateFunction("blocking-status-notifier-lambda", "Emails partners of devices that have stopped checking in",
+            Duration.Minutes(5), job: "BlockingStatusNotifier");
 
-        _ = new Rule(this, ResourceName("silent-devices-schedule"), new RuleProps
+        _ = new Rule(this, ResourceName("blocking-status-notifier-schedule"), new RuleProps
         {
-            RuleName = ResourceName("silent-devices-schedule"),
+            RuleName = ResourceName("blocking-status-notifier-schedule"),
             Schedule = Schedule.Rate(Duration.Hours(6)),
-            Targets = [new LambdaFunction(silentDevices)]
+            Targets = [new LambdaFunction(blockingStatusNotifier)]
         });
 
         CreateApiGateway(api);
-        CreateAlarms(api, silentDevices);
+        CreateAlarms(api, blockingStatusNotifier);
     }
 
     /// <param name="name">Added to the end of the function's name.</param>
@@ -157,7 +157,7 @@ public sealed class LambdaApiStack : Stack
         _ = new CfnOutput(this, "ApiUrl", new CfnOutputProps { Value = $"https://{host}" });
     }
 
-    private void CreateAlarms(IFunction api, IFunction silentDevices)
+    private void CreateAlarms(IFunction api, IFunction blockingStatusNotifier)
     {
         var topic = new Topic(this, ResourceName("alarms-topic"), new TopicProps
         {
@@ -167,17 +167,17 @@ public sealed class LambdaApiStack : Stack
 
         // The API handles its own exceptions, so failed requests show in its logs and not in the function's error count.
         AddAlarm("api-errors-alarm", "The API logged an error, so check its logs", topic, ErrorLogMetric("api-errors", api));
-        AddAlarm("silent-devices-errors-alarm", "Couldn't tell a partner about a silent device, so check the logs", topic,
-            ErrorLogMetric("silent-devices-errors", silentDevices));
-        AddAlarm("silent-devices-failed-alarm", "The check for silent devices failed or timed out", topic,
-            silentDevices.MetricErrors(new MetricOptions { Period = Duration.Minutes(15) }));
+        AddAlarm("blocking-status-notifier-errors-alarm", "Couldn't tell a partner about a silent device, so check the logs", topic,
+            ErrorLogMetric("blocking-status-notifier-errors", blockingStatusNotifier));
+        AddAlarm("blocking-status-notifier-failed-alarm", "The check for silent devices failed or timed out", topic,
+            blockingStatusNotifier.MetricErrors(new MetricOptions { Period = Duration.Minutes(15) }));
 
         // Without checks, partners aren't told when the app is uninstalled.
-        var notRunning = new Alarm(this, ResourceName("silent-devices-not-running-alarm"), new AlarmProps
+        var notRunning = new Alarm(this, ResourceName("blocking-status-notifier-not-running-alarm"), new AlarmProps
         {
-            AlarmName = ResourceName("silent-devices-not-running-alarm"),
+            AlarmName = ResourceName("blocking-status-notifier-not-running-alarm"),
             AlarmDescription = "The check for silent devices hasn't run for 12 hours",
-            Metric = silentDevices.MetricInvocations(new MetricOptions { Period = Duration.Hours(12) }),
+            Metric = blockingStatusNotifier.MetricInvocations(new MetricOptions { Period = Duration.Hours(12) }),
             Threshold = 1,
             ComparisonOperator = ComparisonOperator.LESS_THAN_THRESHOLD,
             EvaluationPeriods = 1,

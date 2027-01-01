@@ -12,10 +12,10 @@ export default function Home() {
     <>
       <section className="overflow-hidden pt-16 text-center sm:pt-24">
         <Container>
-          <h1 className="headline-xl">Incognito ends here.</h1>
+          <h1 className="headline-xl">Block adult sites. Keep them blocked.</h1>
           <p className="lede mx-auto mt-6 max-w-2xl">
-            Keep It Blocked closes private tabs the moment they open, filters adult websites and blocks the apps you choose.
-            For your child&rsquo;s Android phone, or your own.
+            Keep It Blocked filters the web in every app and browser on Android. It closes incognito tabs and blocks the apps you
+            choose, too. For your child&rsquo;s phone, or your own.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-2">
             <PlayButton />
@@ -29,29 +29,26 @@ export default function Home() {
 
       <section className="relative bg-ink py-24 sm:py-32">
         <Container>
-          <h2 className="headline-lg max-w-3xl">Three ways to block. One app.</h2>
+          <h2 className="headline-lg max-w-3xl">Start with the web. Then close the gaps.</h2>
 
           <div className="mt-12 grid gap-5 lg:grid-cols-5">
-            <Tile className="grid items-center gap-10 md:grid-cols-2 lg:col-span-5">
+            <Tile className="grid items-center gap-10 md:grid-cols-2 md:gap-14 lg:col-span-5">
               <div>
-                <h3 className="headline-md">Private tabs close themselves.</h3>
+                <h3 className="headline-md">Adult sites, blocked in every app and browser.</h3>
                 <p className="mt-4 text-mist">
-                  Open an incognito tab and it&rsquo;s gone. Works all day or during the hours you set, in{" "}
-                  {BROWSERS.slice(0, 3).join(", ")} and more.
+                  Turn on the web filter and adult sites stop loading, on Wi-Fi and mobile data. The recommended filter blocks
+                  known scam and malware sites too.
                 </p>
+                <p className="mt-4 text-mist">
+                  Then make it yours. Add any site you&rsquo;d rather not see, keep SafeSearch on, or hide pictures and videos on
+                  Reddit and X.
+                </p>
+                <div className="mt-4"><MoreLink href="/features#web-filter">What the web filter can do</MoreLink></div>
               </div>
-              <TabDemo />
-            </Tile>
-
-            <Tile className="lg:col-span-3">
-              <h3 className="headline-md">Adult sites, filtered everywhere.</h3>
-              <p className="mt-4 text-mist">
-                Turn on the web filter to block adult sites in every app and browser, on Wi-Fi and mobile data. Then add any
-                site you&rsquo;d rather not see.
-              </p>
-              <ul className="mt-8 divide-y divide-line rounded-2xl bg-tile-2 px-5">
+              <ul className="divide-y divide-line rounded-2xl bg-tile-2 px-5">
                 {[
                   ["Adult websites", "Blocked"],
+                  ["Scam and malware sites", "Blocked"],
                   ["reddit.com", "Blocked"],
                   ["Pictures and videos on X", "Hidden"],
                   ["SafeSearch", "On"],
@@ -62,6 +59,15 @@ export default function Home() {
                   </li>
                 ))}
               </ul>
+            </Tile>
+
+            <Tile className="lg:col-span-3">
+              <h3 className="headline-md">Incognito tabs close themselves.</h3>
+              <p className="mt-4 mb-8 text-mist">
+                The web filter works in incognito too, but you can shut those tabs as soon as they open. All day or during the
+                hours you set, in {BROWSERS.slice(0, 3).join(", ")} and more.
+              </p>
+              <TabDemo />
             </Tile>
 
             <Tile className="flex flex-col pb-0! lg:col-span-2">
@@ -82,11 +88,12 @@ export default function Home() {
             <div>
               <h3 className="headline-md">For your child</h3>
               <p className="mt-4 text-mist">
-                Lock your settings behind a password and get an alert on the phone if protection stops. Activity keeps a record
-                of videos, music and downloads from supported browsers, even after the browser&rsquo;s own history is cleared.
+                Filter adult sites, keep SafeSearch on and block the apps they&rsquo;re not ready for. Then lock your settings
+                behind a password, and get an alert on the phone if protection stops.
               </p>
               <p className="mt-4 text-mist">
-                We recommend telling them it&rsquo;s there, and blocking any browser that isn&rsquo;t supported.
+                Activity keeps a record of videos, music and downloads from supported browsers. We recommend telling them
+                it&rsquo;s there.
               </p>
             </div>
             <div>
@@ -96,7 +103,8 @@ export default function Home() {
                 unlock code you created three days earlier.
               </p>
               <p className="mt-4 text-mist">
-                Adding protection is always instant. By the time a code works, the moment has usually passed.
+                By the time a code works, the moment has usually passed. You can also ask someone you trust to be your
+                accountability partner, and make theirs the only codes that work.
               </p>
             </div>
           </div>
@@ -108,7 +116,7 @@ export default function Home() {
           <div className="rise rounded-tile bg-[linear-gradient(160deg,#5b2280,#2a0f3b_70%)] px-7 py-16 text-center sm:px-16 sm:py-24">
             <h2 className="headline-lg">Need it to stay put? Go Strict.</h2>
             <p className="lede mx-auto mt-5 max-w-2xl text-white/80!">
-              Strict takes incognito out of Chrome, locks the adult filter in place and stops Keep It Blocked being uninstalled.
+              Strict locks the adult filter in place, takes incognito out of Chrome and stops Keep It Blocked being uninstalled.
               It&rsquo;s set up once, from a computer.
             </p>
             <div className="mt-5"><MoreLink href="/strict-mode">Learn about Strict</MoreLink></div>
@@ -136,7 +144,7 @@ export default function Home() {
       <section>
         <Container>
           <h2 className="headline-lg mb-10">Questions, answered.</h2>
-          <FaqList items={pickFaq("browsers", "notification-access", "tampering", "delay")} />
+          <FaqList items={pickFaq("web-filter", "browsers", "tampering", "delay")} />
           <div className="mt-4"><MoreLink href="/faq">See every question</MoreLink></div>
         </Container>
       </section>

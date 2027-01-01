@@ -17,7 +17,7 @@ namespace KeepItBlocked.Api.Services;
 public class UnlockCodesService
 {
     // The Android app checks these too (PartnerToken.kt), so change them together.
-    private const string Audience = "incognito-away-unlock";
+    public const string Audience = "incognito-away-unlock";
     private const string PartnerClaim = "accountability-partner";
 
     private const int CodesPerAddressPerDay = 5;
@@ -47,7 +47,7 @@ public class UnlockCodesService
     public async Task Send(CreateUnlockCodeRequest request)
     {
         var partnerEmail = request.PartnerEmail.NormaliseEmail();
-        var code = CreateCode(partnerEmail);
+        var code = CreateCode(_options.Value, partnerEmail, _timeProvider.GetUtcNow(), ValidFor);
 
         if (!await _rateLimitsRepository.TryUse($"unlock-code:{partnerEmail}", CodesPerAddressPerDay, TimeSpan.FromDays(1)))
         {
@@ -57,27 +57,27 @@ public class UnlockCodesService
         await _mailProxy.SendEmail(UnlockCodeEmails.UnlockCode(partnerEmail, code));
     }
 
-    private string CreateCode(string partnerEmail)
+    /// <summary>Signs a code that unlocks any device with this partner. The email must be in its normalised form.</summary>
+    public static string CreateCode(UnlockCodeOptions options, string partnerEmail, DateTimeOffset now, TimeSpan validFor)
     {
-        var now = _timeProvider.GetUtcNow();
         var handler = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false };
 
         return handler.CreateToken(new SecurityTokenDescriptor
         {
-            Issuer = _options.Value.Issuer,
+            Issuer = options.Issuer,
             Audience = Audience,
             IssuedAt = now.UtcDateTime,
-            Expires = (now + ValidFor).UtcDateTime,
+            Expires = (now + validFor).UtcDateTime,
             Claims = new Dictionary<string, object> { [PartnerClaim] = partnerEmail },
-            SigningCredentials = new SigningCredentials(GetPrivateKey(), SecurityAlgorithms.EcdsaSha256)
+            SigningCredentials = new SigningCredentials(GetPrivateKey(options), SecurityAlgorithms.EcdsaSha256)
         });
     }
 
-    private JsonWebKey GetPrivateKey()
+    private static JsonWebKey GetPrivateKey(UnlockCodeOptions options)
     {
         try
         {
-            return new JsonWebKey(_options.Value.PrivateKeyJwk);
+            return new JsonWebKey(options.PrivateKeyJwk);
         }
         catch (ArgumentException)
         {

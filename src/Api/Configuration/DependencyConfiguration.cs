@@ -1,5 +1,6 @@
 using System;
 using Amazon.SimpleEmail;
+using KeepItBlocked.Api.Configuration.Constants;
 using KeepItBlocked.Api.Configuration.Options;
 using KeepItBlocked.Api.Exceptions;
 using KeepItBlocked.Api.Extensions;
@@ -27,15 +28,16 @@ public static class DependencyConfiguration
             .AddSingleton(TimeProvider.System)
             .AddHttpContextAccessor()
             .AddTransient<IRequestContext, RequestContext>()
+            .AddTransient<AccessTokensService>()
             .AddTransient<DevicesService>()
             .AddTransient<PartnerAlertsService>()
-            .AddTransient<SilentDevicesService>()
+            .AddTransient<UninstalledDevicesService>()
             .AddTransient<UnlockCodesService>();
 
-        // Lambda only runs during requests, so on AWS a schedule starts SilentDevicesLambda instead.
+        // Lambda only runs during requests, so on AWS a schedule starts BlockingStatusNotifierLambda instead.
         if (!environment.IsAws())
         {
-            services.AddHostedService<SilentDevicesBackgroundService>();
+            services.AddHostedService<BlockingStatusNotifierBackgroundService>();
         }
 
         return services;
@@ -45,6 +47,7 @@ public static class DependencyConfiguration
     {
         return services
             .AddTransient<IDevicesRepository, DevicesRepository>()
+            .AddTransient<IPartnersRepository, PartnersRepository>()
             .AddTransient<IDeviceEventsRepository, DeviceEventsRepository>()
             .AddTransient<IRateLimitsRepository, RateLimitsRepository>()
             .AddTransient<ISilenceChecksRepository, SilenceChecksRepository>();
@@ -95,22 +98,31 @@ public static class DependencyConfiguration
         return services;
     }
 
-    /// <summary>Checks the device tokens that DevicesService creates.</summary>
+    /// <summary>Checks the tokens that AccessTokensService creates. Device tokens are the default.</summary>
     public static IServiceCollection RegisterAuthentication(this IServiceCollection services)
     {
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer();
+            .AddJwtBearer()
+            .AddJwtBearer(AuthenticationSchemes.PartnerLink, _ => { });
 
+        ConfigureJwtBearer(services, JwtBearerDefaults.AuthenticationScheme, DeviceTokenOptions.Audience);
+        ConfigureJwtBearer(services, AuthenticationSchemes.PartnerLink, DeviceTokenOptions.PartnerLinkAudience);
+
+        return services.AddAuthorization();
+    }
+
+    private static void ConfigureJwtBearer(IServiceCollection services, string scheme, string audience)
+    {
         services
-            .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .AddOptions<JwtBearerOptions>(scheme)
             .Configure<IOptions<DeviceTokenOptions>>((options, deviceTokenOptions) =>
             {
                 options.MapInboundClaims = false;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidIssuer = deviceTokenOptions.Value.Issuer,
-                    ValidAudience = DeviceTokenOptions.Audience,
+                    ValidAudience = audience,
                     IssuerSigningKey = deviceTokenOptions.Value.GetSecurityKey(),
                     ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
                     RequireExpirationTime = false
@@ -121,8 +133,6 @@ public static class DependencyConfiguration
                     OnChallenge = _ => throw new UnauthorizedException()
                 };
             });
-
-        return services.AddAuthorization();
     }
 
     public static IServiceCollection ConfigureDatabase(this IServiceCollection services, IConfiguration configuration)

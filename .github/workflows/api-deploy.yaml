@@ -60,7 +60,7 @@ jobs:
       env:
         IMAGE: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
       run: |
-        for function in keep-it-blocked-api-lambda keep-it-blocked-api-silent-devices-lambda; do
+        for function in keep-it-blocked-api-lambda keep-it-blocked-api-blocking-status-notifier-lambda; do
           aws lambda update-function-code --function-name $function --image-uri $IMAGE:${{ github.sha }} --query LastUpdateStatus
           aws lambda wait function-updated-v2 --function-name $function
         done

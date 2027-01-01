@@ -15,16 +15,16 @@ enum class PartnerStatus { PENDING, CONFIRMED, STOPPED }
 object PartnerAlerts {
     private val NAME = Regex("""[\p{L}\p{M}][\p{L}\p{M} '’-]{0,39}""")
 
-    /** The name in the form the API accepts, or null if it doesn't. Must match NamePattern in the API's PartnerAlertsService.cs. */
+    /** The name in the form the API accepts, or null if it doesn't. Must match NamePattern in the API's SetPartnerRequest.cs. */
     fun normaliseName(input: String): String? = input.trim().takeIf { NAME.matches(it) }
 
     fun status(prefs: AppPreferences): PartnerStatus? = PartnerStatus.entries.firstOrNull { it.name == prefs.partnerStatus }
 
-    /** Queues [event] and sends it as soon as there's a connection. Does nothing without a partner. */
+    /** Queues [event] and sends it as soon as there's a connection. Does nothing if no partner gets alerts. */
     fun record(context: Context, event: PartnerEvent) {
         val prefs = AppPreferences(context.applicationContext)
-        if (prefs.accountabilityPartner.isEmpty()) return
-        val queued = QueuedEvent(UUID.randomUUID().toString(), event.type, event.detail, System.currentTimeMillis())
+        if (prefs.alertsPartner.isEmpty()) return
+        val queued = QueuedEvent(UUID.randomUUID().toString(), event.category, event.detail, System.currentTimeMillis())
         editQueue(prefs) { EventQueue.add(it, queued) }
         PartnerSyncWorker.runSoon(context)
     }
@@ -43,8 +43,8 @@ object PartnerAlerts {
     }
 
     /**
-     * Call after a background check. Waits until the partner has accepted, because the API drops anything
-     * earlier, and they should still hear about a problem that lasts.
+     * Call after a background check. Waits until the partner has accepted, because the API doesn't email
+     * anything earlier, and they should still hear about a problem that lasts.
      */
     @Synchronized
     fun reportProblems(context: Context, problems: List<ProtectionProblem>) {
@@ -57,14 +57,34 @@ object PartnerAlerts {
         problems.filter { it.key in due }.map { PartnerEvent.stopped(it.kind) }.distinct().forEach { record(context, it) }
     }
 
-    /** Saves a new partner, or none if [email] is empty. The API tells the old one, and asks the new one to accept. */
+    /**
+     * Saves a new partner, or none if [email] is empty. A first partner isn't emailed alerts until [setEmailAlerts]. If
+     * alerts are already on, the API tells the old partner, and asks the new one to accept.
+     */
     fun setPartner(context: Context, email: String) {
         val prefs = AppPreferences(context.applicationContext)
+        if (prefs.accountabilityPartner.isEmpty() || email.isEmpty()) prefs.partnerAlertsEnabled = false
         if (email != prefs.accountabilityPartner) {
             prefs.accountabilityPartner = email
             prefs.partnerStatus = ""
             forgetReports(prefs)
         }
+        updateSchedules(context)
+    }
+
+    /**
+     * Starts or stops emailing alerts to the partner, who can still be sent unlock codes. When stopped, the API forgets
+     * the partner, and tells them if they had accepted. When started again, it asks them to accept.
+     */
+    fun setEmailAlerts(context: Context, on: Boolean) {
+        val prefs = AppPreferences(context.applicationContext)
+        prefs.partnerAlertsEnabled = on
+        prefs.partnerStatus = ""
+        forgetReports(prefs)
+        updateSchedules(context)
+    }
+
+    private fun updateSchedules(context: Context) {
         HealthCheckWorker.reschedule(context)
         PartnerSyncWorker.schedule(context)
         PartnerSyncWorker.runSoon(context)
@@ -89,8 +109,37 @@ object PartnerAlerts {
 
     /** The token that identifies this phone to the API. Registers the phone if it has none, so it can throw like [PartnerAlertsApi]. */
     fun deviceToken(prefs: AppPreferences): String = synchronized(tokenLock) {
-        prefs.partnerDeviceToken.ifEmpty { PartnerAlertsApi.register().also { prefs.partnerDeviceToken = it } }
+        prefs.partnerDeviceToken.ifEmpty {
+            PartnerAlertsApi.register().also {
+                prefs.partnerSaved = ""
+                prefs.partnerDeviceToken = it
+            }
+        }
     }
+
+    /** Whether the API has the current partner and name. */
+    fun isPartnerSaved(prefs: AppPreferences): Boolean =
+        prefs.partnerSaved == savedForm(prefs.alertsPartner, prefs.partnerUserName)
+
+    /** Saves the current partner and name on the API. Sends waiting events first, so a partner being replaced hears about them. */
+    fun savePartner(prefs: AppPreferences, token: String): PartnerStatus? {
+        val email = prefs.alertsPartner
+        val name = prefs.partnerUserName
+        sendEvents(prefs, token)
+        prefs.partnerOnWebsite = true // set first: if the answer is lost, the API may still have the partner
+        return PartnerAlertsApi.setPartner(token, email, name).also { prefs.partnerSaved = savedForm(email, name) }
+    }
+
+    /** Checks in only if there are events waiting. */
+    fun sendEvents(prefs: AppPreferences, token: String) {
+        val events = queue(prefs)
+        if (events.isEmpty()) return
+        PartnerAlertsApi.sync(token, events)
+        removeSent(prefs, events)
+    }
+
+    /** A name can't contain a line break, so this is never ambiguous. */
+    private fun savedForm(email: String, name: String) = "$name\n$email"
 
     /** Call when the API doesn't know [token]. The next check-in registers again. */
     fun forgetDeviceToken(prefs: AppPreferences, token: String) = synchronized(tokenLock) {
@@ -105,7 +154,8 @@ object PartnerAlerts {
         val prefs = AppPreferences(context.applicationContext)
         val token = deviceToken(prefs)
         val status = try {
-            PartnerAlertsApi.resendInvitation(token)
+            // A partner the API doesn't have yet is invited when they're saved.
+            if (isPartnerSaved(prefs)) PartnerAlertsApi.resendInvitation(token) else savePartner(prefs, token)
         } catch (e: PartnerAlertsApi.UnknownDevice) {
             forgetDeviceToken(prefs, token)
             null

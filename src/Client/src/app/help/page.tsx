@@ -7,11 +7,29 @@ import { DIAL_CODE, RECOVER_URL, SITE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Help",
-  description: "Fix tab blocking, keep the web filter on, recover your password and open the app when its icon is hidden.",
+  description: "Keep the web filter on, fix incognito blocking, recover your password and open the app when its icon is hidden.",
   alternates: { canonical: "/help" },
 };
 
 const TOPICS: { id: string; title: string; body: ReactNode }[] = [
+  {
+    id: "filter",
+    title: "The web filter stops after a restart",
+    body: (
+      <>
+        <p>Android only starts the filter by itself if it&rsquo;s set as the Always-on VPN.</p>
+        <ol>
+          <li>Open Settings › Network › VPN. On Samsung, it&rsquo;s Settings › Connections › More connection settings › VPN.</li>
+          <li>Tap the settings icon next to Keep It Blocked.</li>
+          <li>Turn on <strong>Always-on VPN</strong>.</li>
+        </ol>
+        <p>
+          Leave <strong>Block connections without VPN</strong> off. The filter only handles website lookups, so turning that on
+          stops everything from loading.
+        </p>
+      </>
+    ),
+  },
   {
     id: "tabs",
     title: "Incognito tabs aren’t being closed",
@@ -39,24 +57,6 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         <p>
           Still not working, and your phone isn&rsquo;t in English? Try switching its language to English. Also check that your
           browser is <Link href="/features#browsers">supported</Link>.
-        </p>
-      </>
-    ),
-  },
-  {
-    id: "filter",
-    title: "The web filter stops after a restart",
-    body: (
-      <>
-        <p>Android only starts the filter by itself if it&rsquo;s set as the Always-on VPN.</p>
-        <ol>
-          <li>Open Settings › Network › VPN. On Samsung, it&rsquo;s Settings › Connections › More connection settings › VPN.</li>
-          <li>Tap the settings icon next to Keep It Blocked.</li>
-          <li>Turn on <strong>Always-on VPN</strong>.</li>
-        </ol>
-        <p>
-          Leave <strong>Block connections without VPN</strong> off. The filter only handles website lookups, so turning that on
-          stops everything from loading.
         </p>
       </>
     ),
@@ -117,7 +117,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
     body: (
       <>
         <ul>
-          <li>Look under Accountability partner in the app&rsquo;s settings. It shows whether they&rsquo;ve accepted.</li>
+          <li>In the app&rsquo;s settings, check that Email them alerts is on under Accountability partner. It shows whether they&rsquo;ve accepted.</li>
           <li>Ask them to look for our email in their spam folder, open the link and choose Accept.</li>
           <li>Check that their address is correct, and that you&rsquo;ve entered your name.</li>
           <li>Your phone needs an internet connection to send alerts.</li>

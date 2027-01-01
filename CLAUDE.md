@@ -46,7 +46,7 @@ cd infrastructure && cdk synth --context environment=development
 - **Lambda**: nothing runs between requests, so don't rely on background services or memory shared between requests. Scheduled work goes in `src/Api/Jobs`, with a schedule in `LambdaApiStack.cs`.
 - **Settings**: `appsettings.*.json`, user secrets locally, and SSM parameters under `/keep-it-blocked` on AWS.
 - **Email**: Mailpit locally, SES on AWS.
-- **Kept in step by hand**: event names (`PartnerEvent.kt` and `PartnerEvent.cs`), name and email rules, unlock code claims (`PartnerToken.kt`, `UnlockCodesService.cs` and the issuer in `appsettings.json`), and public keys (`UnlockKeys.kt` and `UnlockPublicKeys.cs`).
+- **Kept in step by hand**: event names (`PartnerEvent.kt`, `SyncDeviceRequest.cs`, `DeviceEvent.cs` and `DeviceEventExtensions.cs`), name and email rules, unlock code claims (`PartnerToken.kt`, `UnlockCodesService.cs` and the issuer in `appsettings.json`), and public keys (`UnlockKeys.kt` and `UnlockPublicKeys.cs`).
 - **Package versions**: Centralized in `Directory.Packages.props`.
 - **Privacy**: sites visited and app names must never be sent to the API. If what's sent or stored changes, update the privacy policy, FAQ and `privacy_answer` together.
 

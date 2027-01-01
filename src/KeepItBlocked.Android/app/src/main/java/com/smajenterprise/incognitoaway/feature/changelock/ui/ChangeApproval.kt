@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ChangeMethod
+import com.smajenterprise.incognitoaway.core.model.SetupFor
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
@@ -97,11 +98,11 @@ fun ApproveChangeSheet(
  * it's always needed, even if the password was just used to open the app. Show [Dialog] in the screen's content.
  */
 class ChangeGate {
-    private class Request(val title: String, val message: String, val confirmLabel: String, val event: PartnerEvent, val action: () -> Unit)
+    private class Request(val title: String, val message: String, val confirmLabel: String, val event: PartnerEvent?, val action: () -> Unit)
 
     private var request by mutableStateOf<Request?>(null)
 
-    fun weaken(title: String, message: String, confirmLabel: String, event: PartnerEvent, action: () -> Unit) {
+    fun weaken(title: String, message: String, confirmLabel: String, event: PartnerEvent?, action: () -> Unit) {
         request = Request(title, message, confirmLabel, event, action)
     }
 
@@ -133,6 +134,8 @@ private fun UnlockCodePrompt(
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val partner = remember { AppPreferences(context.applicationContext).accountabilityPartner }
+    val setupFor = remember { AppPreferences(context.applicationContext).setupFor }
+    val contact = setupFor.contact
     val partnerOnly = remember { AppPreferences(context.applicationContext).changeMethod == ChangeMethod.PARTNER }
 
     if (creating) {
@@ -143,7 +146,7 @@ private fun UnlockCodePrompt(
         val app = context.applicationContext
         if (!PartnerToken.matches(token)) {
             if (partnerOnly) {
-                error = "Only a code from your accountability partner works. Check that you copied all of it."
+                error = "Only a code from your $contact works. Check that you copied all of it."
                 return
             }
             error = delayTokenError(context, DelayTokens(app).check(token))
@@ -154,7 +157,7 @@ private fun UnlockCodePrompt(
         scope.launch {
             val result = withContext(Dispatchers.IO) { PartnerTokens(app).check(token) }
             checking = false
-            error = partnerTokenError(result)
+            error = partnerTokenError(result, setupFor)
             if (error == null) onApproved()
         }
     }
@@ -162,8 +165,8 @@ private fun UnlockCodePrompt(
                 Text(message, style = MaterialTheme.typography.bodyMedium)
                 Text(
                     when {
-                        partnerOnly -> "Paste a code from your accountability partner."
-                        partner.isNotEmpty() -> "Paste a code from your accountability partner, or one you created at least 3 days ago."
+                        partnerOnly -> "Paste a code from your $contact."
+                        partner.isNotEmpty() -> "Paste a code from your $contact, or one you created at least 3 days ago."
                         else -> "Paste an unlock code you created at least 3 days ago."
                     },
                     style = MaterialTheme.typography.bodyMedium
@@ -183,11 +186,11 @@ private fun UnlockCodePrompt(
                     if (!partnerOnly) TextButton(onClick = { creating = true }, enabled = !checking) { Text("Create a code") }
                 }
                 if (partner.isNotEmpty()) {
-                    Text("To request a code, enter your partner's email on our website exactly as it's saved here: $partner", style = MaterialTheme.typography.bodyMedium)
+                    Text("To request a code, enter your $contact's email on our website exactly as it's saved here: $partner", style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = {
                         val opened = (context as? Activity)?.let { Links.open(it, AppConstants.REQUEST_UNLOCK_CODE_WEBSITE) } ?: false
                         if (!opened) error = "No browser found. Visit ${AppConstants.REQUEST_UNLOCK_CODE_WEBSITE}"
-                    }) { Text("Request a code from your partner") }
+                    }) { Text("Request a code from your $contact") }
                 }
     }
 }
@@ -202,12 +205,12 @@ private fun delayTokenError(context: Context, result: DelayToken.Result): String
 }
 
 /** Null if the code works. */
-private fun partnerTokenError(result: PartnerToken.Result): String? = when (result) {
+private fun partnerTokenError(result: PartnerToken.Result, setupFor: SetupFor): String? = when (result) {
     PartnerToken.Result.Valid -> null
     PartnerToken.Result.Expired -> "This code has expired. Request a new one."
     PartnerToken.Result.Invalid -> "That code isn't right. Check that you copied all of it."
-    PartnerToken.Result.WrongPartner -> "This code was sent to a different email from the accountability partner in Settings."
-    PartnerToken.Result.NoPartner -> "This code is from an accountability partner, but you haven't added one in Settings."
+    PartnerToken.Result.WrongPartner -> "This code was sent to a different email from the ${setupFor.contact} in Settings."
+    PartnerToken.Result.NoPartner -> "This code is from ${setupFor.aContact}, but you haven't added one in Settings."
     PartnerToken.Result.ClockNotAutomatic -> CLOCK_MESSAGE
 }
 

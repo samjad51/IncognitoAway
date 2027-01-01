@@ -1,9 +1,14 @@
+using System;
 using System.Collections.Concurrent;
+using System.Net;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using KeepItBlocked.Api.EmailTemplates;
 using KeepItBlocked.Api.Proxies;
 using KeepItBlocked.Api.Repositories.Contexts;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +30,9 @@ public class ApiFactory : WebApplicationFactory<KeepItBlocked.Api.Controllers.Pa
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Postgres",
             "Host=localhost;Port=5434;Database=keepitblocked_tests;Username=app;Password=P@ssw0rd01");
-        builder.ConfigureTestServices(services => services.AddSingleton<IMailProxy>(Mail));
+        builder.ConfigureTestServices(services => services
+            .AddSingleton<IMailProxy>(Mail)
+            .AddSingleton<IStartupFilter, RandomIpAddressFilter>());
     }
 
     protected override IHost CreateHost(IHostBuilder builder)
@@ -34,6 +41,25 @@ public class ApiFactory : WebApplicationFactory<KeepItBlocked.Api.Controllers.Pa
         using var scope = host.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
         return host;
+    }
+
+    /// <summary>Gives each run its own IP address, because the database keeps the rate limits of earlier runs.</summary>
+    private class RandomIpAddressFilter : IStartupFilter
+    {
+        private readonly IPAddress _ipAddress = new(RandomNumberGenerator.GetBytes(16));
+
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
+        {
+            return app =>
+            {
+                app.Use((HttpContext context, RequestDelegate nextMiddleware) =>
+                {
+                    context.Connection.RemoteIpAddress = _ipAddress;
+                    return nextMiddleware(context);
+                });
+                next(app);
+            };
+        }
     }
 
     public class RecordingMailProxy : IMailProxy

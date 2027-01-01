@@ -36,7 +36,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.People
@@ -52,7 +51,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -62,21 +60,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.smajenterprise.incognitoaway.BuildConfig
 import com.smajenterprise.incognitoaway.R
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
-import com.smajenterprise.incognitoaway.core.model.ChangeMethod
 import com.smajenterprise.incognitoaway.core.model.SetupFor
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
-import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.IconBadge
 import com.smajenterprise.incognitoaway.core.ui.components.InfoBanner
-import com.smajenterprise.incognitoaway.core.ui.components.PasswordField
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.SwitchRow
@@ -84,18 +78,12 @@ import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.colors
 import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
-import com.smajenterprise.incognitoaway.feature.changelock.domain.PartnerToken
-import com.smajenterprise.incognitoaway.feature.changelock.ui.PARTNER_EMAIL_ERROR
-import com.smajenterprise.incognitoaway.feature.changelock.ui.PartnerEmailField
-import com.smajenterprise.incognitoaway.feature.changelock.ui.USER_NAME_ERROR
-import com.smajenterprise.incognitoaway.feature.changelock.ui.UserNameField
 import com.smajenterprise.incognitoaway.feature.dashboard.ui.DashboardActivity
 import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
-import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
 import kotlinx.coroutines.launch
 import com.smajenterprise.incognitoaway.feature.webfilter.service.ContentFilterVpnService
 
-/** First-run setup: what the app does, who it's for, notification access, the web filter, and what protects the settings. */
+/** First-run setup: what the app does, who it's for, the web filter, and tab blocking. */
 class OnboardingActivity : ScreenActivity() {
     private lateinit var prefConfig: AppPreferences
     private var hasNotificationAccess by mutableStateOf(false)
@@ -160,36 +148,11 @@ class OnboardingActivity : ScreenActivity() {
 
     @Composable
     private fun OnboardingScreen() {
-        val pages = 5
+        val pages = 4
         val pagerState = rememberPagerState(pageCount = { pages })
         val scope = rememberCoroutineScope()
         var setupFor by rememberSaveable { mutableStateOf<SetupFor?>(null) }
         var recordActivity by rememberSaveable { mutableStateOf(false) }
-        // Kept here and only saved at the end, so setup can't be interrupted into a half-locked app.
-        var password by remember { mutableStateOf("") }
-        var confirmPassword by remember { mutableStateOf("") }
-        var passwordError by remember { mutableStateOf<String?>(null) }
-        val savePassword = {
-            passwordError = Authentication.newPasswordError(password, confirmPassword)
-            if (passwordError == null) { prefConfig.appPassword = password; finishOnboarding() }
-        }
-        var partnerEmail by rememberSaveable { mutableStateOf("") }
-        var partnerError by rememberSaveable { mutableStateOf<String?>(null) }
-        var userName by rememberSaveable { mutableStateOf("") }
-        var userNameError by rememberSaveable { mutableStateOf<String?>(null) }
-        val turnOnDelay = {
-            val hasPartner = partnerEmail.isNotBlank()
-            val partner = PartnerToken.normaliseEmail(partnerEmail)
-            val name = PartnerAlerts.normaliseName(userName)
-            if (hasPartner && partner == null) partnerError = PARTNER_EMAIL_ERROR
-            if (hasPartner && name == null) userNameError = USER_NAME_ERROR
-            if (!hasPartner || (partner != null && name != null)) {
-                if (hasPartner) prefConfig.partnerUserName = name.orEmpty()
-                PartnerAlerts.setPartner(this, partner.orEmpty())
-                prefConfig.changeMethod = ChangeMethod.DELAY
-                finishOnboarding()
-            }
-        }
         val goTo: (Int) -> Unit = { page -> scope.launch { pagerState.animateScrollToPage(page) } }
 
         BackHandler(enabled = pagerState.currentPage > 0) { goTo(pagerState.currentPage - 1) }
@@ -211,13 +174,8 @@ class OnboardingActivity : ScreenActivity() {
                             recordActivity = recordActivity,
                             onRecordActivity = { recordActivity = it }
                         )
-                        2 -> NotificationPage()
-                        3 -> WebFilterPage()
-                        else -> if (setupFor == SetupFor.SOMEONE_ELSE) PasswordPage(
-                            password, { password = it; passwordError = null },
-                            confirmPassword, { confirmPassword = it; passwordError = null },
-                            passwordError, onDone = savePassword
-                        ) else DelayPage(partnerEmail, { partnerEmail = it; partnerError = null }, partnerError, userName, { userName = it; userNameError = null }, userNameError, onDone = turnOnDelay)
+                        2 -> WebFilterPage()
+                        else -> TabBlockingPage()
                     }
                 }
             }
@@ -235,27 +193,16 @@ class OnboardingActivity : ScreenActivity() {
                 when (pagerState.currentPage) {
                     0 -> Button(onClick = { goTo(1) }) { Text("Get started") }
                     1 -> Button(onClick = { setupFor?.let { applySetupFor(it, recordActivity); goTo(2) } }, enabled = setupFor != null) { Text("Next") }
-                    2 -> NextOrSkip(done = hasNotificationAccess) { goTo(3) }
-                    3 -> NextOrSkip(done = webFilterOn) { goTo(4) }
-                    else -> {
-                        TextButton(onClick = ::finishOnboarding) { Text("Skip for now") }
-                        if (setupFor == SetupFor.SOMEONE_ELSE) {
-                            Button(
-                                onClick = savePassword,
-                                enabled = password.isNotEmpty()
-                            ) { Text("Set password") }
-                        } else {
-                            Button(onClick = turnOnDelay) { Text("Turn on delay") }
-                        }
-                    }
+                    2 -> NextOrSkip(done = webFilterOn) { goTo(3) }
+                    else -> NextOrSkip(done = hasNotificationAccess, doneLabel = "Finish", onClick = ::finishOnboarding)
                 }
             }
         }
     }
 
     @Composable
-    private fun NextOrSkip(done: Boolean, onClick: () -> Unit) {
-        if (done) Button(onClick = onClick) { Text("Next") } else TextButton(onClick = onClick) { Text("Skip for now") }
+    private fun NextOrSkip(done: Boolean, doneLabel: String = "Next", onClick: () -> Unit) {
+        if (done) Button(onClick = onClick) { Text(doneLabel) } else TextButton(onClick = onClick) { Text("Skip for now") }
     }
 
     @Composable
@@ -286,8 +233,8 @@ class OnboardingActivity : ScreenActivity() {
         Image(painter = painterResource(R.drawable.ia_shield), contentDescription = null, modifier = Modifier.height(132.dp))
         PageTitle("Welcome to ${AppConstants.APP_NAME}", "Let's make browsing safer on this phone.")
         Spacer(Modifier.height(Spacing.sm))
+        Feature(Icons.Default.Shield, "Filters websites", "Blocks adult sites, plus any others you choose.")
         Feature(Icons.Default.Block, "Closes incognito tabs", "Closes private tabs in Chrome, Edge, Brave and some other browsers as soon as they open.")
-        Feature(Icons.Default.Shield, "Filters websites", "Blocks adult sites, plus any others you choose. Optional.")
         Feature(Icons.Default.Lock, "Harder to switch off", if (BuildConfig.STRICT_MODE) "Add a password, or lock everything in place with Strict protection."
             else "Add a password or a 3-day wait, so settings here can't be changed on impulse.")
     }
@@ -354,11 +301,11 @@ class OnboardingActivity : ScreenActivity() {
     }
 
     @Composable
-    private fun NotificationPage() {
+    private fun TabBlockingPage() {
         IconBadge(Icons.Default.NotificationsActive)
         PageTitle(
-            "Allow notification access",
-            "When an incognito tab opens, the browser shows a notification. ${AppConstants.APP_NAME} uses it to close the tab."
+            "Close incognito tabs",
+            "When an incognito tab opens, the browser shows a notification. With notification access, ${AppConstants.APP_NAME} uses it to close the tab."
         )
         InfoBanner(
             icon = Icons.Default.Lock,
@@ -408,38 +355,5 @@ class OnboardingActivity : ScreenActivity() {
                 modifier = Modifier.fillMaxWidth()
             )
         }
-    }
-
-    @Composable
-    private fun PasswordPage(password: String, onPassword: (String) -> Unit, confirm: String, onConfirm: (String) -> Unit, error: String?, onDone: () -> Unit) {
-        IconBadge(Icons.Default.Lock)
-        PageTitle("Set an app password", "You'll need this to open the app, and to turn off or unblock anything. Keep it somewhere safe.")
-        PasswordField(password, onPassword, "New password", imeAction = ImeAction.Next)
-        PasswordField(confirm, onConfirm, "Confirm password", error = error, onImeAction = onDone)
-    }
-
-    @Composable
-    private fun DelayPage(
-        partnerEmail: String, onPartnerEmail: (String) -> Unit, partnerError: String?,
-        userName: String, onUserName: (String) -> Unit, userNameError: String?,
-        onDone: () -> Unit
-    ) {
-        IconBadge(Icons.Default.HourglassEmpty)
-        PageTitle(
-            "Add a 3-day delay?",
-            "Give yourself time to change your mind. To turn off or unblock anything, you'll need an unlock code that you created 3 days earlier."
-        )
-        InfoBanner(
-            icon = Icons.Default.Lock,
-            title = "This applies to the delay too",
-            message = "Once it's on, you'll also need a code to turn it off. You can always add more protection straight away.",
-            tone = Tone.NEUTRAL
-        )
-        Text(
-            "You can also add an accountability partner: someone you trust, who can give you a code without the 3-day wait. If they accept, we'll also email them when protection stops or is turned off, or if the app is uninstalled. Make sure their email is correct.",
-            style = MaterialTheme.typography.bodyMedium
-        )
-        PartnerEmailField(partnerEmail, onPartnerEmail, "Their email (optional)", partnerError, onDone)
-        if (partnerEmail.isNotBlank()) UserNameField(userName, onUserName, userNameError, onDone)
     }
 }

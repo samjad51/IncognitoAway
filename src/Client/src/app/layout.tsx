@@ -10,7 +10,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"], preload: fal
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: "Keep It Blocked: block incognito mode on Android", template: "%s | Keep It Blocked" },
+  title: { default: "Keep It Blocked: porn blocker and web filter for Android", template: "%s | Keep It Blocked" },
   description: SITE.description,
   openGraph: { type: "website", siteName: SITE.name },
   twitter: { card: "summary_large_image" },

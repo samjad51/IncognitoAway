@@ -15,6 +15,7 @@ import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.feature.partneralerts.data.PartnerAlertsApi
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
+import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerStatus
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -26,27 +27,12 @@ import java.util.concurrent.TimeUnit
 class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         val prefs = AppPreferences(applicationContext)
-        val partner = prefs.accountabilityPartner
+        val partner = prefs.alertsPartner
         if (partner.isEmpty() && !prefs.partnerOnWebsite) return Result.success()
         if (partner.isNotEmpty() && prefs.partnerUserName.isEmpty()) return Result.success() // Settings asks for it
 
-        val events = PartnerAlerts.queue(prefs)
-        // Set first: if the answer is lost, the API may still have the partner.
-        if (partner.isNotEmpty()) prefs.partnerOnWebsite = true
         return try {
-            val token = PartnerAlerts.deviceToken(prefs)
-            val status = try {
-                PartnerAlertsApi.sync(token, partner, prefs.partnerUserName, events)
-            } catch (e: PartnerAlertsApi.UnknownDevice) {
-                PartnerAlerts.forgetDeviceToken(prefs, token)
-                throw e // tried again with a new token
-            }
-            PartnerAlerts.removeSent(prefs, events)
-            // If the partner was changed during the request, another one is already waiting to run.
-            if (prefs.accountabilityPartner == partner) {
-                PartnerAlerts.saveStatus(applicationContext, status)
-                if (partner.isEmpty()) prefs.partnerOnWebsite = false
-            }
+            if (partner.isEmpty()) removePartner(prefs) else checkIn(prefs, partner)
             Result.success()
         } catch (e: IOException) {
             AppLog.d(TAG, "Couldn't check in: ${e.message}")
@@ -54,6 +40,51 @@ class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(con
         } catch (e: PartnerAlertsApi.Refused) {
             AppLog.d(TAG, "Check-in refused: ${e.message}")
             Result.failure()
+        }
+    }
+
+    private fun checkIn(prefs: AppPreferences, partner: String) {
+        val token = PartnerAlerts.deviceToken(prefs)
+        val status = try {
+            if (PartnerAlerts.isPartnerSaved(prefs)) sync(prefs, token) else PartnerAlerts.savePartner(prefs, token)
+        } catch (e: PartnerAlertsApi.UnknownDevice) {
+            PartnerAlerts.forgetDeviceToken(prefs, token)
+            throw e // tried again with a new token
+        }
+        // If the partner was changed during the request, another one is already waiting to run.
+        if (prefs.alertsPartner == partner) PartnerAlerts.saveStatus(applicationContext, status)
+    }
+
+    private fun sync(prefs: AppPreferences, token: String): PartnerStatus {
+        val events = PartnerAlerts.queue(prefs)
+        PartnerAlertsApi.sync(token, events)
+        PartnerAlerts.removeSent(prefs, events)
+        val status = PartnerAlertsApi.getPartner(token)
+        if (status == null) {
+            prefs.partnerSaved = ""
+            throw IOException("The API has no partner") // tried again, which saves them
+        }
+        return status
+    }
+
+    /** Sends waiting events first, so the partner being removed still hears about them. */
+    private fun removePartner(prefs: AppPreferences) {
+        val events = PartnerAlerts.queue(prefs)
+        val token = prefs.partnerDeviceToken
+        // Without a token, no partner was ever invited.
+        if (token.isNotEmpty()) {
+            try {
+                PartnerAlerts.sendEvents(prefs, token)
+                PartnerAlertsApi.removePartner(token)
+            } catch (e: PartnerAlertsApi.UnknownDevice) {
+                PartnerAlerts.forgetDeviceToken(prefs, token) // the API has nothing left to remove
+            }
+        }
+        prefs.partnerSaved = ""
+        PartnerAlerts.removeSent(prefs, events)
+        if (prefs.alertsPartner.isEmpty()) {
+            PartnerAlerts.saveStatus(applicationContext, null)
+            prefs.partnerOnWebsite = false
         }
     }
 
@@ -67,9 +98,9 @@ class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(con
 
         private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-        /** Starts regular check-ins if there's a partner and they aren't already scheduled. */
+        /** Starts regular check-ins if a partner gets alerts and they aren't already scheduled. */
         fun schedule(context: Context) = withWorkManager(context) {
-            if (AppPreferences(context.applicationContext).accountabilityPartner.isNotEmpty()) {
+            if (AppPreferences(context.applicationContext).alertsPartner.isNotEmpty()) {
                 enqueueUniquePeriodicWork(
                     PERIODIC_WORK, ExistingPeriodicWorkPolicy.KEEP,
                     PeriodicWorkRequestBuilder<PartnerSyncWorker>(INTERVAL_HOURS, TimeUnit.HOURS).setConstraints(online).build()

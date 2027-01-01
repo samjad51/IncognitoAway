@@ -12,9 +12,9 @@ namespace KeepItBlocked.Api.Jobs;
 /// Runs the check for silent devices as its own Lambda function, started by a schedule. It uses the same image as the API,
 /// with the LambdaJob environment variable set.
 /// </summary>
-public static class SilentDevicesLambda
+public static class BlockingStatusNotifierLambda
 {
-    public const string JobName = "CheckSilentDevices";
+    public const string JobName = "BlockingStatusNotifier";
 
     public static bool IsRequested(IConfiguration configuration)
     {
@@ -26,7 +26,7 @@ public static class SilentDevicesLambda
         using var bootstrap = LambdaBootstrapBuilder.Create(async (Stream _) =>
         {
             using var scope = services.CreateScope();
-            await scope.ServiceProvider.GetRequiredService<SilentDevicesService>().Check();
+            await scope.ServiceProvider.GetRequiredService<UninstalledDevicesService>().Check();
         }).Build();
 
         await bootstrap.RunAsync();

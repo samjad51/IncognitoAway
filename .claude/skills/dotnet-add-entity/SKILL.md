@@ -11,7 +11,7 @@ with shared request/response DTOs living in the separate `KeepItBlocked.Dtos` pr
 
 This API has a `User` (ASP.NET Core Identity) but no sign-in yet, so there's no `AuthenticatedController`,
 `IRequestContext` or admin policy. Leave those parts out, or add sign-in first if the entity belongs to a user.
-`Device` (`DevicesRepository`, `PartnerAlertsService`, `PartnerAlertsController`) is the example to follow.
+`Device` (`DevicesRepository`, `DevicesService`, `DevicesController`) is the example to follow.
 The `Report` and `EmergencyContact` examples below are from Awaami, where this skill was first written.
 
 ## Namespaces & project layout

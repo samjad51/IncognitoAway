@@ -1,6 +1,7 @@
 package com.smajenterprise.incognitoaway.feature.appblocking.domain
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -23,6 +24,12 @@ object AppBlocking {
         return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .any { it.resolveInfo?.serviceInfo?.packageName == context.packageName }
     }
+
+    /** Whether our service is switched on in Android's settings, even if Android has disconnected it for now. */
+    fun isSwitchedOn(context: Context): Boolean =
+        Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            .split(':')
+            .any { ComponentName.unflattenFromString(it)?.packageName == context.packageName }
 
     fun status(context: Context, prefs: AppPreferences): AppBlockingStatus = AppBlockingStatus.of(
         accessOn = hasAccess(context),

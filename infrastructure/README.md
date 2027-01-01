@@ -5,7 +5,7 @@ AWS CDK stacks in C#. Settings for each environment are in `Configuration.cs`.
 | Stack | Contains |
 |---|---|
 | `keep-it-blocked-shared-stack` | Docker image repository (ECR). Looks up the Route 53 zone |
-| `keep-it-blocked-api-stack` | API Gateway, the API function, the scheduled silent devices function, certificate, DNS record, alarms |
+| `keep-it-blocked-api-stack` | API Gateway, the API function, the scheduled blocking status notifier function, certificate, DNS record, alarms |
 
 Both functions run the image built from `src/Api/lambda.Dockerfile`. They aren't in a VPC, so there's no NAT gateway to pay
 for. The Postgres database is hosted separately and must accept connections from the internet, over TLS.
@@ -71,7 +71,7 @@ dotnet ef database update --connection "<connection string>"
 Use the **Deploy API to Lambda** workflow, or push a new image and run:
 
 ```bash
-for f in keep-it-blocked-api-lambda keep-it-blocked-api-silent-devices-lambda; do
+for f in keep-it-blocked-api-lambda keep-it-blocked-api-blocking-status-notifier-lambda; do
   aws lambda update-function-code --function-name $f --image-uri $IMAGE
 done
 ```
@@ -82,5 +82,5 @@ done
 
 ```bash
 aws logs tail keep-it-blocked-api-lambda-log-group --follow
-aws logs tail keep-it-blocked-api-silent-devices-lambda-log-group --follow
+aws logs tail keep-it-blocked-api-blocking-status-notifier-lambda-log-group --follow
 ```

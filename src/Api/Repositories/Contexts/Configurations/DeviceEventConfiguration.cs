@@ -13,8 +13,8 @@ public class DeviceEventConfiguration : IEntityTypeConfiguration<DeviceEvent>
             .HasKey(e => new { e.DeviceId, e.Id });
 
         builder.Property(e => e.Id).HasMaxLength(64);
-        builder.Property(e => e.Type).HasMaxLength(40);
-        builder.Property(e => e.Detail).HasMaxLength(40);
+        builder.Property(e => e.Category).HasMaxLength(40).HasConversion<string>();
+        builder.Property(e => e.Detail).HasMaxLength(40).HasConversion<string>();
 
         builder.HasOne(e => e.Device)
             .WithMany()
@@ -22,6 +22,6 @@ public class DeviceEventConfiguration : IEntityTypeConfiguration<DeviceEvent>
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(e => new { e.DeviceId, e.OccurredAt });
-        builder.HasIndex(e => e.OccurredAt);
+        builder.HasIndex(e => e.CreatedAt);
     }
 }

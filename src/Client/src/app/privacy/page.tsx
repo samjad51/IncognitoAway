@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function Privacy() {
   return (
     <>
-      <PageHeader title="Privacy policy">Last updated December 2026</PageHeader>
+      <PageHeader title="Privacy policy">Last updated January 2027</PageHeader>
       <Container className="prose-ia max-w-[46rem]! pb-28 text-mist">
         <p>
           This policy covers the Keep It Blocked app for Android and this website. Both are run by {SITE.company}, which is bound
@@ -19,7 +19,7 @@ export default function Privacy() {
         </p>
         <p>
           <strong>
-            The app has no accounts, ads or analytics. It only sends us information if you add an accountability partner.
+            The app has no accounts, ads or analytics. It only sends us information if you turn on email alerts for an accountability partner.
           </strong>
         </p>
         <p>
@@ -48,9 +48,9 @@ export default function Privacy() {
         </p>
 
         <h2>Accountability partner alerts</h2>
-        <p>If you add an accountability partner in the app, it sends us:</p>
+        <p>If you turn on email alerts for your accountability partner in the app, it sends us:</p>
         <ul>
-          <li>your partner&rsquo;s email address, and the name you enter for yourself</li>
+          <li>your partner&rsquo;s email address, and the name you enter for the person who uses the phone</li>
           <li>an ID that identifies your copy of the app, and your time zone</li>
           <li>
             when protection stops working or is turned off, when the way to turn it off changes, and when an unlock code is
@@ -63,8 +63,9 @@ export default function Privacy() {
           at any time using the link in our emails. Only add someone who has agreed to be your partner.
         </p>
         <p>
-          We keep a record of what we&rsquo;ve told your partner for 90 days. We delete it, and the details above, when you remove
-          your partner or after the app hasn&rsquo;t checked in for 30 days. If you remove your partner, we keep only the ID, for up
+          We keep a record of these events for 90 days, even if your partner hasn&rsquo;t accepted or has stopped the emails. We
+          also record when we&rsquo;ve told them that the app stopped checking in. We delete this, and the details above, when you remove
+          your partner or after the app hasn&rsquo;t checked in for 30 days. If you remove your partner or turn off their email alerts in the app, we keep only the ID, for up
           to 30 days after the app last checked in. If you change partner, we delete the record and start
           again. Emails already sent stay in your partner&rsquo;s inbox. We also keep your IP address in server logs for up to a month, to run the
           service and prevent misuse.

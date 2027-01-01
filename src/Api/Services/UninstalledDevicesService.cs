@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 
 namespace KeepItBlocked.Api.Services;
 
-public class SilentDevicesService
+public class UninstalledDevicesService
 {
     /// <summary>Checks run every 6 hours, so a longer gap means that something was down.</summary>
     private static readonly TimeSpan LongestNormalGap = TimeSpan.FromHours(7);
@@ -23,27 +23,30 @@ public class SilentDevicesService
     private readonly IDeviceEventsRepository _deviceEventsRepository;
     private readonly IRateLimitsRepository _rateLimitsRepository;
     private readonly ISilenceChecksRepository _silenceChecksRepository;
+    private readonly AccessTokensService _accessTokensService;
     private readonly IMailProxy _mailProxy;
     private readonly IOptions<PartnerAlertsOptions> _options;
     private readonly IOptions<WebClientOptions> _webClientOptions;
     private readonly TimeProvider _timeProvider;
-    private readonly ILogger<SilentDevicesService> _logger;
+    private readonly ILogger<UninstalledDevicesService> _logger;
 
-    public SilentDevicesService(
+    public UninstalledDevicesService(
         IDevicesRepository devicesRepository,
         IDeviceEventsRepository deviceEventsRepository,
         IRateLimitsRepository rateLimitsRepository,
         ISilenceChecksRepository silenceChecksRepository,
+        AccessTokensService accessTokensService,
         IMailProxy mailProxy,
         IOptions<PartnerAlertsOptions> options,
         IOptions<WebClientOptions> webClientOptions,
         TimeProvider timeProvider,
-        ILogger<SilentDevicesService> logger)
+        ILogger<UninstalledDevicesService> logger)
     {
         _devicesRepository = devicesRepository;
         _deviceEventsRepository = deviceEventsRepository;
         _rateLimitsRepository = rateLimitsRepository;
         _silenceChecksRepository = silenceChecksRepository;
+        _accessTokensService = accessTokensService;
         _mailProxy = mailProxy;
         _options = options;
         _webClientOptions = webClientOptions;
@@ -105,19 +108,21 @@ public class SilentDevicesService
         var now = _timeProvider.GetUtcNow();
         var silentFor = now - device.LastSeenAt;
 
-        if (silentFor >= silence && device is { Status: Device.PartnerStatus.Confirmed, SilenceReported: false })
+        if (silentFor >= silence &&
+            device.Partner?.Status == Partner.PartnerStatus.Confirmed &&
+            !await _deviceEventsRepository.HasReportedSilence(device.Id!, device.LastSeenAt))
         {
             var hours = Math.Max(1, (int)silentFor.TotalHours);
-            await _mailProxy.SendEmail(PartnerAlertEmails.Silence(device.ToRecipient(_webClientOptions.Value.BaseUrl), hours));
-            device.SilenceReported = true;
-            await _devicesRepository.Update(device);
+            var linkToken = _accessTokensService.CreatePartnerLinkToken(device.Partner.Id!);
+            var recipient = device.ToRecipient(_webClientOptions.Value.BaseUrl, linkToken);
+            await _mailProxy.SendEmail(PartnerAlertEmails.Silence(recipient, hours));
             await _deviceEventsRepository.Create(
             [
                 new DeviceEvent
                 {
                     DeviceId = device.Id!,
                     Id = Guid.NewGuid().ToString(),
-                    Type = DeviceEvent.DeviceSilentType,
+                    Category = DeviceEvent.EventCategory.DeviceSilent,
                     OccurredAt = now
                 }
             ]);

@@ -10,9 +10,9 @@ var app = builder.Build();
 app.ConfigureRequestPipeline();
 
 
-if (SilentDevicesLambda.IsRequested(app.Configuration))
+if (BlockingStatusNotifierLambda.IsRequested(app.Configuration))
 {
-    await SilentDevicesLambda.Run(app.Services);
+    await BlockingStatusNotifierLambda.Run(app.Services);
     return;
 }
 

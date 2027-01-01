@@ -14,6 +14,8 @@ import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.network.DnsRewrite
 import com.smajenterprise.incognitoaway.core.network.UpstreamDns
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
+import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionProblem
+import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
 import com.smajenterprise.incognitoaway.feature.health.service.HealthCheckWorker
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.AlwaysOnVpn
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.BlockedSites
@@ -334,6 +336,7 @@ class ContentFilterVpnService : VpnService() {
     /** Android calls this when the VPN is disconnected in Settings or another VPN app takes over. */
     override fun onRevoke() {
         stopFilter(turnedOffOutside = true)
+        HealthAlerts.alertNow(this, ProtectionProblem.Kind.WEB_FILTER_STOPPED)
     }
 
     override fun onDestroy() {
