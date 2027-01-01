@@ -68,5 +68,5 @@ object UnlockKeys {
         }
     }
 
-    private const val TIMEOUT_MS = 4000
+    private const val TIMEOUT_MS = 15_000
 }

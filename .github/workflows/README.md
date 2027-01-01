@@ -24,7 +24,7 @@ Do this once in each AWS account.
 				"ecr:UploadLayerPart",
 				"ecr:CompleteLayerUpload"
 			],
-			"Resource": "arn:aws:ecr:eu-central-1:*:repository/keep-it-blocked-api-ecr-repository"
+			"Resource": "arn:aws:ecr:us-east-2:*:repository/keep-it-blocked-api-ecr-repository"
 		},
 		{
 			"Effect": "Allow",
@@ -32,7 +32,7 @@ Do this once in each AWS account.
 				"lambda:UpdateFunctionCode",
 				"lambda:GetFunction"
 			],
-			"Resource": "arn:aws:lambda:eu-central-1:*:function:keep-it-blocked-api-*"
+			"Resource": "arn:aws:lambda:us-east-2:*:function:keep-it-blocked-api-*"
 		}
 	]
 }
