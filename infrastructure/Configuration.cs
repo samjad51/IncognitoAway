@@ -32,14 +32,14 @@ public static class EnvironmentConfigurationFactory
                 HostedZoneName = "dev.keepitblocked.com",
                 DotnetEnvironmentName = "Aws.Development",
                 EmailDomain = "keepitblocked.com",
-                CloudWatchAlarmEmail = "smajenterprise@gmail.com"
+                CloudWatchAlarmEmail = "nonprod@keepitblocked.com"
             },
             "production" => new EnvironmentConfiguration
             {
                 HostedZoneName = "prod.keepitblocked.com",
                 DotnetEnvironmentName = "Aws.Production",
                 EmailDomain = "keepitblocked.com",
-                CloudWatchAlarmEmail = "smajenterprise@gmail.com"
+                CloudWatchAlarmEmail = "prod@keepitblocked.com"
             },
             _ => throw new ArgumentException("Pass --context environment=development or --context environment=production")
         };

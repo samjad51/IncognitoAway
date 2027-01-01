@@ -24,7 +24,7 @@ android {
         }
         release {
             buildConfigField "String", "API_BASE_URL", '"https://api.prod.keepitblocked.com"'
-            buildConfigField "String", "API_KEY", "'y@AO4HS\$gYJ%rf9O'"
+            buildConfigField "String", "API_KEY", '"y@AO4HS$gYJ%rf9O"'
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

@@ -93,15 +93,15 @@ public sealed class LambdaApiStack : Stack
         function.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
         {
             Actions = ["ses:SendEmail"],
-            Resources =
-            [
-                FormatArn(new ArnComponents
+            // In the SES sandbox, recipients' addresses are checked as identities too.
+            Resources = [FormatArn(new ArnComponents { Service = "ses", Resource = "identity", ResourceName = "*" })],
+            Conditions = new Dictionary<string, object>
+            {
+                ["StringLike"] = new Dictionary<string, object>
                 {
-                    Service = "ses",
-                    Resource = "identity",
-                    ResourceName = _props.EnvironmentConfiguration.EmailDomain
-                })
-            ]
+                    ["ses:FromAddress"] = $"*@{_props.EnvironmentConfiguration.EmailDomain}"
+                }
+            }
         }));
 
         return function;
