@@ -63,6 +63,8 @@ import com.smajenterprise.incognitoaway.feature.help.domain.FaqGroup
 import com.smajenterprise.incognitoaway.feature.help.domain.FaqLink
 import com.smajenterprise.incognitoaway.feature.protection.ui.StrictFeature
 import com.smajenterprise.incognitoaway.feature.settings.ui.SettingsActivity
+import com.smajenterprise.incognitoaway.feature.tabblocking.ui.TabBlockingActivity
+import com.smajenterprise.incognitoaway.feature.webfilter.ui.ContentFilterActivity
 
 class HelpActivity : ScreenActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,9 +82,10 @@ class HelpActivity : ScreenActivity() {
 
     private fun buildFaqGroups(): List<FaqGroup> {
         val home = tabLink("Open Home", TopLevelDestination.HOME)
-        val incognito = tabLink("Open Incognito", TopLevelDestination.BLOCKING)
-        val websites = tabLink("Open Websites", TopLevelDestination.FILTER)
-        val apps = tabLink("Open Apps", TopLevelDestination.APPS)
+        val incognito = FaqLink("Open Incognito tabs") { it.startActivity(Intent(it, TabBlockingActivity::class.java)) }
+        val webFilter = FaqLink("Open Web filter") { it.startActivity(Intent(it, ContentFilterActivity::class.java)) }
+        val blockList = tabLink("Open Block list", TopLevelDestination.BLOCK_LIST)
+        val lock = tabLink("Open Lock", TopLevelDestination.LOCK)
         val activity = FaqLink("Open Activity") { it.startActivity(Intent(it, LogViewActivity::class.java)) }
         val settings = FaqLink("Open Settings") { it.startActivity(Intent(it, SettingsActivity::class.java)) }
 
@@ -90,29 +93,29 @@ class HelpActivity : ScreenActivity() {
             FaqGroup(
                 "Something isn't working", listOf(
                     faq(R.string.app_still_not_work_question, R.string.app_still_not_work_answer, home, incognito),
-                    faq(R.string.filter_restart_question, R.string.filter_restart_answer, websites),
+                    faq(R.string.filter_restart_question, R.string.filter_restart_answer, webFilter),
                     faq(R.string.forgot_password_question, R.string.forgot_password_answer),
                     faq(R.string.hidden_icon_question, R.string.hidden_icon_answer, settings)
                 )
             ),
             FaqGroup(
                 "Browsers and activity", listOf(
-                    faq(R.string.supported_browsers_question, R.string.supported_browsers_answer, apps),
-                    faq(R.string.additional_browsers_question, R.string.additional_browsers_answer, apps),
+                    faq(R.string.supported_browsers_question, R.string.supported_browsers_answer, blockList),
+                    faq(R.string.additional_browsers_question, R.string.additional_browsers_answer, blockList),
                     faq(R.string.activity_logging_question, R.string.activity_logging_answer, activity)
                 )
             ),
             FaqGroup(
                 "Blocking sites and apps", listOf(
-                    faq(R.string.block_sites_apps_question, R.string.block_sites_apps_answer, websites, apps),
+                    faq(R.string.block_sites_apps_question, R.string.block_sites_apps_answer, blockList),
                     faq(R.string.other_vpn_question, R.string.other_vpn_answer)
                 )
             ),
             FaqGroup(
                 "Keeping protection on", listOf(
-                    faq(R.string.make_app_impenetrable_question, R.string.make_app_impenetrable_answer, settings),
-                    faq(R.string.delay_token_question, R.string.delay_token_answer, settings),
-                    faq(R.string.partner_alerts_question, R.string.partner_alerts_answer, settings)
+                    faq(R.string.make_app_impenetrable_question, R.string.make_app_impenetrable_answer, lock, settings),
+                    faq(R.string.delay_token_question, R.string.delay_token_answer, lock),
+                    faq(R.string.partner_alerts_question, R.string.partner_alerts_answer, lock)
                 )
             ),
             StrictFeature.faqs(this).takeIf { it.isNotEmpty() }?.let { FaqGroup("Strict protection", it) },

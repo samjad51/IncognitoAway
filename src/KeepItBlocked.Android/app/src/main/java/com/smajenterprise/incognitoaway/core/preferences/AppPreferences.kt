@@ -264,6 +264,11 @@ class AppPreferences(private val context: Context) {
         get() = preferences.getString("onboardingComplete", null)?.toBoolean() ?: !isFirstAppRun
         set(value) { preferences.edit().putString("onboardingComplete", value.toString()).apply() }
 
+    /** The setup steps on Home have all been done once, or the user chose to do them later. */
+    var setupFinished: Boolean
+        get() = preferences.getString("setupFinished", "false").toBoolean()
+        set(value) { preferences.edit().putString("setupFinished", value.toString()).apply() }
+
     /** Ask for the app password when the app is opened. Weakening protection asks for it either way. */
     var askPasswordOnOpen: Boolean
         get() = preferences.getBoolean("askPasswordOnOpen", true)

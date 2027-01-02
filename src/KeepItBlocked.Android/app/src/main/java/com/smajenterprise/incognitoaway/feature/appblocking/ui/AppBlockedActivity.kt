@@ -93,7 +93,7 @@ class AppBlockedActivity : ComponentActivity() {
         protectsThisApp = intent.getBooleanExtra(EXTRA_REMOVAL, false)
         if (protectsThisApp) {
             title = "Uninstall protection is on"
-            message = "This screen could be used to remove ${AppConstants.APP_NAME}. To use it, first open the app and turn off Uninstall protection in Settings."
+            message = "This screen could be used to remove ${AppConstants.APP_NAME}. To use it, first open the app and turn off Uninstall protection on the Lock screen."
             return
         }
         title = "${readAppName(intent)} is blocked"

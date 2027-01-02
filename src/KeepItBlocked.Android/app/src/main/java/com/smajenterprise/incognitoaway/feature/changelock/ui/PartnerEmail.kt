@@ -17,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -120,11 +119,11 @@ fun PartnerSheet(
         Text(
             (if (setupFor == SetupFor.SELF) "Choose someone you trust to give you unlock codes." else "Enter your own email, or another parent or guardian's, to get unlock codes.") +
                     "\n\nWhen a code is requested on our website, we send it to them, and they decide whether to share it. It works straight away, with no 3-day wait." +
-                    (if (givesCodes) "" else "\n\nTo use codes, choose 3-day delay or ${setupFor.contactTitle} only as the unlock method in Settings.") +
+                    (if (givesCodes) "" else "\n\nTo use codes, choose 3-day delay or ${setupFor.contactTitle} only as the unlock method.") +
                     when {
                         isNew -> ""
                         alerts -> "\n\nEmail alerts are on, so they're also emailed if protection stops, once they accept."
-                        else -> "\n\nThey aren't emailed alerts. You can turn that on separately in Settings."
+                        else -> "\n\nThey aren't emailed alerts. You can turn that on separately."
                     },
             style = MaterialTheme.typography.bodyMedium
         )

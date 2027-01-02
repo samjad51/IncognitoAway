@@ -35,7 +35,7 @@ const FEATURES = [
     title: "App blocking",
     intro: "Covers the apps you choose with a block screen when they’re opened.",
     points: [
-      ["Popular apps first", "TikTok, Reddit, Instagram, Snapchat, Discord and others are listed at the top."],
+      ["Popular apps first", "TikTok, Reddit, Instagram, Snapchat, Discord and others are one tap away. Block the app, its website, or both."],
       ["Stays blocked", "Updating or reinstalling an app doesn’t unblock it."],
       ["Your own message", "Write what the block screen says, such as “Go for a walk instead”."],
     ],
@@ -91,7 +91,7 @@ export default function Features() {
             {BROWSERS.map((b) => <li key={b}>{b}</li>)}
           </ul>
           <p className="mt-6">
-            The web filter works in every browser. If you&rsquo;re setting up a child&rsquo;s phone, use the Apps screen to block
+            The web filter works in every browser. If you&rsquo;re setting up a child&rsquo;s phone, use the Block list to block
             browsers that aren&rsquo;t on this list.
           </p>
           <MoreLink href="/strict-mode">Lock it all in place with Strict</MoreLink>

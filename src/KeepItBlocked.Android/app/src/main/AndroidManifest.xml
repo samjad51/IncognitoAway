@@ -45,6 +45,7 @@
         <package android:name="com.snapchat.android" />
         <package android:name="com.twitter.android" />
         <package android:name="com.discord" />
+        <package android:name="com.google.android.youtube" />
         <package android:name="org.telegram.messenger" />
         <package android:name="org.telegram.messenger.web" />
     </queries>
@@ -203,7 +204,14 @@
             android:theme="@style/AppTheme.NoActionBar" />
 
         <activity
-            android:name=".feature.appblocking.ui.BlockedAppsActivity"
+            android:name=".feature.blocklist.ui.BlockListActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme.NoActionBar" />
+
+        <activity
+            android:name=".feature.lock.ui.LockActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:screenOrientation="portrait"

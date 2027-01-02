@@ -15,15 +15,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,13 +46,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.smajenterprise.incognitoaway.R
 import com.smajenterprise.incognitoaway.core.util.SharedFunctions
-import com.smajenterprise.incognitoaway.feature.appblocking.ui.BlockedAppsActivity
+import com.smajenterprise.incognitoaway.feature.blocklist.ui.BlockListActivity
 import com.smajenterprise.incognitoaway.feature.dashboard.ui.DashboardActivity
+import com.smajenterprise.incognitoaway.feature.lock.ui.LockActivity
 import com.smajenterprise.incognitoaway.feature.settings.ui.SettingsActivity
-import com.smajenterprise.incognitoaway.feature.tabblocking.ui.TabBlockingActivity
-import com.smajenterprise.incognitoaway.feature.webfilter.ui.ContentFilterActivity
 
-/** The four main screens reachable from the bottom navigation bar. */
+/** The main screens reachable from the bottom navigation bar. */
 enum class TopLevelDestination(
     val label: String,
     val icon: ImageVector,
@@ -62,9 +59,8 @@ enum class TopLevelDestination(
     val target: Class<out Activity>
 ) {
     HOME("Home", Icons.Outlined.Home, Icons.Filled.Home, DashboardActivity::class.java),
-    BLOCKING("Incognito", Icons.Outlined.Block, Icons.Filled.Block, TabBlockingActivity::class.java),
-    FILTER("Websites", Icons.Outlined.Shield, Icons.Filled.Shield, ContentFilterActivity::class.java),
-    APPS("Apps", Icons.Outlined.Apps, Icons.Filled.Apps, BlockedAppsActivity::class.java)
+    BLOCK_LIST("Block list", Icons.Outlined.Block, Icons.Filled.Block, BlockListActivity::class.java),
+    LOCK("Lock", Icons.Outlined.Lock, Icons.Filled.Lock, LockActivity::class.java)
 }
 
 /**
@@ -72,6 +68,7 @@ enum class TopLevelDestination(
  *
  * - Top-level screens pass [destination]: they get the bottom navigation bar and a Settings
  *   button. Back from a top-level screen returns Home; back from Home leaves the app.
+ *   While one shows a view of its own, such as search results, [onBack] adds a back arrow that closes it.
  * - Secondary screens leave [destination] null: they get a back arrow and no bottom bar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,6 +77,7 @@ fun AppScaffold(
     activity: ComponentActivity,
     title: String,
     destination: TopLevelDestination? = null,
+    onBack: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
@@ -87,7 +85,9 @@ fun AppScaffold(
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    if (destination == TopLevelDestination.HOME) {
+    if (onBack != null) {
+        BackHandler(onBack = onBack)
+    } else if (destination == TopLevelDestination.HOME) {
         BackHandler { SharedFunctions.exitApp(activity) }
     } else if (destination != null) {
         BackHandler { openTab(activity, TopLevelDestination.HOME) }
@@ -110,7 +110,7 @@ fun AppScaffold(
                         }
                     },
                     navigationIcon = {
-                        if (destination == null) {
+                        if (destination == null || onBack != null) {
                             IconButton(onClick = { activity.onBackPressedDispatcher.onBackPressed() }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                             }

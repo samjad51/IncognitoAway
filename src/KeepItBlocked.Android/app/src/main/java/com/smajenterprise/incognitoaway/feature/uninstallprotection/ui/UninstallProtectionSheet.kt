@@ -12,7 +12,7 @@ import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 fun UninstallProtectionSheet(needsAccessibility: Boolean, onAgree: () -> Unit, onDismiss: () -> Unit) {
     ConfirmSheet(
         title = "Turn on uninstall protection",
-        message = "${AppConstants.APP_NAME} can't be uninstalled until you turn this off here in Settings.\n\n" +
+        message = "${AppConstants.APP_NAME} can't be uninstalled until you turn this off here.\n\n" +
                 "It makes the app a device admin, which Android won't uninstall. It can't lock or erase your phone.\n\n" +
                 "It also uses Android's Accessibility API to see the titles of the screens you open in Android's settings, and covers the ones " +
                 "that would turn this off. That includes other apps' device admin screens. Nothing it sees is stored or sent.\n\n" +

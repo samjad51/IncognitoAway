@@ -8,14 +8,18 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import androidx.work.await
 import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.feature.partneralerts.data.PartnerAlertsApi
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerStatus
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -95,6 +99,7 @@ class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(con
         /** Well under the API's 24 hours, because Android may run it late. */
         private const val INTERVAL_HOURS = 6L
         private const val BACKOFF_SECONDS = 30L
+        private const val WAIT_MILLIS = 20_000L
 
         private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
@@ -110,17 +115,36 @@ class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(con
 
         /** Checks in as soon as there's a connection. */
         fun runSoon(context: Context) = withWorkManager(context) {
-            enqueueUniqueWork(
-                SOON_WORK, ExistingWorkPolicy.REPLACE,
-                OneTimeWorkRequestBuilder<PartnerSyncWorker>()
-                    .setConstraints(online)
-                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
-                    .build()
-            )
+            enqueueUniqueWork(SOON_WORK, ExistingWorkPolicy.REPLACE, soonRequest())
         }
 
+        /**
+         * Checks in and waits for the first attempt to finish. Returns whether it succeeded. If it didn't, it's
+         * still tried again in the background, unless the API refused it.
+         */
+        suspend fun runAndWait(context: Context): Boolean {
+            val request = soonRequest()
+            var succeeded = false
+            withWorkManager(context) {
+                val info = withTimeoutOrNull(WAIT_MILLIS) {
+                    enqueueUniqueWork(SOON_WORK, ExistingWorkPolicy.REPLACE, request).await()
+                    // It's null if another check-in replaced this one, and enqueued again if it's waiting to retry.
+                    getWorkInfoByIdFlow(request.id).first {
+                        it == null || it.state.isFinished || (it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0)
+                    }
+                }
+                succeeded = info?.state == WorkInfo.State.SUCCEEDED
+            }
+            return succeeded
+        }
+
+        private fun soonRequest() = OneTimeWorkRequestBuilder<PartnerSyncWorker>()
+            .setConstraints(online)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
+            .build()
+
         /** A failure here must never take down the screens and services that call it. */
-        private fun withWorkManager(context: Context, block: WorkManager.() -> Unit) {
+        private inline fun withWorkManager(context: Context, block: WorkManager.() -> Unit) {
             runCatching { WorkManager.getInstance(context.applicationContext).block() }
                 .onFailure { AppLog.d(TAG, "WorkManager unavailable: ${it.message}") }
         }

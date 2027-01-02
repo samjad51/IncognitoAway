@@ -34,7 +34,7 @@ export const FAQ: FaqGroup[] = [
             <ul>{BROWSERS.map((b) => <li key={b}>{b}</li>)}</ul>
             <p>
               Incognito tabs in other browsers, such as Firefox or Samsung Internet, aren&rsquo;t closed. You can block those
-              browsers on the Apps screen.
+              browsers in the Block list.
             </p>
           </>
         ),
@@ -45,7 +45,7 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <p>
             We&rsquo;d like to add more. The app can only close incognito tabs in browsers that show a notification it can
-            recognise, and other browsers don&rsquo;t do that yet. Until then, you can block those browsers on the Apps screen,
+            recognise, and other browsers don&rsquo;t do that yet. Until then, you can block those browsers in the Block list,
             so only supported ones can be used.
           </p>
         ),
@@ -72,7 +72,7 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              The recommended filter blocks adult sites, and known scam and malware sites. Under Websites, you can choose one that
+              The recommended filter blocks adult sites, and known scam and malware sites. Open Block list › Adult sites to choose one that
               also blocks ads, sites about drugs, or sites with some adult content, such as Reddit. You can add your own sites to
               any of them.
             </p>
@@ -88,7 +88,7 @@ export const FAQ: FaqGroup[] = [
         question: "How do I block a specific website?",
         answer: (
           <p>
-            Open Websites and add it under <strong>Your blocked sites</strong>, for example reddit.com. The whole site is
+            Open Block list and type its address, for example reddit.com. The whole site is
             blocked in every app and browser while the web filter is on.
           </p>
         ),
@@ -98,7 +98,7 @@ export const FAQ: FaqGroup[] = [
         question: "How do I block an app?",
         answer: (
           <p>
-            Open Apps and turn on the app. It stays installed, but a block screen covers it when it&rsquo;s opened. It stays
+            Open Block list and search for the app, or choose it from the apps on your phone. It stays installed, but a block screen covers it when it&rsquo;s opened. It stays
             blocked if it&rsquo;s updated or reinstalled.
           </p>
         ),
@@ -108,7 +108,7 @@ export const FAQ: FaqGroup[] = [
         question: "Can I use Reddit or X without the pictures and videos?",
         answer: (
           <p>
-            Yes. Open Websites, go to <strong>Pictures and videos</strong>, and turn on the site you want. The web filter needs
+            Yes. Open Block list, pick Reddit or X, and choose <strong>Only pictures and videos</strong>. The web filter needs
             to be on. Posts and replies still work. Profile pictures are hidden too, but pictures from other sites may still
             show.
           </p>
@@ -185,7 +185,7 @@ export const FAQ: FaqGroup[] = [
             </p>
             <p>
               If you turn on email alerts for your accountability partner, the app sends us their email, the name of the person who uses the phone, and when protection stops or is
-              turned off, so we can email them. Alerts are off unless you turn them on in Settings. We&rsquo;re told which setting was changed, such
+              turned off, so we can email them. Alerts are off unless you turn them on in Lock. We&rsquo;re told which setting was changed, such
               as SafeSearch, the filter type, or pictures and videos on Reddit, but never names the sites or apps you&rsquo;ve chosen to block. We keep a record of this for 90 days. The app never sends the sites you visit or the apps you use.
             </p>
             <p>The <Link href="/privacy">privacy policy</Link> has the details.</p>
@@ -215,8 +215,8 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <ul>
-              <li>Go to Settings › Unlock method and choose App password, so nobody else can change your protection.</li>
-              <li>Turn on Uninstall protection in Settings, so the app can&rsquo;t be uninstalled.</li>
+              <li>Open Lock and choose Password, so nobody else can change your protection.</li>
+              <li>Turn on Uninstall protection in Lock, so the app can&rsquo;t be uninstalled.</li>
               <li>Turn on Always-on VPN if you use the web filter.</li>
               <li>Leave Alerts on this phone on in Settings, so you&rsquo;re told if something stops working.</li>
             </ul>
@@ -232,7 +232,7 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              Nothing, unless you turn on email alerts. Adding someone in Settings under Accountability partner (called Parent or
+              Nothing, unless you turn on email alerts. Adding someone in Lock under Accountability partner (called Parent or
               guardian if the app is set up for someone else) only lets them give you unlock codes.
             </p>
             <p>To tell them about problems too, turn on Email them alerts. If they accept, we email them when:</p>
@@ -250,7 +250,7 @@ export const FAQ: FaqGroup[] = [
               The email says which setting was changed, such as SafeSearch, the filter type, or pictures and videos on Reddit. If you
               unblock a site or app from your own list, it doesn&rsquo;t say which one.
             </p>
-            <p>They aren&rsquo;t told which sites you visit or which apps you use, and can stop the emails at any time. You can also turn them off in Settings.</p>
+            <p>They aren&rsquo;t told which sites you visit or which apps you use, and can stop the emails at any time. You can also turn them off in Lock.</p>
           </>
         ),
       },
@@ -260,8 +260,8 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              It gives you time to change your mind before you turn something off or unblock it. To turn it on, go to
-              Settings › Unlock method and choose 3-day delay.
+              It gives you time to change your mind before you turn something off or unblock it. To turn it on, open
+              Lock and choose 3-day delay.
             </p>
             <p>
               After that, when you want to turn something off, you create an unlock code and save it. It starts working 3 days
@@ -269,17 +269,17 @@ export const FAQ: FaqGroup[] = [
               code to turn protection on or block something new.
             </p>
             <p>
-              You can also add an accountability partner in Settings. When you{" "}
+              You can also add an accountability partner in Lock. When you{" "}
               <Link href="/request-unlock-code">request an unlock code</Link>, we send it to them, and they decide whether to
               share it with you. It works straight away, for 24 hours.
             </p>
             <p>
-              For the strictest option, choose Accountability partner only as the unlock method. Then 3-day codes don&rsquo;t
+              For the strictest option, choose Accountability partner only in Lock. Then 3-day codes don&rsquo;t
               work either.
             </p>
             <p>
               The delay covers changes made in the app. To stop the app being uninstalled, turn on Uninstall
-              protection in Settings too. If its access is removed in Android&rsquo;s settings, your accountability partner is told if you&rsquo;ve turned on email alerts for them.
+              protection in Lock too. If its access is removed in Android&rsquo;s settings, your accountability partner is told if you&rsquo;ve turned on email alerts for them.
             </p>
           </>
         ),
@@ -287,7 +287,7 @@ export const FAQ: FaqGroup[] = [
       {
         id: "schedule",
         question: "Can I block incognito tabs only at certain times?",
-        answer: <p>Yes. Open Incognito and set Scheduled hours, for example 9 pm to 7 am. Activity can follow the same hours.</p>,
+        answer: <p>Yes. Open Block list › Incognito tabs and set Scheduled hours, for example 9 pm to 7 am. Activity can follow the same hours.</p>,
       },
       {
         id: "forgot-password",

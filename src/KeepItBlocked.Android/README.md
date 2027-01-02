@@ -97,9 +97,11 @@ feature/
 ├── activitylog/          Log of downloads, media and incognito tabs
 ├── appblocking/          Blocks chosen apps, using an accessibility service at Basic
 ├── auth/                 Login and the secret dial code
+├── blocklist/            Block list screen: sites, apps and categories in one place
 ├── dashboard/            Home screen
 ├── health/               Checks protection is working, and alerts
 ├── help/                 Help and FAQ
+├── lock/                 Lock screen: unlock method, partner, uninstall protection and app password
 ├── onboarding/           First-run setup
 ├── partneralerts/        Tells the API what to email the accountability partner, and checks in
 ├── protection/           What each protection level does, and the filter type picker

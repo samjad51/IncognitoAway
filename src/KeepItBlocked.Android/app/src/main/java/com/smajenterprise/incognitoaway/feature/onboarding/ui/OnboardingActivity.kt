@@ -10,8 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +66,7 @@ import com.smajenterprise.incognitoaway.BuildConfig
 import com.smajenterprise.incognitoaway.R
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
+import com.smajenterprise.incognitoaway.core.model.ChangeMethod
 import com.smajenterprise.incognitoaway.core.model.SetupFor
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
@@ -80,14 +81,16 @@ import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAcces
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
 import com.smajenterprise.incognitoaway.feature.dashboard.ui.DashboardActivity
 import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
-import kotlinx.coroutines.launch
+import com.smajenterprise.incognitoaway.feature.lock.ui.LockActivity
 import com.smajenterprise.incognitoaway.feature.webfilter.service.ContentFilterVpnService
+import kotlinx.coroutines.launch
 
-/** First-run setup: what the app does, who it's for, the web filter, and tab blocking. */
+/** First-run setup: what the app does, who it's for, the web filter, tab blocking, and how to lock it. */
 class OnboardingActivity : ScreenActivity() {
     private lateinit var prefConfig: AppPreferences
     private var hasNotificationAccess by mutableStateOf(false)
     private var webFilterOn by mutableStateOf(false)
+    private var methodToSetUp: ChangeMethod? = null
     private val vpnPermissionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) startWebFilter()
         else showMessage("To use the web filter, allow the VPN when Android asks")
@@ -136,24 +139,28 @@ class OnboardingActivity : ScreenActivity() {
         prefConfig.protectionAlertsEnabled = choice == SetupFor.SELF
     }
 
-    private fun finishOnboarding() {
+    /** @param method the unlock method to set up next, or null to go to Home. */
+    private fun finishOnboarding(method: ChangeMethod?) {
+        methodToSetUp = method
         prefConfig.setMonitoringEnabled(true)
         prefConfig.onboardingComplete = true
         if (willAskForAlerts) alertPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else openHome()
     }
 
     private fun openHome() {
-        startActivity(Intent(this, DashboardActivity::class.java))
+        val home = Intent(this, DashboardActivity::class.java)
+        startActivities(listOfNotNull(home, methodToSetUp?.let { LockActivity.setUpIntent(this, it) }).toTypedArray())
         finish()
     }
 
     @Composable
     private fun OnboardingScreen() {
-        val pages = 4
+        val pages = 5
         val pagerState = rememberPagerState(pageCount = { pages })
         val scope = rememberCoroutineScope()
         var setupFor by rememberSaveable { mutableStateOf<SetupFor?>(null) }
         var recordActivity by rememberSaveable { mutableStateOf(false) }
+        var method by rememberSaveable { mutableStateOf<ChangeMethod?>(null) }
         val goTo: (Int) -> Unit = { page -> scope.launch { pagerState.animateScrollToPage(page) } }
 
         BackHandler(enabled = pagerState.currentPage > 0) { goTo(pagerState.currentPage - 1) }
@@ -176,7 +183,8 @@ class OnboardingActivity : ScreenActivity() {
                             onRecordActivity = { recordActivity = it }
                         )
                         2 -> WebFilterPage()
-                        else -> TabBlockingPage()
+                        3 -> TabBlockingPage()
+                        else -> LockPage(setupFor ?: SetupFor.SELF, method, onSelect = { method = it })
                     }
                 }
             }
@@ -195,7 +203,8 @@ class OnboardingActivity : ScreenActivity() {
                     0 -> Button(onClick = { goTo(1) }) { Text("Get started") }
                     1 -> Button(onClick = { setupFor?.let { applySetupFor(it, recordActivity); goTo(2) } }, enabled = setupFor != null) { Text("Next") }
                     2 -> NextOrSkip(done = webFilterOn) { goTo(3) }
-                    else -> NextOrSkip(done = hasNotificationAccess, doneLabel = "Finish", onClick = ::finishOnboarding)
+                    3 -> NextOrSkip(done = hasNotificationAccess) { goTo(4) }
+                    else -> NextOrSkip(done = method != null, doneLabel = "Set up") { finishOnboarding(method) }
                 }
             }
         }
@@ -256,7 +265,7 @@ class OnboardingActivity : ScreenActivity() {
         IconBadge(Icons.Default.People)
         PageTitle("Who is this for?", "You can change this later in Settings.")
         Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            SetupFor.entries.forEach { SetupForCard(it, selected = it == selected, onClick = { onSelect(it) }) }
+            SetupFor.entries.forEach { ChoiceCard(it.title, it.summary, selected = it == selected, onClick = { onSelect(it) }) }
         }
         if (selected != null) {
             SettingsGroup {
@@ -272,7 +281,7 @@ class OnboardingActivity : ScreenActivity() {
     }
 
     @Composable
-    private fun SetupForCard(option: SetupFor, selected: Boolean, onClick: () -> Unit) {
+    private fun ChoiceCard(title: String, summary: String, selected: Boolean, onClick: () -> Unit) {
         val colors = MaterialTheme.colorScheme
         Surface(
             modifier = Modifier
@@ -290,13 +299,28 @@ class OnboardingActivity : ScreenActivity() {
             ) {
                 RadioButton(selected = selected, onClick = null)
                 Column {
-                    Text(option.title, style = MaterialTheme.typography.titleMedium)
+                    Text(title, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        option.summary,
+                        summary,
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
                     )
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun LockPage(setupFor: SetupFor, selected: ChangeMethod?, onSelect: (ChangeMethod) -> Unit) {
+        val recommended = if (setupFor == SetupFor.SELF) ChangeMethod.DELAY else ChangeMethod.PASSWORD
+        IconBadge(Icons.Default.Lock)
+        PageTitle("Make it hard to undo", "Choose what it takes to turn off or unblock anything. You can change this later on the Lock screen.")
+        Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            ChangeMethod.entries.forEach {
+                ChoiceCard(
+                    it.title(setupFor) + if (it == recommended) " (recommended)" else "", it.summary(setupFor),
+                    selected = it == selected, onClick = { onSelect(it) }
+                )
             }
         }
     }

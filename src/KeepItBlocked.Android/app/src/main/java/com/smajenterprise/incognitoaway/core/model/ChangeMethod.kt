@@ -11,9 +11,9 @@ enum class ChangeMethod {
     }
 
     fun summary(setupFor: SetupFor): String = when (this) {
-        PASSWORD -> "Enter a password to turn off or unblock anything."
-        DELAY -> "Create an unlock code, then wait 3 days before you can turn off or unblock anything, so that you don't turn off a setting under impulse. Or get an instant code from ${setupFor.aContact}. Your password won't skip the wait."
-        PARTNER -> "Only a code sent to a ${setupFor.contact} lets you turn off or unblock anything. Your password and 3-day codes won't work."
+        PASSWORD -> "Instant, for anyone who knows it"
+        DELAY -> "Create an unlock code, save it, then use it 3 days later. Or get an instant code from ${setupFor.aContact}."
+        PARTNER -> "Only a code sent to ${setupFor.aContact} works. Your password and 3-day codes won't."
     }
 
     /** An unlock code is needed, and the app password doesn't work instead. */

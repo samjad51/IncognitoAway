@@ -26,20 +26,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,8 +68,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import com.smajenterprise.incognitoaway.core.AppConstants
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
@@ -73,6 +75,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -85,9 +88,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
+import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.ui.theme.AppTheme
 import com.smajenterprise.incognitoaway.core.ui.theme.ToneColors
+import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------------------------------
 // Design tokens
@@ -172,7 +176,11 @@ fun StatusHero(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(eyebrow, style = MaterialTheme.typography.labelLarge, color = edge)
                     Spacer(Modifier.height(Spacing.xs))
-                    Text(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+                    Text(
+                        title,
+                        style = if (title.length > 20) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
+                        modifier = Modifier.semantics { heading() }
+                    )
                 }
                 Shield(edge, Modifier.width(76.dp)) {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(32.dp))
@@ -221,6 +229,16 @@ fun StatusPill(text: String, tone: Tone, modifier: Modifier = Modifier) {
     }
 }
 
+/** State at the end of a row whose summary already explains it: a tick, a warning sign, or [offLabel] if it's just not in use. */
+@Composable
+fun StatusMark(tone: Tone, offLabel: String = "Off") {
+    when (tone) {
+        Tone.GOOD -> Icon(Icons.Default.Check, contentDescription = "Working", tint = tone.colors().accent)
+        Tone.WARNING, Tone.CRITICAL -> Icon(Icons.Default.Warning, contentDescription = "Needs attention", tint = tone.colors().accent)
+        Tone.NEUTRAL -> Text(offLabel, style = MaterialTheme.typography.labelLarge, color = tone.colors().accent)
+    }
+}
+
 /** Dot + label used in compact status lists. */
 @Composable
 fun StatusDot(tone: Tone, modifier: Modifier = Modifier) {
@@ -241,6 +259,8 @@ fun InfoBanner(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    secondaryLabel: String? = null,
+    onSecondary: () -> Unit = {},
     onDismiss: (() -> Unit)? = null
 ) {
     val colors = tone.colors()
@@ -253,7 +273,7 @@ fun InfoBanner(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content)
     ) {
-        Row(modifier = Modifier.padding(start = Spacing.lg, top = Spacing.lg, bottom = Spacing.sm, end = Spacing.xs)) {
+        Row(modifier = Modifier.padding(start = Spacing.lg, top = Spacing.lg, bottom = Spacing.sm, end = if (onDismiss != null) Spacing.xs else Spacing.lg)) {
             Icon(
                 icon, contentDescription = null, modifier = Modifier.size(24.dp),
                 tint = if (neutral) MaterialTheme.colorScheme.primary else colors.accent
@@ -267,8 +287,10 @@ fun InfoBanner(
                     color = if (neutral) MaterialTheme.colorScheme.onSurfaceVariant else content
                 )
                 if (actionLabel != null && onAction != null) {
-                    TextButton(onClick = onAction, modifier = Modifier.offset(x = (-12).dp)) { // lines the label up with the text
-                        Text(actionLabel, color = if (neutral) MaterialTheme.colorScheme.primary else content)
+                    val labelColor = if (neutral) MaterialTheme.colorScheme.primary else content
+                    Row(modifier = Modifier.offset(x = (-12).dp)) { // lines the label up with the text
+                        TextButton(onClick = onAction) { Text(actionLabel, color = labelColor) }
+                        if (secondaryLabel != null) TextButton(onClick = onSecondary) { Text(secondaryLabel, color = labelColor) }
                     }
                 } else {
                     Spacer(Modifier.height(Spacing.sm))
@@ -334,6 +356,7 @@ fun SettingsRow(
     title: String,
     summary: String? = null,
     enabled: Boolean = true,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
@@ -341,14 +364,14 @@ fun SettingsRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
-            .alpha(if (enabled) 1f else 0.5f)
             .padding(horizontal = Spacing.lg, vertical = Spacing.md + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+        val fade = Modifier.alpha(if (enabled) 1f else 0.5f) // not the summary, which may say why it's disabled
+        Icon(icon, contentDescription = null, modifier = fade.size(24.dp), tint = iconTint)
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = fade)
             if (summary != null) {
                 Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -378,19 +401,38 @@ fun SwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
-            .alpha(if (enabled) 1f else 0.5f)
             .padding(horizontal = Spacing.lg, vertical = Spacing.md + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+        val fade = Modifier.alpha(if (enabled) 1f else 0.5f) // not the summary, which may say why it's disabled
+        Icon(icon, contentDescription = null, modifier = fade.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = fade)
             if (summary != null) {
                 Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+/** One choice in a [SettingsGroup] where only one can be picked. */
+@Composable
+fun RadioRow(title: String, summary: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.md + 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
+    ) {
+        RadioButton(selected = selected, onClick = null, modifier = Modifier.size(24.dp))
+        Column {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -527,6 +569,25 @@ fun AppSheet(
                     ) { Text(dismissLabel) }
                 }
             }
+        }
+    }
+}
+
+/** One choice in a list where several can be picked. */
+@Composable
+fun SheetCheck(title: String, summary: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .padding(vertical = Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Column {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -41,9 +41,9 @@ import com.smajenterprise.incognitoaway.feature.changelock.domain.DelayToken
 import com.smajenterprise.incognitoaway.feature.changelock.domain.DelayTokens
 import com.smajenterprise.incognitoaway.feature.changelock.domain.PartnerToken
 import com.smajenterprise.incognitoaway.feature.changelock.domain.PartnerTokens
+import com.smajenterprise.incognitoaway.feature.lock.ui.LockActivity
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
-import com.smajenterprise.incognitoaway.feature.settings.ui.SettingsActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,7 +90,7 @@ fun ApproveChangeSheet(
             Text(fullMessage, style = MaterialTheme.typography.bodyMedium)
             if (offerPassword) {
                 Text("Anyone using this phone can do this. An app password stops that.", style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { onDismiss(); context.startActivity(SettingsActivity.setPasswordIntent(context)) }) { Text("Set an app password") }
+                TextButton(onClick = { onDismiss(); context.startActivity(LockActivity.setPasswordIntent(context)) }) { Text("Set an app password") }
             }
         }
     }
@@ -212,8 +212,8 @@ private fun partnerTokenError(result: PartnerToken.Result, setupFor: SetupFor): 
     PartnerToken.Result.Valid -> null
     PartnerToken.Result.Expired -> "This code has expired. Request a new one."
     PartnerToken.Result.Invalid -> "That code isn't right. Check that you copied all of it."
-    PartnerToken.Result.WrongPartner -> "This code was sent to a different email from the ${setupFor.contact} in Settings."
-    PartnerToken.Result.NoPartner -> "This code is from ${setupFor.aContact}, but you haven't added one in Settings."
+    PartnerToken.Result.WrongPartner -> "This code was sent to a different email from the ${setupFor.contact} on the Lock screen."
+    PartnerToken.Result.NoPartner -> "This code is from ${setupFor.aContact}, but you haven't added one on the Lock screen."
     PartnerToken.Result.ClockNotAutomatic -> CLOCK_MESSAGE
 }
 

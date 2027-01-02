@@ -23,25 +23,25 @@ export function PhoneFrame({ children, label }: { children: ReactNode; label: st
 }
 
 const ROWS = [
-  ["Incognito", "Incognito tabs are closed automatically"],
-  ["Websites", "Blocking adult sites and 2 sites you chose"],
-  ["Apps", "3 apps blocked"],
-  ["Activity", "Recording videos, music, downloads and incognito tabs"],
+  ["Adult sites", "In every app and browser"],
+  ["Incognito tabs", "Closed automatically"],
+  ["Sites and apps", "5 items on your block list"],
+  ["3-day delay", "Uninstall protection is on"],
 ];
 
 /** The app's home screen, redrawn from its dark theme. */
 export function HomeScreen() {
   return (
-    <PhoneFrame label="The Keep It Blocked home screen, with tab blocking, the web filter, app blocking and activity all switched on">
+    <PhoneFrame label="The Keep It Blocked home screen, with adult sites, incognito tabs and 5 chosen sites and apps blocked, and the 3-day delay on">
       <p className="px-5 pt-6 text-xl font-bold">Keep It Blocked</p>
       <div className="relative mx-3 mt-4 overflow-hidden rounded-3xl bg-plum p-5">
         <svg viewBox="0 0 24 24" className="absolute -top-4 -right-5 size-24 fill-none stroke-edge stroke-[0.5] opacity-80">
           <path d={SHIELD} />
         </svg>
         <p className="text-[0.7rem] font-medium text-white/80">Protection</p>
-        <p className="mt-10 text-2xl font-bold">Basics covered</p>
+        <p className="mt-10 text-2xl font-bold">You&rsquo;re protected</p>
         <p className="mt-1.5 text-xs leading-snug text-white/80">
-          Incognito tabs are closed. Web filter is on. App blocking is on.
+          Adult sites are blocked. Incognito tabs are closed.
         </p>
       </div>
       <div className="mx-3 mt-3 rounded-3xl bg-[#222024] px-4">
@@ -51,7 +51,9 @@ export function HomeScreen() {
               <p className="text-[0.82rem] font-semibold">{title}</p>
               <p className="text-[0.68rem] leading-snug text-[#b9b4be]">{summary}</p>
             </div>
-            <span className="rounded-full bg-[#12482a] px-2 py-0.5 text-[0.62rem] font-bold text-[#d5f2dd]">ON</span>
+            <svg viewBox="0 0 24 24" className="size-4 fill-none stroke-[#7fd6a0] stroke-[2.5]">
+              <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </div>
         ))}
       </div>

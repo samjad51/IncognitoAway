@@ -58,7 +58,7 @@ data class IncognitoCoverage(
             " Or use Strict protection, which removes incognito mode entirely from Chrome." else ""
         return if (browser.status == BrowserCheck.Status.NOT_DETECTED) {
             "Incognito tabs aren't being closed in ${browser.name}" to
-                    "In ${browser.name}'s notification settings, turn on Incognito Notifications. Then test it again on the Incognito screen." + strictHint
+                    "In ${browser.name}'s notification settings, turn on Incognito Notifications. Then test it again on the Incognito tabs screen." + strictHint
         } else {
             "${browser.name}'s notifications are off" to
                     "Turn on ${browser.name}'s notifications so its incognito tabs can be closed." + strictHint

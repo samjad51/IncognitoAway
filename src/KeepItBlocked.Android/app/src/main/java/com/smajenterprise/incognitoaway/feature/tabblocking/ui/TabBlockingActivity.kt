@@ -15,16 +15,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,7 +34,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
-import com.smajenterprise.incognitoaway.app.navigation.TopLevelDestination
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
 import com.smajenterprise.incognitoaway.core.model.BlockingSchedule
@@ -113,8 +112,7 @@ class TabBlockingActivity : ScreenActivity() {
             IncognitoAwayTheme {
                 AppScaffold(
                     activity = this,
-                    title = "Incognito",
-                    destination = TopLevelDestination.BLOCKING,
+                    title = "Incognito tabs",
                     snackbarHostState = snackbarHostState
                 ) {
                     TabBlockingScreen()
@@ -211,7 +209,7 @@ class TabBlockingActivity : ScreenActivity() {
         val failed = DeviceOwnerManager(applicationContext).setAppsBlocked(listOf(browser.packageName), true)
         refresh()
         when {
-            failed.isNotEmpty() -> showMessage("${browser.name} can't be blocked, because the phone needs it")
+            failed.isNotEmpty() -> showMessage("${browser.name} can't be blocked, because it's a critical app for the device.")
             appBlockingOn -> showMessage("${browser.name} is blocked")
             else -> showAccessibilityDialog = true
         }
@@ -425,7 +423,7 @@ class TabBlockingActivity : ScreenActivity() {
             title = browser.name,
             summary = when {
                 !chosen -> "Private tabs stay open"
-                appBlockingOn -> "Can't be used. Unblock it on the Apps screen."
+                appBlockingOn -> "Can't be used. Unblock it on the Block list screen."
                 else -> "Not blocked yet. App blocking is off."
             }
         ) {

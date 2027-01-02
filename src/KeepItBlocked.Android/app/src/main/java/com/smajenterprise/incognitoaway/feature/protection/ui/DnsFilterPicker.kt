@@ -20,7 +20,7 @@ import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEven
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 
 /**
- * The DNS filter choice, shared by the Websites and Protection level screens. One setting serves both levels:
+ * The DNS filter choice, shared by the Web filter and Protection level screens. One setting serves both levels:
  * Strict locks Private DNS to it; the Basic web filter forwards allowed lookups to it.
  *
  * Flow: pick → app password or unlock code (changing the filter could weaken it), or a warning if the partner will be emailed → check the server → save.
@@ -83,10 +83,9 @@ class DnsFilterPicker(
             title = title,
             summary = checking?.let { "Checking ${tierLabel(it)}…" } ?: "${tierLabel(host)} · $note",
             enabled = enabled && checking == null,
-            onClick = ::open
-        ) {
-            if (checking != null) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-        }
+            onClick = ::open,
+            trailing = checking?.let { { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp) } }
+        )
     }
 
     @Composable

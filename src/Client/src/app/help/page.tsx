@@ -76,7 +76,7 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
             If it doesn&rsquo;t, open Settings › Apps › Keep It Blocked › Battery and check that it&rsquo;s set to Unrestricted. The
             name of this setting varies by phone.
           </li>
-          <li>Open the Apps screen in Keep It Blocked and turn app blocking on again.</li>
+          <li>Open Keep It Blocked and tap Turn back on.</li>
         </ol>
       </>
     ),

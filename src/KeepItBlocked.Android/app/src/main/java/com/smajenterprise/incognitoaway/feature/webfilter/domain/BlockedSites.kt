@@ -2,12 +2,6 @@ package com.smajenterprise.incognitoaway.feature.webfilter.domain
 
 /** Parsing and matching for user-chosen blocked websites. */
 object BlockedSites {
-    /** Shown as one-tap suggestions. */
-    val SUGGESTIONS = listOf(
-        "reddit.com", "tiktok.com", "instagram.com", "facebook.com",
-        "x.com", "snapchat.com", "discord.com", "youtube.com"
-    )
-
     private val HOSTNAME = Regex("^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$")
 
     /**

@@ -1,5 +1,6 @@
 package com.smajenterprise.incognitoaway.feature.protection.ui
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -38,8 +39,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
-import com.smajenterprise.incognitoaway.app.navigation.TopLevelDestination
-import com.smajenterprise.incognitoaway.app.navigation.openTab
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ChangeMethod
 import com.smajenterprise.incognitoaway.core.model.DnsProvider
@@ -61,13 +60,14 @@ import com.smajenterprise.incognitoaway.core.ui.components.colors
 import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
+import com.smajenterprise.incognitoaway.feature.lock.ui.LockActivity
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.protection.domain.StrictResult
 import com.smajenterprise.incognitoaway.feature.protection.domain.StrictStatus
-import com.smajenterprise.incognitoaway.feature.settings.ui.SettingsActivity
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoCoverage
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.NotificationAccessSheet
+import com.smajenterprise.incognitoaway.feature.tabblocking.ui.TabBlockingActivity
 
 class ProtectionLevelActivity : ScreenActivity() {
     private lateinit var prefConfig: AppPreferences
@@ -143,7 +143,7 @@ class ProtectionLevelActivity : ScreenActivity() {
         refresh()
         showMessage(
             if (afterStrict && !prefConfig.contentFilterEnabled)
-                "Strict removed. To keep blocking adult sites and your blocked sites, turn on the web filter on the Websites screen."
+                "Strict removed. To keep blocking adult sites and your blocked sites, turn on the web filter on Home."
             else "Protection level set to Basic",
             long = afterStrict
         )
@@ -367,7 +367,7 @@ class ProtectionLevelActivity : ScreenActivity() {
                         },
                         onClick = when {
                             !cov.hasNotificationAccess -> { { showNotificationDialog = true } }
-                            !cov.tabBlockingOn || cov.silencedBrowsers.isNotEmpty() -> { { openTab(this@ProtectionLevelActivity, TopLevelDestination.BLOCKING) } }
+                            !cov.tabBlockingOn || cov.silencedBrowsers.isNotEmpty() -> { { startActivity(Intent(this@ProtectionLevelActivity, TabBlockingActivity::class.java)) } }
                             else -> null
                         }
                     )
@@ -443,7 +443,7 @@ class ProtectionLevelActivity : ScreenActivity() {
                 confirmLabel = "Set password",
                 onConfirm = {
                     showPasswordRequired = false
-                    startActivity(SettingsActivity.setPasswordIntent(this))
+                    startActivity(LockActivity.setPasswordIntent(this))
                 },
                 onDismiss = { showPasswordRequired = false }
             )
