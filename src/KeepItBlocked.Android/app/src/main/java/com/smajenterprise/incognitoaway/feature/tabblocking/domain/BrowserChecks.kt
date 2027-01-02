@@ -6,7 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import com.smajenterprise.incognitoaway.core.AppConstants
+import com.smajenterprise.incognitoaway.core.model.Browsers
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 
 /** Whether incognito tabs can be detected in one installed browser. */
@@ -53,9 +53,8 @@ object BrowserChecks {
         val pm = context.packageManager
         val prefs = AppPreferences(context)
         val failed = prefs.failedIncognitoTests
-        val chrome = if (includeChrome) AppConstants.CHROME_PACKAGE_NAMES.toList() else emptyList()
-        return (chrome + AppConstants.EDGE_PACKAGE_NAMES + AppConstants.CHROMIUM_PACKAGE_NAMES)
-            .filterNotNull()
+        return Browsers.SUPPORTED
+            .filter { includeChrome || it !in Browsers.CHROME }
             .mapNotNull { pkg ->
                 val app = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()?.takeIf { it.enabled } ?: return@mapNotNull null
                 val detectedAt = prefs.incognitoDetectedAt(pkg)
@@ -70,13 +69,12 @@ object BrowserChecks {
     /** Installed browsers whose private tabs can't be closed, such as Samsung Internet and Firefox. */
     fun unsupported(context: Context): List<UnsupportedBrowser> {
         val pm = context.packageManager
-        val supported = (AppConstants.CHROME_PACKAGE_NAMES + AppConstants.EDGE_PACKAGE_NAMES + AppConstants.CHROMIUM_PACKAGE_NAMES).toSet()
         // With no address, only apps that open every website match, not ones that open links to their own site.
         val anyWebsite = Intent(Intent.ACTION_VIEW, Uri.fromParts("http", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
         return pm.queryIntentActivities(anyWebsite, PackageManager.MATCH_ALL)
             .map { it.activityInfo.applicationInfo }
             .distinctBy { it.packageName }
-            .filter { it.packageName !in supported && it.packageName != context.packageName }
+            .filter { it.packageName !in Browsers.SUPPORTED && it.packageName != context.packageName }
             .map { UnsupportedBrowser(it.packageName, pm.getApplicationLabel(it).toString()) }
             .sortedBy { it.name.lowercase() }
     }

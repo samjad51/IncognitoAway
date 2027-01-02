@@ -367,7 +367,7 @@ export const FAQ: FaqGroup[] = [
       {
         id: "schedule",
         question: "Can I block incognito tabs only at certain times?",
-        answer: <p>Yes. Open Block list › Incognito tabs and set Scheduled hours, for example 9 pm to 7 am. Activity can follow the same hours.</p>,
+        answer: <p>Yes. Open Block list › Incognito tabs and set Scheduled hours, for example 9 pm to 7 am. Activity can follow the same hours. If your phone&apos;s time or time zone is set by hand, incognito tabs are blocked all day, so changing the clock can&apos;t get around the hours.</p>,
       },
       {
         id: "forgot-password",

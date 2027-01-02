@@ -1,8 +1,8 @@
 package com.smajenterprise.incognitoaway.feature.activityweb.domain
 
 import com.smajenterprise.incognitoaway.core.network.ApiClient
+import com.smajenterprise.incognitoaway.core.util.Base64Url
 import com.smajenterprise.incognitoaway.feature.activitylog.domain.EventLog
-import com.smajenterprise.incognitoaway.feature.activitylog.domain.MultiMediaLog
 import com.smajenterprise.incognitoaway.feature.activityweb.data.ActivityHistoryApi
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -32,7 +32,8 @@ class ActivitySyncTest {
         assertEquals(setOf("v", "type", "title", "body", "extras", "at"), json.keys().asSequence().toSet())
         assertEquals("Video 0", json.getString("title"))
         assertEquals("www.youtube.com", json.getString("body"))
-        assertTrue(json.getLong("at") > 0)
+        assertEquals(RECORDED_AT, json.getLong("at"))
+        assertEquals("MultiMedia", json.getString("type"))
     }
 
     @Test
@@ -189,10 +190,19 @@ class ActivitySyncTest {
 
     @Test
     fun cutsLongTextToFitTheApisLimit() {
-        val log = MultiMediaLog("\u0001密".repeat(5000), "www.youtube.com", "", "2027-01-02 10:00:00")
+        val log = EventLog(EventLog.Type.MULTIMEDIA, "\u0001密".repeat(5000), "www.youtube.com", RECORDED_AT)
         val ciphertext = ActivityCrypto.encryptEntry(state.encryptionKey("device-1"), "device-1", "entry-1", ActivityEntries.toJson(log))
 
         assertTrue(ciphertext.length <= 8192)
+    }
+
+    @Test
+    fun marksClosedIncognitoTabs() {
+        fun extras(wasBlocked: Boolean) =
+            JSONObject(String(ActivityEntries.toJson(EventLog(EventLog.Type.INCOGNITO_TAB, "", "", RECORDED_AT, wasBlocked)))).getString("extras")
+
+        assertEquals("wasBlocked", extras(true))
+        assertEquals("", extras(false))
     }
 
     private class FakeState : ActivitySync.State {
@@ -216,7 +226,7 @@ class ActivitySyncTest {
         val deletions = mutableListOf<String>()
         var uploadsAgain = 0
 
-        fun add(count: Int) = repeat(count) { all["entry-$it"] = MultiMediaLog("Video $it", "www.youtube.com", "", "2027-01-02 10:00:00") }
+        fun add(count: Int) = repeat(count) { all["entry-$it"] = EventLog(EventLog.Type.MULTIMEDIA, "Video $it", "www.youtube.com", RECORDED_AT) }
         override fun toUpload(limit: Int) = all.filterKeys { it !in uploaded }.entries.take(limit).associate { it.toPair() }
         override fun deletions(limit: Int) = deletions.take(limit)
         override fun markSynced(uploadedIds: Collection<String>, deletedIds: Collection<String>) {
@@ -279,6 +289,8 @@ class ActivitySyncTest {
     }
 
     private companion object {
-        fun token(device: Int) = "header.${ActivityCrypto.encode("""{"sub":"device-$device"}""".toByteArray())}.signature"
+        const val RECORDED_AT = 1_798_848_000_000L
+
+        fun token(device: Int) = "header.${Base64Url.encode("""{"sub":"device-$device"}""".toByteArray())}.signature"
     }
 }

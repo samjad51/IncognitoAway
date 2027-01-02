@@ -8,7 +8,6 @@ import com.smajenterprise.incognitoaway.feature.activitylog.domain.EventLog
 import com.smajenterprise.incognitoaway.feature.activityweb.data.ActivityHistoryApi
 import com.smajenterprise.incognitoaway.feature.activityweb.service.ActivitySyncWorker
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
-import java.sql.Timestamp
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -64,9 +63,9 @@ object ActivityWebView {
     }
 
     /** Saves [log] on the phone, and uploads it if web viewing is on. */
-    fun record(context: Context, database: ActivityLogDatabase, log: EventLog?) {
+    fun record(context: Context, database: ActivityLogDatabase, log: EventLog) {
         val upload = AppPreferences(context.applicationContext).activityWebOn
-        database.insertLog(log, if (upload) UUID.randomUUID().toString() else null)
+        database.insert(log, if (upload) UUID.randomUUID().toString() else null)
         if (upload) ActivitySyncWorker.runAfterActivity(context)
     }
 
@@ -105,6 +104,6 @@ object ActivityWebView {
         override fun toUpload(limit: Int) = database.logsToUpload(limit)
         override fun deletions(limit: Int) = database.webDeletions(limit)
         override fun markSynced(uploadedIds: Collection<String>, deletedIds: Collection<String>) = database.markSynced(uploadedIds, deletedIds)
-        override fun uploadAgain() = database.uploadAgain(Timestamp(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(KEPT_DAYS)))
+        override fun uploadAgain() = database.uploadAgain(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(KEPT_DAYS))
     }
 }

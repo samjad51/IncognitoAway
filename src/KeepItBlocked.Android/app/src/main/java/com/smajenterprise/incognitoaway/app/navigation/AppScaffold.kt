@@ -45,7 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.smajenterprise.incognitoaway.R
-import com.smajenterprise.incognitoaway.core.util.SharedFunctions
+import com.smajenterprise.incognitoaway.core.util.leaveToHomeScreen
 import com.smajenterprise.incognitoaway.feature.blocklist.ui.BlockListActivity
 import com.smajenterprise.incognitoaway.feature.dashboard.ui.DashboardActivity
 import com.smajenterprise.incognitoaway.feature.lock.ui.LockActivity
@@ -88,7 +88,7 @@ fun AppScaffold(
     if (onBack != null) {
         BackHandler(onBack = onBack)
     } else if (destination == TopLevelDestination.HOME) {
-        BackHandler { SharedFunctions.exitApp(activity) }
+        BackHandler { activity.leaveToHomeScreen() }
     } else if (destination != null) {
         BackHandler { openTab(activity, TopLevelDestination.HOME) }
     }

@@ -5,9 +5,15 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.smajenterprise.incognitoaway.core.AppConstants
+import com.smajenterprise.incognitoaway.core.model.Browsers
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 import com.smajenterprise.incognitoaway.core.ui.components.openAppNotificationSettings
+import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.BrowserChecks
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoCoverage
 
@@ -16,7 +22,7 @@ import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoCove
  * off, otherwise its Incognito category. Only Chrome's category ID is known, so other browsers open their full list.
  */
 fun openBrowserNotificationSettings(activity: Activity, packageName: String) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageName in AppConstants.CHROME_PACKAGE_NAMES &&
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageName in Browsers.CHROME &&
         BrowserChecks.notificationsAllowed(activity, packageName)
     ) {
         val category = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
@@ -27,13 +33,31 @@ fun openBrowserNotificationSettings(activity: Activity, packageName: String) {
     openAppNotificationSettings(activity, packageName)
 }
 
-/** Explains why notification access is needed before sending the user to system settings. */
+/** Explains why notification access is needed, then opens the setting for it. Show [Dialog] in the screen's content. */
+class NotificationAccessPrompt(private val activity: Activity) {
+    private var visible by mutableStateOf(false)
+
+    fun show() {
+        visible = true
+    }
+
+    @Composable
+    fun Dialog() {
+        if (!visible) return
+        NotificationAccessSheet(
+            coverage = remember { IncognitoCoverage.from(activity.applicationContext) },
+            onContinue = { visible = false; openNotificationAccessSettings(activity) },
+            onDismiss = { visible = false }
+        )
+    }
+}
+
 @Composable
-fun NotificationAccessSheet(onContinue: () -> Unit, onDismiss: () -> Unit, coverage: IncognitoCoverage? = null) {
+private fun NotificationAccessSheet(coverage: IncognitoCoverage, onContinue: () -> Unit, onDismiss: () -> Unit) {
     val why = when {
-        coverage?.chromeLocked == true ->
+        coverage.chromeLocked ->
             "Strict protection has already turned off incognito in Chrome. Notification access lets ${AppConstants.APP_NAME} close incognito tabs in ${coverage.tabBlockingScope} too.\n\n"
-        coverage?.chromeAllowed == true ->
+        coverage.chromeAllowed ->
             "You've allowed incognito in Chrome, so Chrome is left alone. Notification access lets ${AppConstants.APP_NAME} close incognito tabs in ${coverage.tabBlockingScope}.\n\n"
         else ->
             "When an incognito tab opens, the browser shows a notification. ${AppConstants.APP_NAME} uses it to close the tab.\n\n"

@@ -1,5 +1,6 @@
 package com.smajenterprise.incognitoaway.feature.tabblocking.ui
 
+import androidx.compose.foundation.layout.RowScope
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -8,14 +9,9 @@ import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.CheckCircle
@@ -37,12 +33,14 @@ import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
 import com.smajenterprise.incognitoaway.core.model.BlockingSchedule
-import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
+import com.smajenterprise.incognitoaway.core.ui.components.Footnote
+import com.smajenterprise.incognitoaway.core.ui.components.ClockSetByHandBanner
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 import com.smajenterprise.incognitoaway.core.ui.components.GroupDivider
 import com.smajenterprise.incognitoaway.core.ui.components.HeroButton
 import com.smajenterprise.incognitoaway.core.ui.components.InfoBanner
+import com.smajenterprise.incognitoaway.core.ui.components.ScreenColumn
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
@@ -52,14 +50,13 @@ import com.smajenterprise.incognitoaway.core.ui.components.StatusPill
 import com.smajenterprise.incognitoaway.core.ui.components.SwitchRow
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.label
-import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
-import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
 import com.smajenterprise.incognitoaway.core.ui.components.timeLabel
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
+import com.smajenterprise.incognitoaway.core.util.DeviceState
 import com.smajenterprise.incognitoaway.feature.activitylog.ui.LogViewActivity
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlockingStatus
-import com.smajenterprise.incognitoaway.feature.appblocking.ui.AccessibilityAccessSheet
+import com.smajenterprise.incognitoaway.feature.appblocking.ui.AccessibilityAccessPrompt
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
@@ -70,14 +67,15 @@ import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoCove
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.UnsupportedBrowser
 
 class TabBlockingActivity : ScreenActivity() {
-    private lateinit var prefConfig: AppPreferences
 
     private var hasNotificationAccess by mutableStateOf(true)
     private var monitoringEnabled by mutableStateOf(true)
     private var coverage by mutableStateOf<IncognitoCoverage?>(null)
+    /** Hours are scheduled, but the phone's clock is set by hand. */
+    private var hoursIgnored by mutableStateOf(false)
     private var confirmAllowChrome by mutableStateOf(false)
 
-    private var showNotificationDialog by mutableStateOf(false)
+    private val notificationAccess = NotificationAccessPrompt(this)
 
     private enum class OptionDialog { SCHEDULE, MESSAGE, LOGGING }
     private var optionDialog by mutableStateOf<OptionDialog?>(null)
@@ -95,7 +93,7 @@ class TabBlockingActivity : ScreenActivity() {
     private var unsupported by mutableStateOf(emptyList<UnsupportedBrowser>())
     private var blockedApps by mutableStateOf(emptySet<String>())
     private var appBlockingOn by mutableStateOf(false)
-    private var showAccessibilityDialog by mutableStateOf(false)
+    private val accessibilityAccess = AccessibilityAccessPrompt(this)
 
     private val messagePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         refresh()
@@ -108,10 +106,9 @@ class TabBlockingActivity : ScreenActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefConfig = AppPreferences(applicationContext)
 
         setContent {
-            IncognitoAwayTheme {
+            KeepItBlockedTheme {
                 AppScaffold(
                     activity = this,
                     title = "Incognito tabs",
@@ -127,7 +124,7 @@ class TabBlockingActivity : ScreenActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
-        testToFinish = prefConfig.incognitoTestBrowser?.let { pkg -> coverage?.browsers?.find { it.packageName == pkg } }
+        testToFinish = prefs.incognitoTestBrowser.let { pkg -> coverage?.browsers?.find { it.packageName == pkg } }
         if (intent.getBooleanExtra(EXTRA_START_TEST, false)) {
             intent.removeExtra(EXTRA_START_TEST)
             if (testToFinish == null) testToStart = nextToTest()
@@ -142,20 +139,20 @@ class TabBlockingActivity : ScreenActivity() {
     private fun nextToTest(): BrowserCheck? = coverage?.browsers?.find { it.status == BrowserCheck.Status.UNCONFIRMED }
 
     private fun refresh() {
-        prefConfig = AppPreferences(applicationContext)
-        hasNotificationAccess = prefConfig.checkAppHasNotificationAccess(applicationContext)
-        monitoringEnabled = prefConfig.monitoringEnabled()
+        hasNotificationAccess = DeviceState.hasNotificationAccess(this)
+        monitoringEnabled = prefs.tabBlockingEnabled
         coverage = IncognitoCoverage.from(applicationContext)
-        loggingMode = prefConfig.activityLoggingMode
-        loggingSummary = activityHistorySummary(prefConfig)
+        hoursIgnored = monitoringEnabled && prefs.activeSchedule != prefs.scheduleInForce
+        loggingMode = prefs.activityLoggingMode
+        loggingSummary = activityHistorySummary(prefs)
         unsupported = BrowserChecks.unsupported(applicationContext)
-        blockedApps = prefConfig.blockedApps
+        blockedApps = prefs.blockedApps
         appBlockingOn = DeviceOwnerManager(applicationContext).isDeviceOwner() ||
-                AppBlocking.status(applicationContext, prefConfig) == AppBlockingStatus.ON
+                AppBlocking.status(applicationContext, prefs) == AppBlockingStatus.ON
         messageSummary = when {
-            !prefConfig.closedTabMessageEnabled -> "Off"
+            !prefs.closedTabMessageEnabled -> "Off"
             !ClosedTabMessage.canBeShown(this) -> "Turn on notifications for this app to see it."
-            else -> "\"${prefConfig.closedTabMessage}\"" + if (prefConfig.closedTabVibrate) " · vibrates" else ""
+            else -> "\"${prefs.closedTabMessage}\"" + if (prefs.closedTabVibrate) " · vibrates" else ""
         }
     }
 
@@ -167,7 +164,7 @@ class TabBlockingActivity : ScreenActivity() {
             showMessage("Couldn't open ${browser.name}")
             return
         }
-        prefConfig.incognitoTestBrowser = browser.packageName
+        prefs.incognitoTestBrowser = browser.packageName
         startActivity(open)
         // A toast stays visible over the browser, unlike a snackbar.
         Toast.makeText(
@@ -180,9 +177,9 @@ class TabBlockingActivity : ScreenActivity() {
     private fun finishTest(browser: BrowserCheck, tabOpened: Boolean) {
         testToFinish = null
         // A tab may have been detected while the question was on screen.
-        if (prefConfig.incognitoTestBrowser == browser.packageName) {
-            prefConfig.incognitoTestBrowser = null
-            if (tabOpened) prefConfig.failedIncognitoTests = prefConfig.failedIncognitoTests + browser.packageName
+        if (prefs.incognitoTestBrowser == browser.packageName) {
+            prefs.incognitoTestBrowser = ""
+            if (tabOpened) prefs.failedIncognitoTests = prefs.failedIncognitoTests + browser.packageName
         }
         refresh()
     }
@@ -193,18 +190,18 @@ class TabBlockingActivity : ScreenActivity() {
     }
 
     private fun saveMonitoring(on: Boolean) {
-        prefConfig.setMonitoringEnabled(on)
+        prefs.tabBlockingEnabled = on
         refresh()
         showMessage(if (on) "Tab blocking is on" else "Tab blocking is off")
     }
 
     private fun onScheduleChosen(enabled: Boolean, schedule: BlockingSchedule) {
-        if (!BlockingSchedule.reducesHours(prefConfig.activeSchedule, if (enabled) schedule else null)) saveSchedule(enabled, schedule)
+        if (!BlockingSchedule.reducesHours(prefs.activeSchedule, if (enabled) schedule else null)) saveSchedule(enabled, schedule)
         else gate.weaken("Block for fewer hours?", "Incognito tabs will only be closed from ${schedule.label(this)}.", "Change hours", PartnerEvent.TAB_BLOCKING_HOURS_REDUCED) { saveSchedule(enabled, schedule) }
     }
 
     private fun onLoggingChosen(mode: ActivityLoggingMode) {
-        gate.changeActivityHistory(prefConfig, mode, ::refresh)
+        gate.changeActivityHistory(prefs, mode, ::refresh)
     }
 
     private fun blockBrowser(browser: UnsupportedBrowser) {
@@ -213,22 +210,22 @@ class TabBlockingActivity : ScreenActivity() {
         when {
             failed.isNotEmpty() -> showMessage("${browser.name} can't be blocked, because it's a critical app for the device.")
             appBlockingOn -> showMessage("${browser.name} is blocked")
-            else -> showAccessibilityDialog = true
+            else -> accessibilityAccess.show()
         }
     }
 
     private fun saveSchedule(enabled: Boolean, schedule: BlockingSchedule) {
-        prefConfig.scheduleEnabled = enabled
-        if (enabled) prefConfig.schedule = schedule
+        prefs.scheduleEnabled = enabled
+        if (enabled) prefs.schedule = schedule
         refresh()
-        showMessage(if (enabled) "Blocking from ${schedule.label(this)}" else "Blocking all day")
+        showMessage(prefs.scheduleInForce?.let { "Blocking from ${it.label(this)}" } ?: "Blocking all day")
     }
 
     private fun saveMessage(enabled: Boolean, message: String, vibrate: Boolean) {
-        prefConfig.closedTabMessageEnabled = enabled
+        prefs.closedTabMessageEnabled = enabled
         if (enabled) {
-            prefConfig.closedTabMessage = message
-            prefConfig.closedTabVibrate = vibrate
+            prefs.closedTabMessage = message
+            prefs.closedTabVibrate = vibrate
         }
         refresh()
         if (enabled && !ClosedTabMessage.canBeShown(this) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -256,13 +253,7 @@ class TabBlockingActivity : ScreenActivity() {
     @Composable
     private fun TabBlockingScreen() {
         val cov = coverage
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Spacing.screen),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
+        ScreenColumn {
             // At Strict, Chrome is handled by its own policy and tab blocking covers the other browsers.
             val strict = cov != null && cov.isDeviceOwner && (cov.chromeLocked || cov.chromeAllowed)
             if (strict) StrictHero(cov!!) else BasicHero()
@@ -278,6 +269,8 @@ class TabBlockingActivity : ScreenActivity() {
                     onAction = { openBrowserNotificationSettings(this@TabBlockingActivity, browser.packageName) }
                 )
             }
+
+            if (hoursIgnored) ClockSetByHandBanner("incognito tabs are closed")
 
             SectionHeader("Block incognito in")
             SettingsGroup {
@@ -301,7 +294,7 @@ class TabBlockingActivity : ScreenActivity() {
                             else -> "On${hours()}. Closes incognito tabs in Edge, Brave and some other browsers."
                         },
                         checked = monitoringEnabled && hasNotificationAccess,
-                        onCheckedChange = { on -> if (on && !hasNotificationAccess) showNotificationDialog = true else setMonitoring(on) }
+                        onCheckedChange = { on -> if (on && !hasNotificationAccess) notificationAccess.show() else setMonitoring(on) }
                     )
                 } else {
                     SwitchRow(
@@ -314,18 +307,12 @@ class TabBlockingActivity : ScreenActivity() {
                             else -> "On${hours()}. Closes incognito tabs in Chrome, Edge, Brave and some other browsers."
                         },
                         checked = monitoringEnabled && hasNotificationAccess,
-                        onCheckedChange = { on -> if (on && !hasNotificationAccess) showNotificationDialog = true else setMonitoring(on) }
+                        onCheckedChange = { on -> if (on && !hasNotificationAccess) notificationAccess.show() else setMonitoring(on) }
                     )
                 }
             }
             if (strict) {
-                Text(
-                    "Strict protection controls Chrome. " +
-                            "Adult sites are blocked in every browser, incognito or not.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Spacing.lg)
-                )
+                Footnote("Strict protection controls Chrome. Adult sites are blocked in every browser, incognito or not.")
             }
 
             if (cov != null && cov.browsers.isNotEmpty()) {
@@ -336,12 +323,7 @@ class TabBlockingActivity : ScreenActivity() {
                         BrowserRow(browser)
                     }
                 }
-                Text(
-                    "If you change a browser's notification settings, test it again.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Spacing.lg)
-                )
+                Footnote("If you change a browser's notification settings, test it again.")
             }
 
             if (unsupported.isNotEmpty()) {
@@ -352,12 +334,7 @@ class TabBlockingActivity : ScreenActivity() {
                         UnsupportedRow(browser)
                     }
                 }
-                Text(
-                    "Private tabs can't be closed in these browsers. Block them to stop them being used at all.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Spacing.lg)
-                )
+                Footnote("Private tabs can't be closed in these browsers. Block them to stop them being used at all.")
             }
 
             SectionHeader("Options")
@@ -381,7 +358,7 @@ class TabBlockingActivity : ScreenActivity() {
             SectionHeader("Activity")
             SettingsGroup {
                 SettingsRow(
-                    icon = Icons.Default.Assignment,
+                    icon = Icons.AutoMirrored.Filled.Assignment,
                     title = "Activity history",
                     summary = loggingSummary,
                     onClick = { optionDialog = OptionDialog.LOGGING }
@@ -432,7 +409,7 @@ class TabBlockingActivity : ScreenActivity() {
             when {
                 !chosen -> TextButton(onClick = { blockBrowser(browser) }) { Text("Block this browser") }
                 appBlockingOn -> StatusPill("BLOCKED", Tone.GOOD)
-                else -> TextButton(onClick = { showAccessibilityDialog = true }) { Text("Turn on") }
+                else -> TextButton(onClick = { accessibilityAccess.show() }) { Text("Turn on") }
             }
         }
     }
@@ -450,7 +427,7 @@ class TabBlockingActivity : ScreenActivity() {
                 title = "Needs notification access",
                 description = "Incognito tabs can't be closed until you allow this.",
                 tone = Tone.CRITICAL
-            ) { HeroButton("Allow access") { showNotificationDialog = true } }
+            ) { HeroButton("Allow access") { notificationAccess.show() } }
             !monitoringEnabled -> StatusHero(
                 icon = Icons.Default.Block,
                 eyebrow = "Incognito blocking",
@@ -501,8 +478,8 @@ class TabBlockingActivity : ScreenActivity() {
             !monitoringEnabled -> "Other browsers are switched off below."
             else -> null
         }
-        val fix: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = when {
-            !hasNotificationAccess -> { { HeroButton("Allow access") { showNotificationDialog = true } } }
+        val fix: (@Composable RowScope.() -> Unit)? = when {
+            !hasNotificationAccess -> { { HeroButton("Allow access") { notificationAccess.show() } } }
             !monitoringEnabled -> { { HeroButton("Turn on") { setMonitoring(true) } } }
             else -> null
         }
@@ -535,15 +512,16 @@ class TabBlockingActivity : ScreenActivity() {
         val close = { optionDialog = null }
         when (optionDialog) {
             OptionDialog.SCHEDULE -> ScheduleSheet(
-                enabled = prefConfig.scheduleEnabled,
-                schedule = prefConfig.schedule ?: BlockingSchedule.DEFAULT,
+                enabled = prefs.scheduleEnabled,
+                schedule = prefs.schedule ?: BlockingSchedule.DEFAULT,
+                clockIsAutomatic = prefs.clockIsAutomatic,
                 onSave = { on, schedule -> close(); onScheduleChosen(on, schedule) },
                 onDismiss = close
             )
             OptionDialog.MESSAGE -> ClosedTabMessageSheet(
-                enabled = prefConfig.closedTabMessageEnabled,
-                message = prefConfig.closedTabMessage,
-                vibrate = prefConfig.closedTabVibrate,
+                enabled = prefs.closedTabMessageEnabled,
+                message = prefs.closedTabMessage,
+                vibrate = prefs.closedTabVibrate,
                 onSave = { on, message, vibrate -> close(); saveMessage(on, message, vibrate) },
                 onDismiss = close
             )
@@ -579,19 +557,8 @@ class TabBlockingActivity : ScreenActivity() {
                 onDismiss = { finishTest(browser, tabOpened = false) }
             )
         }
-        if (showNotificationDialog) {
-            NotificationAccessSheet(
-                onContinue = { showNotificationDialog = false; openNotificationAccessSettings(this) },
-                onDismiss = { showNotificationDialog = false },
-                coverage = coverage
-            )
-        }
-        if (showAccessibilityDialog) {
-            AccessibilityAccessSheet(
-                onAgree = { showAccessibilityDialog = false; openAccessibilitySettings(this) },
-                onDismiss = { showAccessibilityDialog = false }
-            )
-        }
+        notificationAccess.Dialog()
+        accessibilityAccess.Dialog()
         if (confirmAllowChrome) {
             ApproveChangeSheet(
                 title = "Allow incognito in Chrome?",

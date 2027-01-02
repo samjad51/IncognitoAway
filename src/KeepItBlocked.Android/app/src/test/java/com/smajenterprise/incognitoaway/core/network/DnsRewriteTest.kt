@@ -64,6 +64,27 @@ class DnsRewriteTest {
         assertArrayEquals(query.copyOfRange(12, query.size), reply.copyOfRange(12, reply.size))
     }
 
+    @Test fun blockedNamesGetAnAddressNothingAnswersAt() {
+        fun blocked(type: Int): Pair<ByteArray, ByteArray> {
+            val plain = UpstreamDns.buildQuery(0x1234, "www.reddit.com", type)
+            val query = plain.copyOf().also { it[11] = 1 } + bytes(0, 0, 41, 4, 208, 0, 0, 0, 0, 0, 0) // EDNS
+            val reply = DnsRewrite.blocked(query)
+            assertArrayEquals(plain.copyOfRange(12, plain.size), reply.copyOfRange(12, plain.size))
+            return reply.copyOf(12) to reply.copyOfRange(plain.size, reply.size)
+        }
+        val (header, a) = blocked(DnsRewrite.TYPE_A)
+        assertArrayEquals(bytes(0x12, 0x34, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0), header)
+        assertArrayEquals(bytes(0xC0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 0, 0, 0, 0), a)
+        assertArrayEquals(bytes(0xC0, 12, 0, 28, 0, 1, 0, 0, 0, 60, 0, 16) + ByteArray(16), blocked(DnsRewrite.TYPE_AAAA).second)
+        assertEquals(0, blocked(65).second.size)
+    }
+
+    @Test fun readsTheName() {
+        assertEquals("www.reddit.com", DnsRewrite.name(UpstreamDns.buildQuery(1, "WWW.Reddit.com")))
+        assertNull(DnsRewrite.name(ByteArray(12)))
+        assertNull(DnsRewrite.name(UpstreamDns.buildQuery(1, "www.reddit.com").copyOf(20)))
+    }
+
     @Test fun capTtlOnlyShortensLongerAnswers() {
         val query = UpstreamDns.buildQuery(1, "www.reddit.com")
         val original = response(query, 3, cname + a(1, 3600) + a(2, 20))

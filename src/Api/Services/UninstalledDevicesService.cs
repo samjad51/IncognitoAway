@@ -105,25 +105,13 @@ public class UninstalledDevicesService
         {
             try
             {
-                await _devicesRepository.WithLock(deviceId, () => SendUnsentEvents(deviceId));
+                await _partnerAlertsService.NotifyDueEvents(deviceId);
             }
             catch (Exception exception)
             {
                 _logger.LogError(exception, "Couldn't email a device's events");
             }
         }
-    }
-
-    private async Task<Device?> SendUnsentEvents(string deviceId)
-    {
-        var device = await _devicesRepository.GetById(deviceId);
-
-        if (device != null)
-        {
-            await _partnerAlertsService.NotifyEvents(device);
-        }
-
-        return device;
     }
 
     private async Task<DateTimeOffset> RecordRun(DateTimeOffset now)

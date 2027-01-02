@@ -12,7 +12,9 @@
     <ItemGroup>
         <PackageReference Include="Amazon.Extensions.Configuration.SystemsManager" />
         <PackageReference Include="Amazon.Lambda.AspNetCoreServer.Hosting" />
+        <PackageReference Include="Amazon.Lambda.SQSEvents" />
         <PackageReference Include="AWSSDK.SimpleEmail" />
+        <PackageReference Include="AWSSDK.SQS" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
         <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
         <PackageReference Include="Microsoft.EntityFrameworkCore" />

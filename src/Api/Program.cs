@@ -16,4 +16,10 @@ if (BlockingStatusNotifierLambda.IsRequested(app.Configuration))
     return;
 }
 
+if (PartnerEventsNotifierLambda.IsRequested(app.Configuration))
+{
+    await PartnerEventsNotifierLambda.Run(app.Services);
+    return;
+}
+
 await app.RunAsync();

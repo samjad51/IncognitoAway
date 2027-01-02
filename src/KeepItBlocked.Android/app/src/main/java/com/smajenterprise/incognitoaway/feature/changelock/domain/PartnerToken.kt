@@ -2,7 +2,7 @@ package com.smajenterprise.incognitoaway.feature.changelock.domain
 
 import com.smajenterprise.incognitoaway.BuildConfig
 import com.smajenterprise.incognitoaway.core.network.UnlockKey
-import org.json.JSONObject
+import com.smajenterprise.incognitoaway.core.util.Base64Url
 import java.math.BigInteger
 import java.security.KeyFactory
 import java.security.PublicKey
@@ -10,14 +10,12 @@ import java.security.Signature
 import java.security.spec.RSAPublicKeySpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Locale
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
+import org.json.JSONObject
 
 /**
  * An unlock code from the API (a JWT signed with ES256 or RS256), sent to the user's accountability partner. Unlike a [DelayToken]
  * it works straight away, because the partner decides whether to share it. The API's UnlockCodesService.cs creates them.
  */
-@OptIn(ExperimentalEncodingApi::class)
 object PartnerToken {
     sealed interface Result {
         data object Valid : Result
@@ -42,7 +40,7 @@ object PartnerToken {
         val key = keys.firstOrNull { it.kid == header.optString("kid") } ?: return Result.Invalid
         // The key decides how the token is checked, never the token.
         if (header.optString("alg") != key.algorithm) return Result.Invalid
-        val signature = decode(parts[2]) ?: return Result.Invalid
+        val signature = Base64Url.decodeOrNull(parts[2]) ?: return Result.Invalid
         if (!verify(key, "${parts[0]}.${parts[1]}".toByteArray(), signature)) return Result.Invalid
 
         val claims = json(parts[1]) ?: return Result.Invalid
@@ -73,15 +71,15 @@ object PartnerToken {
         }
 
     private fun publicKey(key: UnlockKey.Rsa): PublicKey {
-        val modulus = BigInteger(1, requireNotNull(decode(key.n)))
+        val modulus = BigInteger(1, requireNotNull(Base64Url.decodeOrNull(key.n)))
         require(modulus.bitLength() >= 2048)
-        return KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(modulus, BigInteger(1, requireNotNull(decode(key.e)))))
+        return KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(modulus, BigInteger(1, requireNotNull(Base64Url.decodeOrNull(key.e)))))
     }
 
     /** ECPublicKeySpec would need the curve's parameters, which Android can only look up by name from version 8. */
     private fun publicKey(key: UnlockKey.Ec): PublicKey {
-        val x = requireNotNull(decode(key.x))
-        val y = requireNotNull(decode(key.y))
+        val x = requireNotNull(Base64Url.decodeOrNull(key.x))
+        val y = requireNotNull(Base64Url.decodeOrNull(key.y))
         require(x.size == 32 && y.size == 32)
         return KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(P256_PREFIX + x + y))
     }
@@ -97,10 +95,7 @@ object PartnerToken {
 
     private fun clean(token: String) = token.filterNot { it.isWhitespace() } // messaging apps can wrap long lines
 
-    private fun json(part: String): JSONObject? = runCatching { JSONObject(decode(part)!!.decodeToString()) }.getOrNull()
-
-    private fun decode(text: String): ByteArray? =
-        runCatching { Base64.UrlSafe.decode(text.padEnd((text.length + 3) / 4 * 4, '=')) }.getOrNull()
+    private fun json(part: String): JSONObject? = runCatching { JSONObject(Base64Url.decodeOrNull(part)!!.decodeToString()) }.getOrNull()
 
     private val ALGORITHMS = setOf("ES256", "RS256")
     private const val AUDIENCE = "incognito-away-unlock"

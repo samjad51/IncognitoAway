@@ -3,8 +3,9 @@ package com.smajenterprise.incognitoaway.core.network
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.nio.ByteBuffer
+import java.util.Locale
 
-/** Answers DNS queries on the phone: with the addresses of another name, or by saying the name doesn't exist. */
+/** Answers DNS queries on the phone: with the addresses of another name, or by blocking it. */
 object DnsRewrite {
     const val TYPE_A = 1
     const val TYPE_AAAA = 28
@@ -12,6 +13,7 @@ object DnsRewrite {
     private const val NAME_NOT_FOUND = 3
     /** Short, so turning the setting on or off takes effect within a few minutes. */
     private const val MAX_TTL = 300L
+    private const val BLOCKED_TTL = 60L
 
     /**
      * The reply to [query] as if its name were [otherHost]. [lookup] sends a query and returns the raw response.
@@ -19,7 +21,7 @@ object DnsRewrite {
      */
     fun answerAs(query: ByteArray, otherHost: String, lookup: (ByteArray) -> ByteArray?): ByteArray? {
         val questionEnd = questionEnd(query)
-        val type = ByteBuffer.wrap(query).getShort(questionEnd - 4).toInt() and 0xFFFF
+        val type = type(query, questionEnd)
         // Other types (such as HTTPS) can carry the normal server's address, so they get an empty answer.
         if (type != TYPE_A && type != TYPE_AAAA) return reply(query, questionEnd, type, 0, emptyList(), 0)
 
@@ -42,6 +44,30 @@ object DnsRewrite {
         }
         return capped.array()
     }
+
+    /** The reply to [query] that gives an address nothing answers at. Kept for [BLOCKED_TTL] seconds. */
+    fun blocked(query: ByteArray): ByteArray {
+        val questionEnd = questionEnd(query)
+        val type = type(query, questionEnd)
+        val addresses = when (type) {
+            TYPE_A -> listOf(ByteArray(4))
+            TYPE_AAAA -> listOf(ByteArray(16))
+            else -> emptyList()
+        }
+        return reply(query, questionEnd, type, 0, addresses, BLOCKED_TTL)
+    }
+
+    /** The name [query] asks about, in lower case, or null if it can't be read. */
+    fun name(query: ByteArray): String? = runCatching {
+        var pos = HEADER
+        buildList {
+            while (query[pos].toInt() != 0) {
+                val length = query[pos].toInt() and 0xFF
+                add(String(query, pos + 1, length))
+                pos += 1 + length
+            }
+        }.joinToString(".").lowercase(Locale.ROOT).ifEmpty { null }
+    }.getOrNull()
 
     /** The reply to [query] that says its name doesn't exist. */
     fun nameNotFound(query: ByteArray): ByteArray = reply(query, questionEnd(query), 0, NAME_NOT_FOUND, emptyList(), 0)
@@ -87,6 +113,8 @@ object DnsRewrite {
         }
         return bytes.toByteArray()
     }
+
+    private fun type(query: ByteArray, questionEnd: Int) = ByteBuffer.wrap(query).getShort(questionEnd - 4).toInt() and 0xFFFF
 
     private fun questionEnd(query: ByteArray) = skipName(query, HEADER) + 4
 

@@ -26,10 +26,10 @@ class MonitoringPolicyTest {
 
     @Test
     fun logging() {
-        assertTrue(MonitoringPolicy.shouldLog(ActivityLoggingMode.ALWAYS, nights, day))
-        assertTrue(MonitoringPolicy.shouldLog(ActivityLoggingMode.SCHEDULED, nights, night))
-        assertFalse(MonitoringPolicy.shouldLog(ActivityLoggingMode.SCHEDULED, nights, day))
-        assertTrue(MonitoringPolicy.shouldLog(ActivityLoggingMode.SCHEDULED, null, day))
-        assertFalse(MonitoringPolicy.shouldLog(ActivityLoggingMode.OFF, null, night))
+        assertTrue(MonitoringPolicy.shouldRecord(ActivityLoggingMode.ALWAYS, nights, day))
+        assertTrue(MonitoringPolicy.shouldRecord(ActivityLoggingMode.SCHEDULED, nights, night))
+        assertFalse(MonitoringPolicy.shouldRecord(ActivityLoggingMode.SCHEDULED, nights, day))
+        assertTrue(MonitoringPolicy.shouldRecord(ActivityLoggingMode.SCHEDULED, null, day))
+        assertFalse(MonitoringPolicy.shouldRecord(ActivityLoggingMode.OFF, null, night))
     }
 }

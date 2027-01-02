@@ -3,9 +3,7 @@ package com.smajenterprise.incognitoaway.feature.health.service
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -13,6 +11,7 @@ import com.smajenterprise.incognitoaway.R
 import com.smajenterprise.incognitoaway.app.LauncherActivity
 import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
+import com.smajenterprise.incognitoaway.core.util.NotificationSettings
 import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionHealth
 import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionProblem
 
@@ -27,13 +26,7 @@ object HealthAlerts {
     private const val REMIND_AFTER_MS = 24 * 60 * 60 * 1000L
 
     /** False if notifications are off for the whole app, or just for the alerts category. */
-    fun canBeShown(context: Context): Boolean {
-        val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) return false
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
-        // The category doesn't exist until the first alert, and it's on when it's created.
-        return manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
-    }
+    fun canBeShown(context: Context): Boolean = NotificationSettings.canShow(context, CHANNEL_ID)
 
     /** Called after a background check. Alerts about anything new, and reminds once a day. */
     fun update(context: Context, problems: List<ProtectionProblem>) {
@@ -99,18 +92,13 @@ object HealthAlerts {
                     .apply { description = "Tells you when something needs attention" }
             )
         }
-        // Opens the lock screen first. Uses the activity, not its launcher alias, which is disabled when the icon is hidden.
-        val open = PendingIntent.getActivity(
-            context, 0, Intent(context, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
         manager.notify(
             NOTIFICATION_ID,
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification_shield)
                 .setContentTitle("Protection needs attention")
                 .setContentText("Open the app to see what needs fixing.")
-                .setContentIntent(open)
+                .setContentIntent(LauncherActivity.pendingIntent(context))
                 .setAutoCancel(true)
                 .build()
         )

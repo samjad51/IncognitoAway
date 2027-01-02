@@ -1,7 +1,6 @@
 package com.smajenterprise.incognitoaway.core.ui.components
 
 import android.app.Activity
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -89,6 +89,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smajenterprise.incognitoaway.core.AppConstants
+import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
+import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.theme.AppTheme
 import com.smajenterprise.incognitoaway.core.ui.theme.ToneColors
 import kotlinx.coroutines.launch
@@ -117,6 +119,16 @@ fun Tone.colors(): ToneColors = when (this) {
     Tone.WARNING -> AppTheme.status.warning
     Tone.CRITICAL -> AppTheme.status.critical
     Tone.NEUTRAL -> AppTheme.status.neutral
+}
+
+/** The content of a screen that scrolls. */
+@Composable
+fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.screen),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        content = content
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -346,6 +358,33 @@ fun IconBadge(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.primary
     }
 }
 
+/** What [SettingsRow], [SwitchRow] and [RadioRow] have in common. [modifier] is what makes the row tappable. */
+@Composable
+private fun RowLayout(
+    modifier: Modifier,
+    title: String,
+    summary: String?,
+    enabled: Boolean = true,
+    leading: @Composable (Modifier) -> Unit,
+    trailing: @Composable () -> Unit = {}
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().then(modifier).padding(horizontal = Spacing.lg, vertical = Spacing.md + 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
+    ) {
+        val fade = Modifier.alpha(if (enabled) 1f else 0.5f) // not the summary, which may say why it's disabled
+        leading(fade.size(24.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = fade)
+            if (summary != null) {
+                Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        trailing()
+    }
+}
+
 /**
  * A tappable row with a leading icon, title, optional summary and optional trailing content.
  * When no trailing content is given and the row is clickable, a chevron is shown.
@@ -359,23 +398,13 @@ fun SettingsRow(
     iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
-            .padding(horizontal = Spacing.lg, vertical = Spacing.md + 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
-    ) {
-        val fade = Modifier.alpha(if (enabled) 1f else 0.5f) // not the summary, which may say why it's disabled
-        Icon(icon, contentDescription = null, modifier = fade.size(24.dp), tint = iconTint)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = fade)
-            if (summary != null) {
-                Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+) = RowLayout(
+    modifier = if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier,
+    title = title,
+    summary = summary,
+    enabled = enabled,
+    leading = { Icon(icon, contentDescription = null, modifier = it, tint = iconTint) },
+    trailing = {
         when {
             trailing != null -> trailing()
             onClick != null -> Icon(
@@ -385,7 +414,7 @@ fun SettingsRow(
             )
         }
     }
-}
+)
 
 /** A row whose whole surface toggles a switch (large touch target, announced as a switch). */
 @Composable
@@ -396,44 +425,33 @@ fun SwitchRow(
     checked: Boolean,
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled, role = Role.Switch) { onCheckedChange(!checked) }
-            .padding(horizontal = Spacing.lg, vertical = Spacing.md + 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
-    ) {
-        val fade = Modifier.alpha(if (enabled) 1f else 0.5f) // not the summary, which may say why it's disabled
-        Icon(icon, contentDescription = null, modifier = fade.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = fade)
-            if (summary != null) {
-                Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-    }
-}
+) = RowLayout(
+    modifier = Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+    title = title,
+    summary = summary,
+    enabled = enabled,
+    leading = { Icon(icon, contentDescription = null, modifier = it, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+    trailing = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) }
+)
 
 /** One choice in a [SettingsGroup] where only one can be picked. */
 @Composable
-fun RadioRow(title: String, summary: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = Spacing.lg, vertical = Spacing.md + 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
-    ) {
-        RadioButton(selected = selected, onClick = null, modifier = Modifier.size(24.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+fun RadioRow(title: String, summary: String, selected: Boolean, onClick: () -> Unit) = RowLayout(
+    modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+    title = title,
+    summary = summary,
+    leading = { RadioButton(selected = selected, onClick = null, modifier = it) }
+)
+
+/** A small note about the rows above it. */
+@Composable
+fun Footnote(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = Spacing.lg)
+    )
 }
 
 /** Plain switch row without an icon, used inside dialogs. */
@@ -442,7 +460,7 @@ fun SheetSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> U
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -575,60 +593,51 @@ fun AppSheet(
 
 /** One choice in a list where several can be picked. */
 @Composable
-fun SheetCheck(title: String, summary: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
-            .padding(vertical = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null)
-        Column {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
+fun SheetCheck(title: String, summary: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) = SheetChoice(
+    modifier = Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange),
+    title = title,
+    summary = summary
+) { Checkbox(checked = checked, onCheckedChange = null) }
 
 /** One choice in a list where only one can be picked. */
 @Composable
-fun SheetOption(title: String, summary: String? = null, selected: Boolean, onClick: () -> Unit) {
+fun SheetOption(title: String, summary: String? = null, selected: Boolean, onClick: () -> Unit) = SheetChoice(
+    modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+    title = title,
+    summary = summary
+) { RadioButton(selected = selected, onClick = null) }
+
+@Composable
+private fun SheetChoice(modifier: Modifier, title: String, summary: String?, control: @Composable () -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = Spacing.md),
+        modifier = Modifier.fillMaxWidth().then(modifier).padding(vertical = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.lg)
     ) {
-        RadioButton(selected = selected, onClick = null)
+        control()
         Column {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-/**
- * Asks for the app password. [onSubmit] returns true when the password is correct; otherwise
- * an inline error is shown and the sheet stays open.
- */
+/** Asks for the app password, and calls [onCorrect] once it's been entered. Otherwise the sheet stays open and shows an error. */
 @Composable
 fun PasswordPromptSheet(
     title: String,
     message: String,
     confirmLabel: String,
     destructive: Boolean = false,
-    onSubmit: (String) -> Boolean,
+    onCorrect: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    val activity = LocalContext.current as? Activity
+    val context = LocalContext.current
     val submit = {
-        if (!onSubmit(password)) error = "Incorrect password. Try again."
+        val expected = AppPreferences(context.applicationContext).appPassword
+        if (Authentication.validatePassword(expected, password)) onCorrect() else error = "Incorrect password. Try again."
     }
     AppSheet(title, confirmLabel, onConfirm = submit, onDismiss = onDismiss, confirmEnabled = password.isNotEmpty(), destructive = destructive) {
         Text(message, style = MaterialTheme.typography.bodyMedium)
@@ -640,7 +649,7 @@ fun PasswordPromptSheet(
             onImeAction = submit
         )
         // The unlock screen has this link too, but it's skipped if the app opens without the password.
-        TextButton(onClick = { activity?.let { Links.open(it, AppConstants.IA_PASSWORD_RECOVERY_WEBSITE) } }) { Text("Forgot password?") }
+        TextButton(onClick = { (context as? Activity)?.let { Links.open(it, AppConstants.PASSWORD_RECOVERY_WEBSITE) } }) { Text("Forgot password?") }
     }
 }
 
@@ -657,12 +666,6 @@ fun ConfirmSheet(
     AppSheet(title, confirmLabel, onConfirm, onDismiss, dismissLabel = dismissLabel, destructive = destructive) {
         Text(message, style = MaterialTheme.typography.bodyMedium)
     }
-}
-
-/** Fades content in/out without layout jumps elsewhere on the screen. */
-@Composable
-fun Reveal(visible: Boolean, content: @Composable () -> Unit) {
-    AnimatedVisibility(visible = visible) { content() }
 }
 
 /** One numbered step of a guide to Android's settings. */

@@ -3,6 +3,7 @@ package com.smajenterprise.incognitoaway.feature.protection.ui
 import android.app.Activity
 import android.content.Intent
 import com.smajenterprise.incognitoaway.R
+import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.ui.components.Links
 import com.smajenterprise.incognitoaway.feature.help.domain.Faq
 import com.smajenterprise.incognitoaway.feature.help.domain.FaqLink
@@ -10,7 +11,7 @@ import com.smajenterprise.incognitoaway.feature.help.domain.FaqLink
 /** The parts of Strict that shared screens link to. The play flavour has an empty version. */
 object StrictFeature {
     /** Step-by-step computer setup. The commands live there, not in the app, so they can be explained with pictures. */
-    const val SETUP_GUIDE_WEBSITE = "https://keepitblocked.com/strict-setup"
+    const val SETUP_GUIDE_WEBSITE = "${AppConstants.WEBSITE}/strict-setup"
 
     private val protectionLevel = FaqLink("Open Protection level", ::openProtectionLevel)
 

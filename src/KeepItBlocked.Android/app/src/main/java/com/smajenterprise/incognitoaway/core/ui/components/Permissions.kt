@@ -1,6 +1,7 @@
 package com.smajenterprise.incognitoaway.core.ui.components
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -21,6 +22,11 @@ fun openAppNotificationSettings(activity: Activity, packageName: String) {
     runCatching { activity.startActivity(notifications) }.onFailure {
         activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
+}
+
+/** Opens the system screen where the phone's time and time zone are set. */
+fun openDateSettings(context: Context) {
+    runCatching { context.startActivity(Intent(Settings.ACTION_DATE_SETTINGS)) }
 }
 
 /** This app's own page in Android's settings, where "Allow restricted settings" lives. */

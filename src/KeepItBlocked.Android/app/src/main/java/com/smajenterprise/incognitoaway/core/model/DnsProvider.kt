@@ -1,6 +1,6 @@
 package com.smajenterprise.incognitoaway.core.model
 
-import com.smajenterprise.incognitoaway.core.AppConstants
+import com.smajenterprise.incognitoaway.core.util.Hostname
 
 /**
  * DNS filters, used by Strict (Private DNS) and the Basic web filter (VPN). Private DNS only speaks DNS-over-TLS, so each
@@ -25,7 +25,7 @@ enum class DnsProvider(
         "CleanBrowsing Adult",
         "Adult content only",
         "Blocks adult sites, and known scam and malware sites. Recommended.",
-        AppConstants.DEVICE_OWNER_DNS_HOST,
+        "adult-filter-dns.cleanbrowsing.org",
         listOf("185.228.168.10", "185.228.169.11")
     ),
     ADGUARD_FAMILY(
@@ -67,7 +67,6 @@ enum class DnsProvider(
     companion object {
         val DEFAULT = CLEANBROWSING_ADULT
 
-        private val HOSTNAME = Regex("^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$")
         private val IPV4 = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")
 
         /**
@@ -100,7 +99,7 @@ enum class DnsProvider(
         private fun validate(host: String): Result<String> = when {
             IPV4.matches(host) || host.contains(':') || host.startsWith('[') ->
                 Result.failure(IllegalArgumentException("Use the server's name, not its number"))
-            !HOSTNAME.matches(host) ->
+            !Hostname.isValid(host) ->
                 Result.failure(IllegalArgumentException("That doesn't look like a server address"))
             else -> Result.success(host)
         }

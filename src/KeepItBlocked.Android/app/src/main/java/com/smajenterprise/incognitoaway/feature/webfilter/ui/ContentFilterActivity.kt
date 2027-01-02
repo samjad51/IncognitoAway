@@ -4,16 +4,11 @@ import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ManageSearch
 import androidx.compose.material.icons.filled.CheckCircle
@@ -27,7 +22,6 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,25 +37,24 @@ import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.MediaBlock
 import com.smajenterprise.incognitoaway.core.model.ProtectionLevel
-import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
+import com.smajenterprise.incognitoaway.core.ui.components.Footnote
 import com.smajenterprise.incognitoaway.core.ui.components.GroupDivider
 import com.smajenterprise.incognitoaway.core.ui.components.HeroButton
 import com.smajenterprise.incognitoaway.core.ui.components.InfoBanner
-import com.smajenterprise.incognitoaway.core.ui.components.Reveal
+import com.smajenterprise.incognitoaway.core.ui.components.ScreenColumn
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
-import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.StatusHero
 import com.smajenterprise.incognitoaway.core.ui.components.StatusPill
 import com.smajenterprise.incognitoaway.core.ui.components.SwitchRow
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
 import com.smajenterprise.incognitoaway.core.ui.components.openAppNotificationSettings
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
@@ -77,7 +70,6 @@ import kotlinx.coroutines.launch
 
 /** The adult site filter (VPN at Basic, locked DNS at Strict) and SafeSearch. The user's own sites are on the Block list screen. */
 class ContentFilterActivity : ScreenActivity() {
-    private lateinit var prefConfig: AppPreferences
 
     private var filterStatus by mutableStateOf(WebFilterStatus.OFF)
     /** The filter is really running, not just switched on. */
@@ -110,11 +102,10 @@ class ContentFilterActivity : ScreenActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefConfig = AppPreferences(applicationContext)
         refresh()
 
         setContent {
-            IncognitoAwayTheme {
+            KeepItBlockedTheme {
                 AppScaffold(
                     activity = this,
                     title = "Web filter",
@@ -129,8 +120,8 @@ class ContentFilterActivity : ScreenActivity() {
         // Update straight away if the VPN is stopped while this screen is open (e.g. from quick settings).
         lifecycleScope.launch {
             combine(ContentFilterVpnService.running, ContentFilterVpnService.connected) { _, _ -> }.collect {
-                filterStatus = ContentFilterVpnService.status(prefConfig)
-                alwaysOn = ContentFilterVpnService.alwaysOn(prefConfig)
+                filterStatus = ContentFilterVpnService.status(prefs)
+                alwaysOn = ContentFilterVpnService.alwaysOn(prefs)
                 lockdown = ContentFilterVpnService.isLockdown()
             }
         }
@@ -142,26 +133,25 @@ class ContentFilterActivity : ScreenActivity() {
     }
 
     private fun refresh() {
-        prefConfig = AppPreferences(applicationContext)
-        filterStatus = ContentFilterVpnService.status(prefConfig)
-        alwaysOn = ContentFilterVpnService.alwaysOn(prefConfig)
+        filterStatus = ContentFilterVpnService.status(prefs)
+        alwaysOn = ContentFilterVpnService.alwaysOn(prefs)
         lockdown = ContentFilterVpnService.isLockdown()
-        strict = prefConfig.protectionLevel == ProtectionLevel.STRICT && DeviceOwnerManager(this).isDeviceOwner()
-        dnsHost = prefConfig.dnsFilterHost
-        sites = prefConfig.customBlockedSites.sorted()
-        blockedMedia = prefConfig.blockedMedia
-        forceSafeSearch = prefConfig.forceSafeSearch
-        restrictYouTube = prefConfig.restrictYouTube
-        blockBrowserDns = prefConfig.blockBrowserDns
+        strict = prefs.protectionLevel == ProtectionLevel.STRICT && DeviceOwnerManager(this).isDeviceOwner()
+        dnsHost = prefs.dnsFilterHost
+        sites = prefs.customBlockedSites.sorted()
+        blockedMedia = prefs.blockedMedia
+        forceSafeSearch = prefs.forceSafeSearch
+        restrictYouTube = prefs.restrictYouTube
+        blockBrowserDns = prefs.blockBrowserDns
         hasAccessibility = AppBlocking.hasAccess(this)
         privateDnsHost = readPrivateDnsHost()
-        notificationShown = prefConfig.webFilterNotificationShown
+        notificationShown = prefs.webFilterNotificationShown
         notificationAllowed = VpnNotificationHelper.canBeShown(this)
-        notificationMessage = prefConfig.webFilterMessage
+        notificationMessage = prefs.webFilterMessage
     }
 
     private fun updateSafeSearch(on: Boolean) {
-        prefConfig.forceSafeSearch = on
+        prefs.forceSafeSearch = on
         refresh()
         showMessage(
             when {
@@ -173,7 +163,7 @@ class ContentFilterActivity : ScreenActivity() {
     }
 
     private fun updateRestrictYouTube(on: Boolean) {
-        prefConfig.restrictYouTube = on
+        prefs.restrictYouTube = on
         refresh()
         showMessage(
             when {
@@ -186,14 +176,14 @@ class ContentFilterActivity : ScreenActivity() {
 
     private fun turnOnBlockBrowserDns() {
         explainBrowserDns = false
-        prefConfig.blockBrowserDns = true
+        prefs.blockBrowserDns = true
         refresh()
         if (hasAccessibility) showMessage("Browser DNS settings are blocked") else openAccessibilitySettings(this)
     }
 
     private fun turnOffBlockBrowserDns() {
         confirmBrowserDnsOff = false
-        prefConfig.blockBrowserDns = false
+        prefs.blockBrowserDns = false
         refresh()
         showMessage("Browser DNS settings are no longer blocked")
     }
@@ -206,14 +196,14 @@ class ContentFilterActivity : ScreenActivity() {
     }
 
     private fun updateNotificationShown(shown: Boolean) {
-        prefConfig.webFilterNotificationShown = shown
+        prefs.webFilterNotificationShown = shown
         ContentFilterVpnService.refreshNotification()
         if (shown && !notificationAllowed) openAppNotificationSettings(this, packageName)
         refresh()
     }
 
     private fun saveNotificationMessage(message: String) {
-        prefConfig.webFilterMessage = message
+        prefs.webFilterMessage = message
         ContentFilterVpnService.refreshNotification()
         refresh()
         showMessage("Notification message saved")
@@ -223,13 +213,7 @@ class ContentFilterActivity : ScreenActivity() {
 
     @Composable
     private fun FiltersScreen() {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Spacing.screen),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
+        ScreenColumn {
             Hero()
 
             SectionHeader("Adult sites")
@@ -332,7 +316,7 @@ class ContentFilterActivity : ScreenActivity() {
                 tone = Tone.WARNING
             )
         }
-        Reveal(filterEnabled) {
+        AnimatedVisibility(filterEnabled) {
             InfoBanner(
                 icon = Icons.Default.Info,
                 title = "One VPN at a time",
@@ -485,16 +469,6 @@ class ContentFilterActivity : ScreenActivity() {
             }
         }
         if (!visible) Footnote("Android still shows a small key icon in the status bar while any VPN is on. Apps can't hide it.")
-    }
-
-    @Composable
-    private fun Footnote(text: String) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Spacing.lg)
-        )
     }
 
     // ---- Dialogs ----

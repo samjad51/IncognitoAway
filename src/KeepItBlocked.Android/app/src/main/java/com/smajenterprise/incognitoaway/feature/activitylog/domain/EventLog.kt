@@ -1,58 +1,30 @@
 package com.smajenterprise.incognitoaway.feature.activitylog.domain
 
-import java.sql.Timestamp
-import java.text.SimpleDateFormat
+/** Something that happened in a browser, as shown on the Activity screen. */
+data class EventLog(
+    val type: Type,
+    /** What the browser called it: a file, video or song's name. */
+    val title: String,
+    /** The rest of the browser's notification. For [Type.MULTIMEDIA], the site's address. */
+    val body: String,
+    /** Milliseconds since 1970. */
+    val recordedAt: Long,
+    /** The incognito tab was closed. Always false for other types. */
+    val wasBlocked: Boolean = false,
+    /** Set by the database. */
+    val id: Long = 0
+) {
+    /** [id] is saved in the database and used by the website (activity-crypto.ts). */
+    enum class Type(val id: String) {
+        INCOGNITO_TAB("IncognitoTab"),
+        DOWNLOAD("Download"),
+        MULTIMEDIA("MultiMedia");
 
-/**
- * Created by samja on 19-Aug-17.
- */
-abstract class EventLog {
-    var id: Int = 0
-    var title: String? = null
-    var body: String? = null
-    var extras: String? = null
-        set(value) {
-            field = if (value == null || value == "") "" else value
+        companion object {
+            fun fromId(id: String): Type = entries.first { it.id == id }
         }
-    var timestamp: Timestamp? = null
-
-    fun strToTimeStamp(timestampString: String?): Timestamp? {
-        return Timestamp.valueOf(timestampString)
     }
 
-    abstract val type: String?
-
-    val timeStamp: Timestamp?
-        get() = timestamp
-
-    fun setLogTimestamp(timestamp: Timestamp?) {
-        this.timestamp = this.timestamp
-    }
-
-    fun formattedTimeStamp(): String {
-        val date = SimpleDateFormat("dd MMM yyyy").format(this.timestamp)
-        val time = SimpleDateFormat("hh:mm a").format(this.timestamp)
-
-        return date + " at " + time
-    }
-
-
-    abstract val primaryText: String?
-
-    abstract val secondaryText: String?
-
-    abstract val shortText: String?
-
-    val timestampText: String
-        get() = formattedTimeStamp()
-
-    companion object {
-        const val WAS_ALLOWED_EXTRA: String = "wasAllowed"
-        const val WAS_BLOCKED_EXTRA: String = "wasBlocked"
-
-        const val INCOGNITO_LOG_TYPE: String = "IncognitoTab"
-        const val LEGACY_UNINSTALL_GUARD_LOG_TYPE: String = "UninstallGuard"
-        const val DOWNLOAD_LOG_TYPE: String = "Download"
-        const val MULTIMEDIA_LOG_TYPE: String = "MultiMedia"
-    }
+    /** [body] as a short address, e.g. "youtube.com". */
+    val site: String get() = body.removePrefix("https://").removePrefix("http://").removePrefix("www.")
 }

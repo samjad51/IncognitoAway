@@ -8,14 +8,10 @@ import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
@@ -46,7 +42,6 @@ import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ChangeMethod
 import com.smajenterprise.incognitoaway.core.model.SetupFor
 import com.smajenterprise.incognitoaway.core.network.ApiClient
-import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
@@ -57,6 +52,7 @@ import com.smajenterprise.incognitoaway.core.ui.components.Links
 import com.smajenterprise.incognitoaway.core.ui.components.PasswordField
 import com.smajenterprise.incognitoaway.core.ui.components.PasswordPromptSheet
 import com.smajenterprise.incognitoaway.core.ui.components.RadioRow
+import com.smajenterprise.incognitoaway.core.ui.components.ScreenColumn
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
@@ -64,7 +60,7 @@ import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.SwitchRow
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
 import com.smajenterprise.incognitoaway.feature.activityweb.domain.ActivityWebView
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
@@ -89,7 +85,6 @@ import kotlinx.coroutines.withContext
 
 /** What it takes to turn protection off: the unlock method, accountability partner and uninstall protection. */
 class LockActivity : ScreenActivity() {
-    private lateinit var prefConfig: AppPreferences
 
     private enum class PasswordStep { NONE, VERIFY_CURRENT, SET_NEW, CONFIRM_REMOVE }
 
@@ -138,13 +133,12 @@ class LockActivity : ScreenActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefConfig = AppPreferences(applicationContext)
         refresh()
 
         openRequestedDialog()
 
         setContent {
-            IncognitoAwayTheme {
+            KeepItBlockedTheme {
                 AppScaffold(
                     activity = this,
                     title = "Lock",
@@ -172,20 +166,20 @@ class LockActivity : ScreenActivity() {
             null, TASK_CHOOSE_METHOD -> Unit
             TASK_PASSWORD -> startPasswordFlow()
             TASK_PARTNER -> partnerSheet = PartnerPurpose.EDIT
-            else -> onMethodChosen(ChangeMethod.fromName(task))
+            else -> ChangeMethod.entries.find { it.name == task }?.let(::onMethodChosen)
         }
         intent.removeExtra(EXTRA_TASK)
     }
 
     override fun onStart() {
         super.onStart()
-        statusListener = prefConfig.watchPartnerStatus(::refresh)
+        statusListener = prefs.watchPartnerStatus(::refresh)
         // Finds out whether the partner has answered since the last check-in.
-        if (prefConfig.alertsPartner.isNotEmpty() && partnerStatus != PartnerStatus.CONFIRMED) PartnerSyncWorker.runSoon(this)
+        if (prefs.alertsPartner.isNotEmpty() && partnerStatus != PartnerStatus.CONFIRMED) PartnerSyncWorker.runSoon(this)
     }
 
     override fun onStop() {
-        statusListener?.let(prefConfig::stopWatching)
+        statusListener?.let(prefs::stopWatching)
         super.onStop()
     }
 
@@ -195,16 +189,15 @@ class LockActivity : ScreenActivity() {
     }
 
     private fun refresh() {
-        prefConfig = AppPreferences(applicationContext)
-        hasPassword = prefConfig.appPasswordExists()
-        askOnOpen = prefConfig.askPasswordOnOpen
-        setupFor = prefConfig.setupFor
-        changeMethod = prefConfig.changeMethod
-        partner = prefConfig.accountabilityPartner
-        partnerAlertsOn = prefConfig.partnerAlertsEnabled
-        partnerStatus = PartnerAlerts.status(prefConfig)
+        hasPassword = prefs.hasAppPassword
+        askOnOpen = prefs.askPasswordOnOpen
+        setupFor = prefs.setupFor
+        changeMethod = prefs.changeMethod
+        partner = prefs.accountabilityPartner
+        partnerAlertsOn = prefs.partnerAlertsEnabled
+        partnerStatus = PartnerAlerts.status(prefs)
         strictActive = DeviceOwnerManager(applicationContext).isDeviceOwner()
-        uninstallProtection = UninstallProtection.status(this, prefConfig)
+        uninstallProtection = UninstallProtection.status(this, prefs)
     }
 
     /** Updates the screen, and finds out whether the partner has answered. */
@@ -214,7 +207,7 @@ class LockActivity : ScreenActivity() {
         lifecycleScope.launch {
             refresh()
             val updated = when {
-                prefConfig.alertsPartner.isEmpty() -> {
+                prefs.alertsPartner.isEmpty() -> {
                     delay(MIN_REFRESH_MILLIS)
                     true
                 }
@@ -231,14 +224,18 @@ class LockActivity : ScreenActivity() {
     }
 
     private fun startPasswordFlow() {
-        passwordStep = if (prefConfig.appPasswordExists()) PasswordStep.VERIFY_CURRENT else PasswordStep.SET_NEW
+        passwordStep = if (prefs.hasAppPassword) PasswordStep.VERIFY_CURRENT else PasswordStep.SET_NEW
+    }
+
+    private fun clearPassword() {
+        prefs.appPassword = ""
+        ActivityWebView.turnOff(this) // it's encrypted with the password
+        prefs.askPasswordOnOpen = true // the default for the next password
     }
 
     private fun removePassword() {
         PartnerAlerts.record(this, PartnerEvent.PASSWORD_REMOVED)
-        prefConfig.appPassword = ""
-        ActivityWebView.turnOff(this) // it's encrypted with the password
-        prefConfig.askPasswordOnOpen = true // the default for the next password
+        clearPassword()
         passwordStep = PasswordStep.NONE
         refresh()
         showMessage("Password removed")
@@ -247,10 +244,8 @@ class LockActivity : ScreenActivity() {
     private fun removeUnlockMethod() {
         if (changeMethod.needsCode) PartnerAlerts.record(this, PartnerEvent.CHANGED_TO_PASSWORD)
         if (hasPassword) PartnerAlerts.record(this, PartnerEvent.PASSWORD_REMOVED)
-        prefConfig.changeMethod = ChangeMethod.PASSWORD
-        prefConfig.appPassword = ""
-        ActivityWebView.turnOff(this) // it's encrypted with the password
-        prefConfig.askPasswordOnOpen = true // the default for the next password
+        prefs.changeMethod = ChangeMethod.PASSWORD
+        clearPassword()
         removingUnlockMethod = false
         refresh()
         showMessage("Unlock method removed")
@@ -280,7 +275,7 @@ class LockActivity : ScreenActivity() {
     }
 
     private fun changePartner(email: String) {
-        val changed = email != prefConfig.accountabilityPartner
+        val changed = email != prefs.accountabilityPartner
         PartnerAlerts.setPartner(this, email)
         if (changed) ActivityWebView.partnerChanged(this)
     }
@@ -312,7 +307,7 @@ class LockActivity : ScreenActivity() {
         PartnerAlerts.record(this, PartnerEvent.CHANGED_TO_PARTNER) // before the change, so a partner being replaced hears too
         val isFirst = partner.isEmpty()
         changePartner(email)
-        prefConfig.changeMethod = ChangeMethod.PARTNER
+        prefs.changeMethod = ChangeMethod.PARTNER
         newOnlyPartner = null
         refresh()
         if (isFirst) offerEmailAlerts() else showMessage("Only codes sent to your ${setupFor.contact} will work now")
@@ -359,7 +354,7 @@ class LockActivity : ScreenActivity() {
     private fun isOnline(): Boolean = getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
 
     private fun saveAskOnOpen(on: Boolean) {
-        prefConfig.askPasswordOnOpen = on
+        prefs.askPasswordOnOpen = on
         refresh()
         showMessage(if (on) "The password is needed to open the app" else "The app opens without the password")
     }
@@ -372,7 +367,7 @@ class LockActivity : ScreenActivity() {
     }
 
     private fun onAdminActivated() {
-        prefConfig.uninstallProtectionEnabled = true
+        prefs.uninstallProtectionEnabled = true
         refresh()
         if (AppBlocking.hasAccess(this)) showMessage("Uninstall protection is on") else openAccessibilitySettings(this)
     }
@@ -381,7 +376,7 @@ class LockActivity : ScreenActivity() {
         "Turn off uninstall protection?", "Anyone using this phone will be able to uninstall ${AppConstants.APP_NAME}.",
         "Turn off", PartnerEvent.UNINSTALL_PROTECTION_TURNED_OFF
     ) {
-        UninstallProtection.turnOff(this, prefConfig)
+        UninstallProtection.turnOff(this, prefs)
         refresh()
         showMessage("Uninstall protection is off")
     }
@@ -392,13 +387,7 @@ class LockActivity : ScreenActivity() {
     @Composable
     private fun LockScreen() {
         PullToRefreshBox(isRefreshing = pullRefreshing, onRefresh = ::onPullToRefresh, modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(Spacing.screen),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md)
-            ) {
+            ScreenColumn {
                 UnlockMethodSection()
 
                 SectionHeader(setupFor.contactTitle)
@@ -420,7 +409,7 @@ class LockActivity : ScreenActivity() {
                         SettingsRow(
                             icon = Icons.Default.Tune,
                             title = "Protection level",
-                            summary = prefConfig.protectionLevel.title,
+                            summary = prefs.protectionLevel.title,
                             onClick = { StrictFeature.openProtectionLevel(this@LockActivity) }
                         )
                     } else {
@@ -441,7 +430,7 @@ class LockActivity : ScreenActivity() {
     @Composable
     private fun UnlockMethodSection() {
         val methodSet = changeMethod.needsCode || hasPassword
-        val recommended = if (setupFor == SetupFor.SELF) ChangeMethod.DELAY else ChangeMethod.PASSWORD
+        val recommended = setupFor.recommendedMethod
         Text(
             "Choose what it takes to turn off or unblock anything.",
             style = MaterialTheme.typography.bodyLarge,
@@ -583,7 +572,7 @@ class LockActivity : ScreenActivity() {
     }
 
     private fun partnerAlertsSummary(): String = when {
-        prefConfig.partnerUserName.isEmpty() ->
+        prefs.partnerUserName.isEmpty() ->
             if (setupFor == SetupFor.SELF) "Tap the email address above and add your name to start email alerts"
             else "Tap the email address above and add the name of the person using this phone to start email alerts"
         partnerStatus == PartnerStatus.CONFIRMED -> "Alerts are being delivered"
@@ -593,7 +582,7 @@ class LockActivity : ScreenActivity() {
     }
 
     private fun webViewWarning(): String =
-        if (prefConfig.activityWebOn) "\n\nYou won't be able to view activity on the web any more, and the copy there will be deleted." else ""
+        if (prefs.activityWebOn) "\n\nYou won't be able to view activity on the web any more, and the copy there will be deleted." else ""
 
     @Composable
     private fun Dialogs() {
@@ -602,18 +591,14 @@ class LockActivity : ScreenActivity() {
                 title = "Enter current password",
                 message = "To change or remove your app password, enter the current one first.",
                 confirmLabel = "Continue",
-                onSubmit = { input ->
-                    Authentication.validatePassword(prefConfig.appPassword, input).also { ok ->
-                        if (ok) passwordStep = PasswordStep.SET_NEW
-                    }
-                },
+                onCorrect = { passwordStep = PasswordStep.SET_NEW },
                 onDismiss = { passwordStep = PasswordStep.NONE }
             )
             PasswordStep.SET_NEW -> NewPasswordSheet()
             PasswordStep.CONFIRM_REMOVE -> ConfirmSheet(
                 title = "Turn off the password?",
                 message = PartnerAlerts.withEmailWarning(
-                    prefConfig,
+                    prefs,
                     "Anyone using this phone will be able to open ${AppConstants.APP_NAME} and see its settings and recorded activity.\n\n" +
                             (if (changeMethod.needsCode) "Turning off or unblocking anything will still need an unlock code."
                             else "They'll also be able to turn off protection and unblock sites and apps.") + webViewWarning()
@@ -668,7 +653,7 @@ class LockActivity : ScreenActivity() {
                         return@ApproveChangeSheet
                     }
                     if (delay && partner.isEmpty()) partnerSheet = PartnerPurpose.SET_UP_DELAY
-                    prefConfig.changeMethod = method
+                    prefs.changeMethod = method
                     refresh()
                     showMessage(if (delay) "The 3-day delay is on" else "Your app password is used now")
                 },
@@ -678,7 +663,7 @@ class LockActivity : ScreenActivity() {
         partnerSheet?.let { purpose ->
             PartnerSheet(
                 current = partner,
-                currentName = prefConfig.partnerUserName,
+                currentName = prefs.partnerUserName,
                 purpose = purpose,
                 setupFor = setupFor,
                 alertsOn = partnerAlertsOn,
@@ -686,8 +671,8 @@ class LockActivity : ScreenActivity() {
                 approval = if (changeMethod.needsCode) "an unlock code" else if (hasPassword) "your app password" else null,
                 onSave = { name, email ->
                     partnerSheet = null
-                    if (name != prefConfig.partnerUserName) {
-                        prefConfig.partnerUserName = name
+                    if (name != prefs.partnerUserName) {
+                        prefs.partnerUserName = name
                         PartnerSyncWorker.runSoon(this)
                         refresh()
                     }
@@ -705,7 +690,7 @@ class LockActivity : ScreenActivity() {
         if (confirmEmailAlerts) {
             EmailAlertsSheet(
                 partner = partner,
-                currentName = prefConfig.partnerUserName,
+                currentName = prefs.partnerUserName,
                 setupFor = setupFor,
                 justAdded = partnerJustAdded,
                 sending = turningOnAlerts,
@@ -723,7 +708,7 @@ class LockActivity : ScreenActivity() {
                 title = "Remove your ${setupFor.contact}?",
                 message = (if (partnerAlertsOn) "$partner will be told, and won't get any more alerts." else "$partner will be removed from this phone.") +
                         (if (changeMethod.needsCode) " You'll only be able to use codes created 3 days earlier." else "") +
-                        if (prefConfig.activityWebOn) " Their link to this phone's activity will stop working, and the copy on the web will be deleted." else "",
+                        if (prefs.activityWebOn) " Their link to this phone's activity will stop working, and the copy on the web will be deleted." else "",
                 confirmLabel = "Remove",
                 event = null, // the API tells them
                 destructive = true,
@@ -736,10 +721,10 @@ class LockActivity : ScreenActivity() {
             val title = "Only accept codes from your ${setupFor.contact}?"
             val message = "A code sent to $email will be the only way to turn off or unblock anything, including this setting. " +
                     "Your password and 3-day codes won't work." +
-                    if (prefConfig.activityWebOn && email != partner) "\n\nWe'll email them a link to view this phone's activity. The link we sent to $partner will stop working." else ""
+                    if (prefs.activityWebOn && email != partner) "\n\nWe'll email them a link to view this phone's activity. The link we sent to $partner will stop working." else ""
             // Already a partner on the 3-day delay: this only takes a way out away, so it doesn't need approval.
             if (changeMethod == ChangeMethod.DELAY && email == partner) {
-                ConfirmSheet(title, PartnerAlerts.withEmailWarning(prefConfig, message), "Turn on", onConfirm = { turnOnPartnerOnly(email) }, onDismiss = { newOnlyPartner = null })
+                ConfirmSheet(title, PartnerAlerts.withEmailWarning(prefs, message), "Turn on", onConfirm = { turnOnPartnerOnly(email) }, onDismiss = { newOnlyPartner = null })
             } else {
                 ApproveChangeSheet(
                     title = title, message = message, confirmLabel = "Turn on", event = null, offerPassword = false, // turnOnPartnerOnly reports it
@@ -756,7 +741,7 @@ class LockActivity : ScreenActivity() {
                 message = "New address: $email" +
                         (if (!partnerAlertsOn) "" else "\n\nWe'll ask them to accept email alerts" + if (partner.isEmpty()) "." else ", and tell your current ${setupFor.contact} they've been replaced.") +
                         (if (changeMethod.needsCode) "\n\nUnlock codes sent here will work straight away on this phone." else "") +
-                        if (prefConfig.activityWebOn) "\n\nWe'll email them a link to view this phone's activity. The link we sent to $partner will stop working." else "",
+                        if (prefs.activityWebOn) "\n\nWe'll email them a link to view this phone's activity. The link we sent to $partner will stop working." else "",
                 confirmLabel = if (partner.isEmpty()) "Add" else "Change",
                 event = null, // the API tells the old partner
                 offerPassword = false,
@@ -772,11 +757,7 @@ class LockActivity : ScreenActivity() {
                         (if (changeMethod.needsCode) "Turning off or unblocking anything will still need an unlock code."
                         else "Turning off or unblocking anything will still need the password, every time."),
                 confirmLabel = "Turn off",
-                onSubmit = { input ->
-                    Authentication.validatePassword(prefConfig.appPassword, input).also { ok ->
-                        if (ok) { confirmOpenWithoutPassword = false; saveAskOnOpen(false) }
-                    }
-                },
+                onCorrect = { confirmOpenWithoutPassword = false; saveAskOnOpen(false) },
                 onDismiss = { confirmOpenWithoutPassword = false }
             )
         }
@@ -790,12 +771,12 @@ class LockActivity : ScreenActivity() {
         val exists = hasPassword
 
         fun save() {
-            error = Authentication.newPasswordError(password, confirm, ActivityWebView.minPasswordLength(prefConfig))
+            error = Authentication.newPasswordError(password, confirm, ActivityWebView.minPasswordLength(prefs))
             if (error == null) {
-                prefConfig.appPassword = password
+                prefs.appPassword = password
                 if (switchingToPassword) {
                     PartnerAlerts.record(this, PartnerEvent.CHANGED_TO_PASSWORD)
-                    prefConfig.changeMethod = ChangeMethod.PASSWORD
+                    prefs.changeMethod = ChangeMethod.PASSWORD
                     switchingToPassword = false
                 }
                 passwordStep = PasswordStep.NONE
@@ -811,34 +792,34 @@ class LockActivity : ScreenActivity() {
             onDismiss = { passwordStep = PasswordStep.NONE; switchingToPassword = false },
             confirmEnabled = password.isNotEmpty()
         ) {
-                    Text(
-                        if (changeMethod.needsCode && !switchingToPassword) "You'll need this to open ${AppConstants.APP_NAME}. Turning protection off needs an unlock code instead."
-                        else "You'll need this to open the app, and to turn off or unblock anything. Keep it somewhere safe.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    if (prefConfig.activityWebOn) {
-                        Text(
-                            "It also encrypts your activity on the web, so it needs at least ${ActivityWebView.MIN_PASSWORD_LENGTH} characters. " +
-                                    "Activity that's already there keeps the old password. If someone else knows the old one, turn View on the web off and on again to delete it.",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    PasswordField(password, { password = it; error = null }, "New password", imeAction = ImeAction.Next)
-                    PasswordField(confirm, { confirm = it; error = null }, "Confirm password", error = error, onImeAction = ::save)
-                    if (exists) {
-                        TextButton(
-                            onClick = {
-                                if (strictActive) {
-                                    error = "Remove Strict protection before turning off the password"
-                                } else {
-                                    passwordStep = PasswordStep.CONFIRM_REMOVE
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Turn off password", color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            Text(
+                if (changeMethod.needsCode && !switchingToPassword) "You'll need this to open ${AppConstants.APP_NAME}. Turning protection off needs an unlock code instead."
+                else "You'll need this to open the app, and to turn off or unblock anything. Keep it somewhere safe.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (prefs.activityWebOn) {
+                Text(
+                    "It also encrypts your activity on the web, so it needs at least ${ActivityWebView.MIN_PASSWORD_LENGTH} characters. " +
+                            "Activity that's already there keeps the old password. If someone else knows the old one, turn View on the web off and on again to delete it.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            PasswordField(password, { password = it; error = null }, "New password", imeAction = ImeAction.Next)
+            PasswordField(confirm, { confirm = it; error = null }, "Confirm password", error = error, onImeAction = ::save)
+            if (exists) {
+                TextButton(
+                    onClick = {
+                        if (strictActive) {
+                            error = "Remove Strict protection before turning off the password"
+                        } else {
+                            passwordStep = PasswordStep.CONFIRM_REMOVE
                         }
-                    }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Turn off password", color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                }
+            }
         }
     }
 

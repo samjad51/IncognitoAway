@@ -17,19 +17,22 @@ import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.HoursChoice
 import com.smajenterprise.incognitoaway.core.ui.components.HoursFields
-import com.smajenterprise.incognitoaway.core.ui.components.SheetSwitch
 import com.smajenterprise.incognitoaway.core.ui.components.SheetOption
+import com.smajenterprise.incognitoaway.core.ui.components.SheetSwitch
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 
 @Composable
-fun ScheduleSheet(enabled: Boolean, schedule: BlockingSchedule, onSave: (Boolean, BlockingSchedule) -> Unit, onDismiss: () -> Unit) {
+fun ScheduleSheet(
+    enabled: Boolean, schedule: BlockingSchedule, clockIsAutomatic: Boolean,
+    onSave: (Boolean, BlockingSchedule) -> Unit, onDismiss: () -> Unit
+) {
     val choice = remember { HoursChoice(enabled, schedule) }
 
     AppSheet("Scheduled hours", "Save", { onSave(choice.limited, choice.schedule) }, onDismiss, confirmEnabled = choice.isValid) {
         Text("Close incognito tabs only between certain times, instead of all day.", style = MaterialTheme.typography.bodyMedium)
         SheetSwitch("Use scheduled hours", choice.limited) { choice.limited = it }
-        if (choice.limited) HoursFields(choice)
+        if (choice.limited) HoursFields(choice, clockIsAutomatic)
     }
 }
 
@@ -43,20 +46,20 @@ fun ClosedTabMessageSheet(
     var buzz by remember { mutableStateOf(vibrate) }
 
     AppSheet("Closed tab message", "Save", { onSave(on, text.trim(), buzz) }, onDismiss, confirmEnabled = !on || text.isNotBlank()) {
-                Text("Show a short message on screen when an incognito tab is closed.", style = MaterialTheme.typography.bodyMedium)
-                SheetSwitch("Show a message", on) { on = it }
-                if (on) {
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        label = { Text("Message") },
-                        maxLines = 3,
-                        isError = text.isBlank(),
-                        supportingText = if (text.isBlank()) { { Text("Enter a message") } } else null,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    SheetSwitch("Vibrate too", buzz) { buzz = it }
-                }
+        Text("Show a short message on screen when an incognito tab is closed.", style = MaterialTheme.typography.bodyMedium)
+        SheetSwitch("Show a message", on) { on = it }
+        if (on) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Message") },
+                maxLines = 3,
+                isError = text.isBlank(),
+                supportingText = if (text.isBlank()) { { Text("Enter a message") } } else null,
+                modifier = Modifier.fillMaxWidth()
+            )
+            SheetSwitch("Vibrate too", buzz) { buzz = it }
+        }
     }
 }
 

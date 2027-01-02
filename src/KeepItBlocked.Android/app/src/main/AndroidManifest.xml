@@ -11,7 +11,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- No backups: a restored device token would be shared by two installs, and the app icon could stay hidden. -->
     <!-- Blocked apps: see launchable apps, the popular apps offered for blocking, and the essential apps that can't be blocked -->
     <queries>
         <!-- Browsers, to list the ones whose incognito tabs can't be closed -->
@@ -50,6 +49,7 @@
         <package android:name="org.telegram.messenger.web" />
     </queries>
 
+    <!-- No backups: a restored device token would be shared by two installs, and the app icon could stay hidden. -->
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -59,10 +59,9 @@
         android:theme="@style/AppTheme">
         <!-- Class name must never change: the OS stores notification access against it. -->
         <service
-            android:name=".NotificationListener"
+            android:name=".feature.tabblocking.service.NotificationListener"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            android:exported="true"
-            >
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
@@ -70,8 +69,7 @@
 
         <receiver
             android:name=".feature.auth.receiver.SecretCodeReceiver"
-            android:exported="true"
-            >
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.provider.Telephony.SECRET_CODE" />
 
@@ -88,14 +86,12 @@
             android:screenOrientation="portrait"
             android:exported="false" />
         <!--
-            Launcher entry point. This alias keeps the original component name so the app-icon
-            hidden/shown state (stored by the OS against this name) and home-screen shortcuts survive
-            updates. Never rename it; see AppPreferences.LAUNCHER_COMPONENT.
+            Launcher entry point, disabled to hide the app icon. Android stores that, and home-screen
+            shortcuts, against this name, so it must never change. See AppIcon.
         -->
         <activity-alias
             android:name=".LauncherActivity"
             android:targetActivity=".app.LauncherActivity"
-            android:label="@string/app_name"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -105,11 +101,9 @@
         <activity
             android:name=".feature.auth.ui.LoginActivity"
             android:excludeFromRecents="true"
-            android:label="@string/app_name"
             android:windowSoftInputMode="adjustResize"
             android:screenOrientation="portrait"
-            android:exported="true"
-            >
+            android:exported="true">
             <intent-filter>
                 <data android:scheme="smaj" />
                 <action android:name="android.intent.action.VIEW" />
@@ -120,34 +114,34 @@
         <activity
             android:name=".feature.dashboard.ui.DashboardActivity"
             android:excludeFromRecents="true"
-            android:screenOrientation="portrait"
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:exported="false"
+            android:screenOrientation="portrait" />
         <activity
             android:name=".feature.settings.ui.SettingsActivity"
             android:excludeFromRecents="true"
-            android:screenOrientation="portrait"
-            />
+            android:exported="false"
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".feature.help.ui.HelpActivity"
             android:excludeFromRecents="true"
+            android:exported="false"
             android:label="@string/title_activity_help"
-            android:screenOrientation="portrait"
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".feature.about.ui.AboutActivity"
             android:excludeFromRecents="true"
+            android:exported="false"
             android:label="@string/title_activity_about"
-            android:screenOrientation="portrait"
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".feature.activitylog.ui.LogViewActivity"
             android:excludeFromRecents="true"
+            android:exported="false"
             android:label="@string/title_activity_log_view"
-            android:screenOrientation="portrait"
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:screenOrientation="portrait" />
 
         <service
             android:name=".feature.webfilter.service.ContentFilterVpnService"
@@ -178,44 +172,40 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
-            android:taskAffinity=""
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:taskAffinity="" />
 
         <activity
             android:name=".feature.tabblocking.ui.TabBlockingActivity"
             android:excludeFromRecents="true"
+            android:exported="false"
             android:label="Incognito Tabs"
-            android:screenOrientation="portrait"
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".feature.webfilter.ui.ContentFilterActivity"
             android:excludeFromRecents="true"
+            android:exported="false"
             android:label="Website Filter"
-            android:screenOrientation="portrait"
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".feature.onboarding.ui.OnboardingActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".feature.blocklist.ui.BlockListActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:screenOrientation="portrait" />
 
         <activity
             android:name=".feature.lock.ui.LockActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:screenOrientation="portrait"
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:screenOrientation="portrait" />
 
     </application>
 

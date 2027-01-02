@@ -1,5 +1,6 @@
 package com.smajenterprise.incognitoaway.feature.activityweb.domain
 
+import com.smajenterprise.incognitoaway.core.util.Base64Url
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -32,7 +33,7 @@ class ActivityCryptoTest {
 
     private fun assertMatches(password: String, iterations: Int, expectedKey: String, ciphertext: String) {
         val key = ActivityCrypto.deriveKey(password, deviceId, iterations)
-        assertEquals(expectedKey, ActivityCrypto.encode(key))
+        assertEquals(expectedKey, Base64Url.encode(key))
         assertEquals("""{"v":1}""", String(ActivityCrypto.decryptEntry(key, deviceId, "entry-1", ciphertext)))
     }
 
@@ -42,7 +43,7 @@ class ActivityCryptoTest {
         val wrongKey = ActivityCrypto.deriveKey("correct horse batter", deviceId, 1)
         val text = "{}".toByteArray()
         val ciphertext = ActivityCrypto.encryptEntry(key, deviceId, "entry-1", text)
-        val changed = ActivityCrypto.encode(ActivityCrypto.decode(ciphertext).also { it[12] = (it[12] + 1).toByte() })
+        val changed = Base64Url.encode(Base64Url.decode(ciphertext).also { it[12] = (it[12] + 1).toByte() })
 
         assertArrayEquals(text, ActivityCrypto.decryptEntry(key, deviceId, "entry-1", ciphertext))
         assertNotEquals(ciphertext, ActivityCrypto.encryptEntry(key, deviceId, "entry-1", text))

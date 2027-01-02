@@ -56,7 +56,7 @@ import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.colors
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
 import com.smajenterprise.incognitoaway.feature.activitylog.ui.LogViewActivity
 import com.smajenterprise.incognitoaway.feature.help.domain.Faq
 import com.smajenterprise.incognitoaway.feature.help.domain.FaqGroup
@@ -72,7 +72,7 @@ class HelpActivity : ScreenActivity() {
         val groups = buildFaqGroups()
 
         setContent {
-            IncognitoAwayTheme {
+            KeepItBlockedTheme {
                 AppScaffold(activity = this, title = "Help & FAQ", snackbarHostState = snackbarHostState) {
                     HelpScreen(groups)
                 }

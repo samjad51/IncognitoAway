@@ -68,7 +68,6 @@ import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
 import com.smajenterprise.incognitoaway.core.model.ChangeMethod
 import com.smajenterprise.incognitoaway.core.model.SetupFor
-import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.IconBadge
 import com.smajenterprise.incognitoaway.core.ui.components.InfoBanner
@@ -78,7 +77,8 @@ import com.smajenterprise.incognitoaway.core.ui.components.SwitchRow
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.colors
 import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
+import com.smajenterprise.incognitoaway.core.util.DeviceState
 import com.smajenterprise.incognitoaway.feature.dashboard.ui.DashboardActivity
 import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
 import com.smajenterprise.incognitoaway.feature.lock.ui.LockActivity
@@ -87,7 +87,6 @@ import kotlinx.coroutines.launch
 
 /** First-run setup: what the app does, who it's for, the web filter, tab blocking, and how to lock it. */
 class OnboardingActivity : ScreenActivity() {
-    private lateinit var prefConfig: AppPreferences
     private var hasNotificationAccess by mutableStateOf(false)
     private var webFilterOn by mutableStateOf(false)
     private var methodToSetUp: ChangeMethod? = null
@@ -96,13 +95,12 @@ class OnboardingActivity : ScreenActivity() {
         else showMessage("To use the web filter, allow the VPN when Android asks")
     }
     private val alertPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { openHome() }
-    private val willAskForAlerts get() = prefConfig.protectionAlertsEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !HealthAlerts.canBeShown(this)
+    private val willAskForAlerts get() = prefs.protectionAlertsEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !HealthAlerts.canBeShown(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefConfig = AppPreferences(applicationContext)
         setContent {
-            IncognitoAwayTheme(brand = true) {
+            KeepItBlockedTheme(brand = true) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     Box {
                         OnboardingScreen()
@@ -115,8 +113,8 @@ class OnboardingActivity : ScreenActivity() {
 
     override fun onResume() {
         super.onResume()
-        hasNotificationAccess = prefConfig.checkAppHasNotificationAccess(applicationContext)
-        webFilterOn = prefConfig.contentFilterEnabled
+        hasNotificationAccess = DeviceState.hasNotificationAccess(this)
+        webFilterOn = prefs.contentFilterEnabled
     }
 
     private fun turnOnWebFilter() {
@@ -125,25 +123,25 @@ class OnboardingActivity : ScreenActivity() {
     }
 
     private fun startWebFilter() {
-        prefConfig.contentFilterEnabled = true
+        prefs.contentFilterEnabled = true
         ContentFilterVpnService.start(this)
         webFilterOn = true
     }
 
     /** Saved before notification access is asked for, so nothing is recorded when logging should start off. */
     private fun applySetupFor(choice: SetupFor, recordActivity: Boolean) {
-        prefConfig.setupFor = choice
-        prefConfig.activityLoggingMode = if (recordActivity) ActivityLoggingMode.ALWAYS else ActivityLoggingMode.OFF
+        prefs.setupFor = choice
+        prefs.activityLoggingMode = if (recordActivity) ActivityLoggingMode.ALWAYS else ActivityLoggingMode.OFF
         // On your own phone, a tab that vanishes without a word looks like a fault.
-        prefConfig.closedTabMessageEnabled = choice == SetupFor.SELF
-        prefConfig.protectionAlertsEnabled = choice == SetupFor.SELF
+        prefs.closedTabMessageEnabled = choice == SetupFor.SELF
+        prefs.protectionAlertsEnabled = choice == SetupFor.SELF
     }
 
     /** @param method the unlock method to set up next, or null to go to Home. */
     private fun finishOnboarding(method: ChangeMethod?) {
         methodToSetUp = method
-        prefConfig.setMonitoringEnabled(true)
-        prefConfig.onboardingComplete = true
+        prefs.tabBlockingEnabled = true
+        prefs.onboardingComplete = true
         if (willAskForAlerts) alertPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else openHome()
     }
 
@@ -312,7 +310,7 @@ class OnboardingActivity : ScreenActivity() {
 
     @Composable
     private fun LockPage(setupFor: SetupFor, selected: ChangeMethod?, onSelect: (ChangeMethod) -> Unit) {
-        val recommended = if (setupFor == SetupFor.SELF) ChangeMethod.DELAY else ChangeMethod.PASSWORD
+        val recommended = setupFor.recommendedMethod
         IconBadge(Icons.Default.Lock)
         PageTitle("Make it hard to undo", "Choose what it takes to turn off or unblock anything. You can change this later on the Lock screen.")
         Column(modifier = Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {

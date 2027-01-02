@@ -43,7 +43,7 @@ fun TurnOnActivityWebSheet(
         Text(
             "We'll email ${partner.ifEmpty { "your ${setupFor.contact}" }} a link that shows this phone's activity in any browser. " +
                     "They'll need your app password to see it. That password also opens this app, so only share it with someone you trust.\n\n" +
-                    "New activity is securely encrypted with your app password before it's uploaded. Keep It Blocked cannot see any of your activity. Only someone with the app password can." +
+                    "New activity is securely encrypted with your app password before it's uploaded. Keep It Blocked cannot see any of your activity. Only someone with the app password can. " +
                     "It's kept for 30 days, or until you delete it here.",
             style = MaterialTheme.typography.bodyMedium
         )

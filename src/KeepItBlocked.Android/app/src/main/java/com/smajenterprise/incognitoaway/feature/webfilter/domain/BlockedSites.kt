@@ -1,9 +1,9 @@
 package com.smajenterprise.incognitoaway.feature.webfilter.domain
 
+import com.smajenterprise.incognitoaway.core.util.Hostname
+
 /** Parsing and matching for user-chosen blocked websites. */
 object BlockedSites {
-    private val HOSTNAME = Regex("^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$")
-
     /**
      * Turns what the user typed into a domain: "https://www.Reddit.com/r/foo" -> "reddit.com".
      * A bare word like "reddit" becomes "reddit.com".
@@ -17,7 +17,7 @@ object BlockedSites {
             .trimEnd('.')
             .removePrefix("www.").removePrefix("m.")
         if (!s.contains('.') && s.matches(Regex("[a-z0-9-]+"))) s = "$s.com"
-        return if (HOSTNAME.matches(s)) Result.success(s)
+        return if (Hostname.isValid(s)) Result.success(s)
         else Result.failure(IllegalArgumentException("That doesn't look like a website address"))
     }
 

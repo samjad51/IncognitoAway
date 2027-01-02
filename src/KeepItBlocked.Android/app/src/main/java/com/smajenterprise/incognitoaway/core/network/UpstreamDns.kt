@@ -1,7 +1,8 @@
 package com.smajenterprise.incognitoaway.core.network
 
-import android.util.Log
+import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.model.DnsProvider
+import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.DatagramPacket
@@ -43,7 +44,7 @@ class UpstreamDns(private val protect: (Socket) -> Boolean = { true }, private v
                 return ByteArray(length).also { input!!.readFully(it) }
             } catch (e: Exception) {
                 // The server may have closed an idle connection: reconnect once.
-                Log.d(TAG, "DoT to $host failed (attempt ${attempt + 1}): ${e.message}")
+                AppLog.d(TAG, "DoT to $host failed (attempt ${attempt + 1}): ${e.message}")
                 close()
             }
         }
@@ -102,7 +103,7 @@ class UpstreamDns(private val protect: (Socket) -> Boolean = { true }, private v
             buffer.copyOf(response.length)
         }
     } catch (e: Exception) {
-        Log.d(TAG, "Plain DNS to $address failed: ${e.message}")
+        AppLog.d(TAG, "Plain DNS to $address failed: ${e.message}")
         null
     }
 
@@ -130,7 +131,7 @@ class UpstreamDns(private val protect: (Socket) -> Boolean = { true }, private v
 
         /** A minimal DNS query, for an A record unless [type] says otherwise. */
         fun buildQuery(id: Int, name: String, type: Int = DnsRewrite.TYPE_A): ByteArray {
-            val out = java.io.ByteArrayOutputStream()
+            val out = ByteArrayOutputStream()
             out.write(id shr 8); out.write(id and 0xFF)
             out.write(0x01); out.write(0x00) // recursion desired
             out.write(0); out.write(1)       // 1 question

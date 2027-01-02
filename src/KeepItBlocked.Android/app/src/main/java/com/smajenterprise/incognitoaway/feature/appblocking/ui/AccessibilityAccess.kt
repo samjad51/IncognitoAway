@@ -1,15 +1,38 @@
 package com.smajenterprise.incognitoaway.feature.appblocking.ui
 
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
+import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
+
+/** Explains why app blocking needs accessibility access, then opens the setting for it. Show [Dialog] in the screen's content. */
+class AccessibilityAccessPrompt(private val activity: Activity, private val onOpenSettings: () -> Unit = {}) {
+    private var visible by mutableStateOf(false)
+
+    fun show() {
+        visible = true
+    }
+
+    @Composable
+    fun Dialog() {
+        if (!visible) return
+        AccessibilityAccessSheet(
+            onAgree = { visible = false; onOpenSettings(); openAccessibilitySettings(activity) },
+            onDismiss = { visible = false }
+        )
+    }
+}
 
 /**
  * Disclosure and consent for the accessibility service. Google Play requires this before sending the
  * user to settings: keep it saying what is accessed, why, and what happens to it.
  */
 @Composable
-fun AccessibilityAccessSheet(onAgree: () -> Unit, onDismiss: () -> Unit) {
+private fun AccessibilityAccessSheet(onAgree: () -> Unit, onDismiss: () -> Unit) {
     ConfirmSheet(
         title = "Allow accessibility access",
         message = "To block apps, ${AppConstants.APP_NAME} uses Android's Accessibility API. It sees which app is opened and the title of the screen, " +

@@ -1,11 +1,12 @@
 package com.smajenterprise.incognitoaway.feature.tabblocking.domain
 
 import android.content.Context
-import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.BlockingSchedule
+import com.smajenterprise.incognitoaway.core.model.Browsers
 import com.smajenterprise.incognitoaway.core.model.ProtectionLevel
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
+import com.smajenterprise.incognitoaway.core.util.DeviceState
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 
 /**
@@ -23,7 +24,7 @@ data class IncognitoCoverage(
     val chromeAllowed: Boolean,
     val hasNotificationAccess: Boolean,
     val tabBlockingOn: Boolean,
-    /** The hours tab blocking is limited to, or null when it runs all day. */
+    /** The hours tab blocking is limited to now, or null when it runs all day. */
     val schedule: BlockingSchedule? = null,
     /** Tab blocking is on, but it's outside those hours right now. */
     val pausedBySchedule: Boolean = false,
@@ -54,7 +55,7 @@ data class IncognitoCoverage(
 
     /** Issue shown for a browser whose incognito tabs can't be detected. */
     fun silencedIssue(browser: BrowserCheck): Pair<String, String> {
-        val strictHint = if (!isDeviceOwner && DeviceOwnerManager.isStrictSupported() && browser.packageName in AppConstants.CHROME_PACKAGE_NAMES)
+        val strictHint = if (!isDeviceOwner && DeviceOwnerManager.isStrictSupported() && browser.packageName in Browsers.CHROME)
             " Or use Strict protection, which removes incognito mode entirely from Chrome." else ""
         return if (browser.status == BrowserCheck.Status.NOT_DETECTED) {
             "Incognito tabs aren't being closed in ${browser.name}" to
@@ -110,8 +111,8 @@ data class IncognitoCoverage(
             val status = if (owner) dom.getStrictStatus() else null
             val chromeLocked = status?.chromeIncognitoDisabled == true
             val chromeAllowed = owner && prefs.allowChromeIncognito
-            val hasAccess = prefs.checkAppHasNotificationAccess(context)
-            val blockingOn = prefs.monitoringEnabled()
+            val hasAccess = DeviceState.hasNotificationAccess(context)
+            val blockingOn = prefs.tabBlockingEnabled
             return IncognitoCoverage(
                 level = prefs.protectionLevel,
                 isDeviceOwner = owner,
@@ -119,7 +120,7 @@ data class IncognitoCoverage(
                 chromeAllowed = chromeAllowed,
                 hasNotificationAccess = hasAccess,
                 tabBlockingOn = blockingOn,
-                schedule = prefs.activeSchedule,
+                schedule = prefs.scheduleInForce,
                 pausedBySchedule = MonitoringPolicy.isPausedBySchedule(prefs),
                 browsers = if (hasAccess && blockingOn) BrowserChecks.all(context, includeChrome = !chromeLocked && !chromeAllowed) else emptyList()
             )

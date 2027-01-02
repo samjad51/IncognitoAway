@@ -1,10 +1,10 @@
 package com.smajenterprise.incognitoaway.core.network
 
 import com.smajenterprise.incognitoaway.BuildConfig
-import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONObject
 
 /** Sends requests to the API. They block, so send them off the main thread. */
 object ApiClient {

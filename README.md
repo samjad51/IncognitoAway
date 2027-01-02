@@ -5,7 +5,7 @@ The app is catered towards parents wanting to safeguard their children from inap
 Right now the repo is only android, but we are wanting to expand to ios and desktop.
 
 This monorepo contains:
-* src/MobileApp - Android app
+* src/KeepItBlocked.Android - Android app
 * src/Client - website
 * src/Api - .NET API, hosted on AWS Lambda
 * src/Dtos - the API's request and response types

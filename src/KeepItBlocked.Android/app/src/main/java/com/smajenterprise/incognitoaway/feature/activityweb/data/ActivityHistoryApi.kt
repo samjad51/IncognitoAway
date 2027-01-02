@@ -2,9 +2,9 @@ package com.smajenterprise.incognitoaway.feature.activityweb.data
 
 import com.smajenterprise.incognitoaway.core.network.ApiClient.send
 import com.smajenterprise.incognitoaway.feature.activityweb.domain.ActivityCrypto
+import java.net.HttpURLConnection
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
 
 /** The API's endpoints for viewing activity on the web. All of them block, and throw like ApiClient. */
 interface ActivityHistoryApi {

@@ -39,7 +39,8 @@ import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.components.Shield
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.timeLabel
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
+import com.smajenterprise.incognitoaway.core.util.leaveToHomeScreen
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockHours
 
 /**
@@ -55,8 +56,8 @@ class AppBlockedActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         show(intent)
         setContent {
-            IncognitoAwayTheme(brand = true) {
-                BackHandler { goHome() }
+            KeepItBlockedTheme(brand = true) {
+                BackHandler { leaveToHomeScreen() }
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
                         Column(
@@ -76,7 +77,7 @@ class AppBlockedActivity : ComponentActivity() {
                                 textAlign = TextAlign.Center
                             )
                             Spacer(Modifier.height(Spacing.xxl))
-                            Button(onClick = ::goHome, modifier = Modifier.heightIn(min = 52.dp)) { Text("Go to home screen") }
+                            Button(onClick = ::leaveToHomeScreen, modifier = Modifier.heightIn(min = 52.dp)) { Text("Go to home screen") }
                             if (canBeTurnedOff) TextButton(onClick = ::openThisApp) { Text("Open ${AppConstants.APP_NAME}") }
                         }
                     }
@@ -124,11 +125,6 @@ class AppBlockedActivity : ComponentActivity() {
 
     private fun openThisApp() {
         startActivity(Intent(this, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        finish()
-    }
-
-    private fun goHome() {
-        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }
 

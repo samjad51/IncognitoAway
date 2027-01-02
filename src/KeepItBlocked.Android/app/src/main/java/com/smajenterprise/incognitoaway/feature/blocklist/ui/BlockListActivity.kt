@@ -4,7 +4,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -36,7 +35,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -61,12 +59,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.lifecycleScope
@@ -74,9 +72,10 @@ import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
 import com.smajenterprise.incognitoaway.app.navigation.TopLevelDestination
 import com.smajenterprise.incognitoaway.core.model.BlockingSchedule
 import com.smajenterprise.incognitoaway.core.model.MediaBlock
-import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
+import com.smajenterprise.incognitoaway.core.ui.components.ClockSetByHandBanner
+import com.smajenterprise.incognitoaway.core.ui.components.Footnote
 import com.smajenterprise.incognitoaway.core.ui.components.GroupDivider
 import com.smajenterprise.incognitoaway.core.ui.components.HoursChoice
 import com.smajenterprise.incognitoaway.core.ui.components.HoursFields
@@ -92,15 +91,15 @@ import com.smajenterprise.incognitoaway.core.ui.components.StatusMark
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.colors
 import com.smajenterprise.incognitoaway.core.ui.components.label
-import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
 import com.smajenterprise.incognitoaway.core.ui.components.openAppInfo
 import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
+import com.smajenterprise.incognitoaway.core.util.DeviceState
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlockingStatus
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.BlockableApp
 import com.smajenterprise.incognitoaway.feature.appblocking.service.AppBlockService
-import com.smajenterprise.incognitoaway.feature.appblocking.ui.AccessibilityAccessSheet
+import com.smajenterprise.incognitoaway.feature.appblocking.ui.AccessibilityAccessPrompt
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockHours
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockList
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockListItem
@@ -141,7 +140,6 @@ class BlockListActivity : ScreenActivity() {
     /** A change that takes something off the list or blocks it for fewer hours, waiting for approval. */
     private class Unblock(val title: String, val message: String, val confirmLabel: String, val events: List<PartnerEvent>, val action: () -> Unit)
 
-    private lateinit var prefConfig: AppPreferences
     private lateinit var dom: DeviceOwnerManager
     private val gate = ChangeGate()
     private val webFilter = WebFilterSwitch(this) { refresh() }
@@ -150,7 +148,7 @@ class BlockListActivity : ScreenActivity() {
     private var filterStatus by mutableStateOf(WebFilterStatus.OFF)
     /** Basic only. */
     private var appStatus by mutableStateOf(AppBlockingStatus.OFF)
-    private var showAccessDialog by mutableStateOf(false)
+    private val accessibilityAccess = AccessibilityAccessPrompt(this) { triedSettings = true }
     /** The user has been to accessibility settings from here, so if it's still off they may be stuck. */
     private var triedSettings by mutableStateOf(false)
     private var hasNotificationAccess by mutableStateOf(true)
@@ -176,12 +174,11 @@ class BlockListActivity : ScreenActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefConfig = AppPreferences(applicationContext)
         dom = DeviceOwnerManager(applicationContext)
         refresh()
 
         setContent {
-            IncognitoAwayTheme {
+            KeepItBlockedTheme {
                 val focus = LocalFocusManager.current
                 AppScaffold(
                     activity = this,
@@ -209,11 +206,10 @@ class BlockListActivity : ScreenActivity() {
     }
 
     private fun refresh() {
-        prefConfig = AppPreferences(applicationContext)
         strict = dom.isDeviceOwner()
-        filterStatus = ContentFilterVpnService.status(prefConfig)
-        appStatus = AppBlocking.status(applicationContext, prefConfig)
-        hasNotificationAccess = prefConfig.checkAppHasNotificationAccess(applicationContext)
+        filterStatus = ContentFilterVpnService.status(prefs)
+        appStatus = AppBlocking.status(applicationContext, prefs)
+        hasNotificationAccess = DeviceState.hasNotificationAccess(this)
         incognitoGap = IncognitoCoverage.from(applicationContext).let {
             when {
                 !it.tabBlockingWorking -> if (it.chromeLocked) "Blocked in Chrome only" else "Not blocked"
@@ -222,13 +218,13 @@ class BlockListActivity : ScreenActivity() {
                 else -> null
             }
         }
-        safeSearchOn = strict || prefConfig.forceSafeSearch
-        sites = prefConfig.customBlockedSites
-        blockedApps = prefConfig.blockedApps
-        blockedMedia = prefConfig.blockedMedia
-        hours = prefConfig.blockHours
-        clockIsAutomatic = prefConfig.clockIsAutomatic
-        blockMessage = prefConfig.blockedAppMessage
+        safeSearchOn = strict || prefs.forceSafeSearch
+        sites = prefs.customBlockedSites
+        blockedApps = prefs.blockedApps
+        blockedMedia = prefs.blockedMedia
+        hours = prefs.blockHours
+        clockIsAutomatic = prefs.clockIsAutomatic
+        blockMessage = prefs.blockedAppMessage
     }
 
     /** The launchable apps the list was last built from. */
@@ -259,7 +255,7 @@ class BlockListActivity : ScreenActivity() {
                 AppEntry(pkg, label, true, icon(pkg))
             }
             // Blocked apps that have since been uninstalled stay on the list so they're blocked if reinstalled.
-            val uninstalledBlocked = (prefConfig.blockedApps - excluded - launchable)
+            val uninstalledBlocked = (prefs.blockedApps - excluded - launchable)
                 .map { AppEntry(it, it, false, null) }
 
             val sorted = (installedOthers + uninstalledBlocked).sortedBy { it.title.lowercase() }
@@ -315,8 +311,8 @@ class BlockListActivity : ScreenActivity() {
 
     private fun saveService(service: BlockableApp, to: Blocks, newHours: BlockingSchedule?) {
         val before = blocksFor(service)
-        service.site?.let { if (to.site != before.site) prefConfig.customBlockedSites = if (to.site) sites + it else sites - it }
-        service.media?.let { if (to.media != before.media) prefConfig.blockedMedia = if (to.media) blockedMedia + it else blockedMedia - it }
+        service.site?.let { if (to.site != before.site) prefs.customBlockedSites = if (to.site) sites + it else sites - it }
+        service.media?.let { if (to.media != before.media) prefs.blockedMedia = if (to.media) blockedMedia + it else blockedMedia - it }
         val failed = if (to.app != before.app) dom.setAppsBlocked(service.packages, to.app) else emptyList()
         saveHours(BlockHours.key(service), newHours.takeIf { to.any })
         val added = to - before
@@ -352,7 +348,7 @@ class BlockListActivity : ScreenActivity() {
         when (val item = target.item) {
             is BlockListItem.App -> addApp(item.packageName, target.title, newHours)
             is BlockListItem.Site -> {
-                prefConfig.customBlockedSites = sites + item.site
+                prefs.customBlockedSites = sites + item.site
                 saveHours(BlockHours.key(item), newHours)
                 closeSearch()
                 startBlocking(item.blocks, target.title, newHours)
@@ -367,7 +363,7 @@ class BlockListActivity : ScreenActivity() {
         if (failed.isEmpty()) saveHours(BlockHours.keyForApp(packageName), newHours)
         // The app is listed either way, so make sure people know that it isn't blocked without access.
         if (first && failed.isEmpty() && !working.app) {
-            showAccessDialog = true
+            accessibilityAccess.show()
             return
         }
         showMessage(
@@ -383,7 +379,7 @@ class BlockListActivity : ScreenActivity() {
     private fun startBlocking(added: Blocks, name: String, newHours: BlockingSchedule?) {
         val missing = added - working
         when {
-            missing.app -> showAccessDialog = true
+            missing.app -> accessibilityAccess.show()
             missing.any -> webFilter.turnOn()
             else -> showMessage("$name is blocked ${hoursText(newHours)}")
         }
@@ -391,7 +387,7 @@ class BlockListActivity : ScreenActivity() {
 
     /** Saves the hours for a [BlockHours] key, where null is all day, and applies the list. Call it after any change to the list. */
     private fun saveHours(key: String, newHours: BlockingSchedule?) {
-        prefConfig.blockHours = if (newHours == null) prefConfig.blockHours - key else prefConfig.blockHours + (key to newHours)
+        prefs.blockHours = if (newHours == null) prefs.blockHours - key else prefs.blockHours + (key to newHours)
         dom.enforceBlockList()
         refresh()
     }
@@ -401,7 +397,7 @@ class BlockListActivity : ScreenActivity() {
 
     private fun removeSite(site: String) {
         pending = Unblock("Unblock $site?", "You'll be able to open $site again.", "Unblock", listOf(PartnerEvent.SITE_UNBLOCKED)) {
-            prefConfig.customBlockedSites = sites - site
+            prefs.customBlockedSites = sites - site
             saveHours(BlockHours.keyForSite(site), null)
             showMessage("$site unblocked")
         }
@@ -423,7 +419,7 @@ class BlockListActivity : ScreenActivity() {
     private fun leaveAppsOff() = gate.weaken(
         "Leave app blocking off?", "Your blocked apps can be opened. Your list of apps is kept.", "Leave off", PartnerEvent.APP_BLOCKING_LEFT_OFF
     ) {
-        prefConfig.appBlockingWasOn = false
+        prefs.appBlockingWasOn = false
         refresh()
         showMessage("App blocking is off. Your list of apps is kept.")
     }
@@ -477,16 +473,7 @@ class BlockListActivity : ScreenActivity() {
     @Composable
     private fun Problems(items: List<BlockListItem>) {
         if (!clockIsAutomatic && items.any { BlockHours.key(it) in hours }) {
-            Gap {
-                InfoBanner(
-                    icon = Icons.Default.Schedule,
-                    title = "Your blocking hours aren't being used",
-                    message = "This phone's time or time zone is set by hand, so everything on your list is blocked all day. To use your hours again, set both automatically.",
-                    tone = Tone.WARNING,
-                    actionLabel = "Open settings",
-                    onAction = { runCatching { startActivity(Intent(Settings.ACTION_DATE_SETTINGS)) } }
-                )
-            }
+            Gap { ClockSetByHandBanner("everything on your list is blocked") }
         }
         if (strict) {
             if (!hasNotificationAccess) {
@@ -524,7 +511,7 @@ class BlockListActivity : ScreenActivity() {
                     message = "Apps on your list can be opened until you allow accessibility access.",
                     tone = if (stopped) Tone.CRITICAL else Tone.WARNING,
                     actionLabel = if (stopped) "Turn back on" else "Turn on",
-                    onAction = { showAccessDialog = true },
+                    onAction = { accessibilityAccess.show() },
                     secondaryLabel = "Leave off".takeIf { stopped },
                     onSecondary = ::leaveAppsOff
                 )
@@ -579,7 +566,7 @@ class BlockListActivity : ScreenActivity() {
             SettingsRow(icon = Icons.Default.Apps, title = "Choose from apps on this phone", onClick = { browsingApps = true })
         }
         if (strict && items.any { it.blocks.site }) {
-            Footnote("Websites are blocked in Chrome only. To stop them opening in other browsers, block those browsers too.")
+            Footnote("Websites are blocked in Chrome only. To stop them opening in other browsers, block those browsers too.", Modifier.padding(vertical = Spacing.md))
         }
     }
 
@@ -693,16 +680,6 @@ class BlockListActivity : ScreenActivity() {
         }
     }
 
-    @Composable
-    private fun Footnote(text: String) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)
-        )
-    }
-
     private fun LazyListScope.results(text: String) {
         val site = BlockedSites.parse(text).getOrNull()
         val services = BlockableApp.entries.filter { it.title.contains(text, ignoreCase = true) || (site != null && it.site == site) }
@@ -737,7 +714,7 @@ class BlockListActivity : ScreenActivity() {
         }
         if (matches == null || matches.isNotEmpty()) appRows(matches)
         else if (services.isEmpty() && !offerSite) {
-            item { Footnote("Nothing matches \"$text\". To block a website, enter its address, such as example.com.") }
+            item { Footnote("Nothing matches \"$text\". To block a website, enter its address, such as example.com.", Modifier.padding(vertical = Spacing.md)) }
         }
     }
 
@@ -808,12 +785,7 @@ class BlockListActivity : ScreenActivity() {
         openService?.let { ServiceSheet(it) }
         editing?.let { ItemSheet(it) }
         if (editingMessage) BlockMessageSheet()
-        if (showAccessDialog) {
-            AccessibilityAccessSheet(
-                onAgree = { showAccessDialog = false; triedSettings = true; openAccessibilitySettings(this) },
-                onDismiss = { showAccessDialog = false }
-            )
-        }
+        accessibilityAccess.Dialog()
         pending?.let { change ->
             ApproveChangeSheet(
                 title = change.title,
@@ -904,15 +876,7 @@ class BlockListActivity : ScreenActivity() {
             SheetOption("All the time", selected = !choice.limited) { choice.limited = false }
             SheetOption("Only at certain times", selected = choice.limited) { choice.limited = true }
         }
-        if (choice.limited) {
-            HoursFields(choice)
-            if (!clockIsAutomatic) {
-                Text(
-                    "This phone's time or time zone is set by hand, so it will be blocked all day until both are set automatically.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        }
+        if (choice.limited) HoursFields(choice, clockIsAutomatic)
     }
 
     @Composable
@@ -922,7 +886,7 @@ class BlockListActivity : ScreenActivity() {
             title = "Block screen message",
             confirmLabel = "Save",
             onConfirm = {
-                prefConfig.blockedAppMessage = text.trim()
+                prefs.blockedAppMessage = text.trim()
                 editingMessage = false
                 refresh()
                 showMessage("Message saved")

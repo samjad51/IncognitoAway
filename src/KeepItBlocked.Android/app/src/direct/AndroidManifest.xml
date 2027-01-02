@@ -13,8 +13,7 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:label="Protection level"
-            android:screenOrientation="portrait"
-            android:theme="@style/AppTheme.NoActionBar" />
+            android:screenOrientation="portrait" />
 
         <receiver
             android:name=".feature.protection.receiver.AdminReceiver"

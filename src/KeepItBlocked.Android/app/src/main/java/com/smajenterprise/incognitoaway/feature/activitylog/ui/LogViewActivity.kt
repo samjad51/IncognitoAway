@@ -2,7 +2,9 @@ package com.smajenterprise.incognitoaway.feature.activitylog.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Bundle
+import android.text.format.DateFormat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -14,11 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -44,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,8 +53,6 @@ import androidx.lifecycle.lifecycleScope
 import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
 import com.smajenterprise.incognitoaway.core.network.ApiClient
-import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
-import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 import com.smajenterprise.incognitoaway.core.ui.components.EmptyState
@@ -66,12 +66,10 @@ import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.colors
-import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
+import com.smajenterprise.incognitoaway.core.util.DeviceState
 import com.smajenterprise.incognitoaway.feature.activitylog.data.ActivityLogDatabase
 import com.smajenterprise.incognitoaway.feature.activitylog.domain.EventLog
-import com.smajenterprise.incognitoaway.feature.activitylog.domain.IncognitoTabLog
-import com.smajenterprise.incognitoaway.feature.activitylog.domain.MultiMediaLog
 import com.smajenterprise.incognitoaway.feature.activityweb.domain.ActivityWebView
 import com.smajenterprise.incognitoaway.feature.activityweb.service.ActivitySyncWorker
 import com.smajenterprise.incognitoaway.feature.activityweb.ui.ActivityWebSheet
@@ -79,26 +77,24 @@ import com.smajenterprise.incognitoaway.feature.activityweb.ui.TurnOnActivityWeb
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
 import com.smajenterprise.incognitoaway.feature.lock.ui.LockActivity
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.ActivityLoggingSheet
-import com.smajenterprise.incognitoaway.feature.tabblocking.ui.NotificationAccessSheet
+import com.smajenterprise.incognitoaway.feature.tabblocking.ui.NotificationAccessPrompt
+import com.smajenterprise.incognitoaway.feature.tabblocking.ui.activityHistorySummary
+import com.smajenterprise.incognitoaway.feature.tabblocking.ui.changeActivityHistory
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
-import com.smajenterprise.incognitoaway.feature.tabblocking.ui.activityHistorySummary
-import com.smajenterprise.incognitoaway.feature.tabblocking.ui.changeActivityHistory
 
 class LogViewActivity : ScreenActivity() {
-    private lateinit var db: ActivityLogDatabase
-    private lateinit var prefConfig: AppPreferences
+    private val db by lazy { ActivityLogDatabase(applicationContext) }
 
-    private enum class Filter(val label: String, val types: Array<String>?) {
+    private enum class Filter(val label: String, val type: EventLog.Type?) {
         ALL("All", null),
-        MEDIA("Videos and music", arrayOf(EventLog.MULTIMEDIA_LOG_TYPE)),
-        DOWNLOADS("Downloads", arrayOf(EventLog.DOWNLOAD_LOG_TYPE)),
-        INCOGNITO("Incognito", arrayOf(EventLog.INCOGNITO_LOG_TYPE))
+        MEDIA("Videos and music", EventLog.Type.MULTIMEDIA),
+        DOWNLOADS("Downloads", EventLog.Type.DOWNLOAD),
+        INCOGNITO("Incognito", EventLog.Type.INCOGNITO_TAB)
     }
 
     private var filter by mutableStateOf(Filter.ALL)
@@ -113,7 +109,7 @@ class LogViewActivity : ScreenActivity() {
     private var loggingSummary by mutableStateOf("")
     private var choosingLogging by mutableStateOf(false)
     private var confirmClear by mutableStateOf(false)
-    private var showNotificationDialog by mutableStateOf(false)
+    private val notificationAccess = NotificationAccessPrompt(this)
     private var webOn by mutableStateOf(false)
     private var partner by mutableStateOf("")
     private var webLinkSent by mutableStateOf(false)
@@ -124,11 +120,9 @@ class LogViewActivity : ScreenActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        db = ActivityLogDatabase(this)
-        prefConfig = AppPreferences(this)
 
         setContent {
-            IncognitoAwayTheme {
+            KeepItBlockedTheme {
                 AppScaffold(
                     activity = this,
                     title = "Activity",
@@ -148,23 +142,25 @@ class LogViewActivity : ScreenActivity() {
         }
     }
 
+    override fun onDestroy() {
+        db.close()
+        super.onDestroy()
+    }
+
     override fun onResume() {
         super.onResume()
         refresh()
     }
 
     private fun refresh() {
-        prefConfig = AppPreferences(this)
-        hasNotificationAccess = prefConfig.checkAppHasNotificationAccess(applicationContext)
-        loggingAllowed = prefConfig.activityLoggingMode != ActivityLoggingMode.OFF
-        loggingSummary = activityHistorySummary(prefConfig)
-        webOn = prefConfig.activityWebOn
-        partner = prefConfig.accountabilityPartner
-        webLinkSent = prefConfig.activityWebLinkSent
-        showLimitations = prefConfig.displayLoggingContentLimitationsMsg()
-        logs = runCatching {
-            filter.types?.let { db.getAllLogs(it) } ?: db.allLogs
-        }.getOrDefault(emptyList())
+        hasNotificationAccess = DeviceState.hasNotificationAccess(this)
+        loggingAllowed = prefs.activityLoggingMode != ActivityLoggingMode.OFF
+        loggingSummary = activityHistorySummary(prefs)
+        webOn = prefs.activityWebOn
+        partner = prefs.accountabilityPartner
+        webLinkSent = prefs.activityWebLinkSent
+        showLimitations = !prefs.activityLimitsDismissed
+        logs = runCatching { db.logs(filter.type) }.getOrDefault(emptyList())
     }
 
     private fun selectFilter(f: Filter) {
@@ -174,18 +170,18 @@ class LogViewActivity : ScreenActivity() {
 
     /** If the app opens without the password, anyone using the phone could otherwise delete what was recorded. */
     private fun withPassword(delete: () -> Unit) {
-        if (prefConfig.appPasswordExists() && !prefConfig.askPasswordOnOpen) pendingDelete = delete else delete()
+        if (prefs.hasAppPassword && !prefs.askPasswordOnOpen) pendingDelete = delete else delete()
     }
 
     private fun clearVisible() {
         val count = logs.size
-        runCatching { db.destroyLogs(logs.toMutableList()) }
+        runCatching { db.delete(logs) }
             .onSuccess { syncWeb(); refresh(); showMessage(if (count == 1) "1 entry deleted" else "$count entries deleted") }
             .onFailure { showMessage("Couldn't delete activity. Please try again.") }
     }
 
     private fun deleteLog(log: EventLog) {
-        runCatching { db.destroyLog(log.id) }
+        db.delete(listOf(log))
         syncWeb()
         refresh()
         showMessage("Entry deleted")
@@ -193,7 +189,7 @@ class LogViewActivity : ScreenActivity() {
 
     /** Deletes from the website what was deleted here. */
     private fun syncWeb() {
-        if (prefConfig.activityWebOn) ActivitySyncWorker.runSoon(this)
+        if (prefs.activityWebOn) ActivitySyncWorker.runSoon(this)
     }
 
     private fun turnOnWeb() {
@@ -253,15 +249,12 @@ class LogViewActivity : ScreenActivity() {
     }
 
     private fun openUrl(url: String) {
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
             .onFailure { showMessage("No app found to open this link") }
     }
 
     private fun searchFor(log: EventLog) {
-        val query = when (log) {
-            is MultiMediaLog -> "${log.multiMediaContentName ?: ""} ${log.primaryText}".trim()
-            else -> log.secondaryText ?: ""
-        }
+        val query = if (log.type == EventLog.Type.MULTIMEDIA) "${log.title} ${log.site}".trim() else log.title
         openUrl("https://www.google.com/search?q=" + Uri.encode(query))
     }
 
@@ -269,48 +262,37 @@ class LogViewActivity : ScreenActivity() {
 
     private data class LogPresentation(val icon: ImageVector, val title: String, val subtitle: String, val tone: Tone?)
 
-    private fun present(log: EventLog): LogPresentation = when (log) {
-        is MultiMediaLog -> LogPresentation(
-            Icons.Default.PlayCircle,
-            log.multiMediaContentName?.takeIf { it.isNotBlank() } ?: "Media played",
-            log.primaryText,
-            null
-        )
-        is IncognitoTabLog -> if (log.wasClosed()) {
+    private fun present(log: EventLog): LogPresentation = when (log.type) {
+        EventLog.Type.MULTIMEDIA -> LogPresentation(Icons.Default.PlayCircle, log.title.ifBlank { "Media played" }, log.site, null)
+        EventLog.Type.DOWNLOAD -> LogPresentation(Icons.Default.Download, log.title.ifBlank { "File downloaded" }, "Download", null)
+        EventLog.Type.INCOGNITO_TAB -> if (log.wasBlocked) {
             LogPresentation(Icons.Default.Block, "Incognito tab closed", "Closed automatically", Tone.GOOD)
         } else {
             LogPresentation(Icons.Default.PauseCircle, "Incognito tab stayed open", "Tab blocking was off or outside its hours", Tone.WARNING)
         }
-        else -> if (log.type == EventLog.DOWNLOAD_LOG_TYPE) {
-            LogPresentation(Icons.Default.Download, log.secondaryText?.takeIf { it.isNotBlank() } ?: "File downloaded", "Download", null)
-        } else {
-            LogPresentation(Icons.Default.History, log.primaryText ?: "", log.secondaryText ?: "", null)
-        }
     }
 
-    private fun dayLabel(date: Date?): String {
-        if (date == null) return "Earlier"
-        val day = Calendar.getInstance().apply { time = date }
+    private fun dayLabel(time: Long): String {
+        val day = Calendar.getInstance().apply { timeInMillis = time }
         val today = Calendar.getInstance()
         val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
         fun Calendar.sameDay(o: Calendar) = get(Calendar.YEAR) == o.get(Calendar.YEAR) && get(Calendar.DAY_OF_YEAR) == o.get(Calendar.DAY_OF_YEAR)
         return when {
             day.sameDay(today) -> "Today"
             day.sameDay(yesterday) -> "Yesterday"
-            day.get(Calendar.YEAR) == today.get(Calendar.YEAR) -> SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(date)
-            else -> SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).format(date)
+            day.get(Calendar.YEAR) == today.get(Calendar.YEAR) -> SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(time)
+            else -> SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).format(time)
         }
     }
 
-    private fun timeLabel(date: Date?): String =
-        date?.let { android.text.format.DateFormat.getTimeFormat(this).format(it) } ?: ""
+    private fun timeLabel(time: Long): String = DateFormat.getTimeFormat(this).format(time)
 
     // ---- UI ----
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun ActivityScreen() {
-        val grouped = logs.groupBy { dayLabel(it.timestamp) }
+        val grouped = logs.groupBy { dayLabel(it.recordedAt) }
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = Spacing.screen) {
             item {
                 Row(
@@ -329,7 +311,7 @@ class LogViewActivity : ScreenActivity() {
             item { Banners() }
             item {
                 SettingsGroup {
-                    SettingsRow(Icons.Default.Assignment, "Activity history", loggingSummary, onClick = { choosingLogging = true })
+                    SettingsRow(Icons.AutoMirrored.Filled.Assignment, "Activity history", loggingSummary, onClick = { choosingLogging = true })
                     GroupDivider()
                     SettingsRow(Icons.Default.Language, "View on the web", webSummary(), enabled = !turningOnWeb, onClick = { refresh(); openWebSheet() })
                 }
@@ -371,7 +353,7 @@ class LogViewActivity : ScreenActivity() {
                     message = "Activity can't be recorded until notification access is allowed.",
                     tone = Tone.CRITICAL,
                     actionLabel = "Allow access",
-                    onAction = { showNotificationDialog = true }
+                    onAction = { notificationAccess.show() }
                 )
                 !loggingAllowed -> InfoBanner(
                     icon = Icons.Default.Info,
@@ -380,7 +362,7 @@ class LogViewActivity : ScreenActivity() {
                     tone = Tone.WARNING,
                     actionLabel = "Turn on",
                     onAction = {
-                        prefConfig.activityLoggingMode = ActivityLoggingMode.ALWAYS
+                        prefs.activityLoggingMode = ActivityLoggingMode.ALWAYS
                         refresh()
                         showMessage("Activity history is on")
                     }
@@ -390,7 +372,7 @@ class LogViewActivity : ScreenActivity() {
                     title = "What's recorded",
                     message = "Android doesn't let apps read browser history, so this shows videos and music played, files downloaded and incognito tabs. It can't show every page visited.",
                     onDismiss = {
-                        prefConfig.setDisplayLoggingContentLimitationsMsg(false)
+                        prefs.activityLimitsDismissed = true
                         showLimitations = false
                     }
                 )
@@ -412,7 +394,7 @@ class LogViewActivity : ScreenActivity() {
             headlineContent = { Text(p.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             supportingContent = { Text(p.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailingContent = {
-                Text(timeLabel(log.timestamp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(timeLabel(log.recordedAt), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         )
     }
@@ -420,16 +402,11 @@ class LogViewActivity : ScreenActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun Dialogs() {
-        if (showNotificationDialog) {
-            NotificationAccessSheet(
-                onContinue = { showNotificationDialog = false; openNotificationAccessSettings(this) },
-                onDismiss = { showNotificationDialog = false }
-            )
-        }
+        notificationAccess.Dialog()
         if (choosingLogging) {
             ActivityLoggingSheet(
-                mode = prefConfig.activityLoggingMode,
-                onSave = { mode -> choosingLogging = false; gate.changeActivityHistory(prefConfig, mode, ::refresh) },
+                mode = prefs.activityLoggingMode,
+                onSave = { mode -> choosingLogging = false; gate.changeActivityHistory(prefs, mode, ::refresh) },
                 onDismiss = { choosingLogging = false }
             )
         }
@@ -443,8 +420,8 @@ class LogViewActivity : ScreenActivity() {
             } else {
                 TurnOnActivityWebSheet(
                     partner = partner,
-                    setupFor = prefConfig.setupFor,
-                    passwordLongEnough = ActivityWebView.isPasswordLongEnough(prefConfig),
+                    setupFor = prefs.setupFor,
+                    passwordLongEnough = ActivityWebView.isPasswordLongEnough(prefs),
                     onTurnOn = { showWebSheet = false; turnOnWeb() },
                     onAddPartner = { showWebSheet = false; startActivity(LockActivity.editPartnerIntent(this)) },
                     onSetPassword = { showWebSheet = false; startActivity(LockActivity.setPasswordIntent(this)) },
@@ -458,9 +435,7 @@ class LogViewActivity : ScreenActivity() {
                 message = "Enter your app password to delete this. You can't undo it.",
                 confirmLabel = "Delete",
                 destructive = true,
-                onSubmit = { input ->
-                    Authentication.validatePassword(prefConfig.appPassword, input).also { ok -> if (ok) { pendingDelete = null; delete() } }
-                },
+                onCorrect = { pendingDelete = null; delete() },
                 onDismiss = { pendingDelete = null }
             )
         }
@@ -483,18 +458,18 @@ class LogViewActivity : ScreenActivity() {
                     Column(modifier = Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.sm)) {
                         Text(p.title, style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "${p.subtitle} · ${dayLabel(log.timestamp)}, ${timeLabel(log.timestamp)}",
+                            "${p.subtitle} · ${dayLabel(log.recordedAt)}, ${timeLabel(log.recordedAt)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (log is MultiMediaLog || log.type == EventLog.DOWNLOAD_LOG_TYPE) {
+                    if (log.type != EventLog.Type.INCOGNITO_TAB) {
                         SheetAction(Icons.Default.Search, "Search on Google") { selectedLog = null; searchFor(log) }
                     }
-                    if (log is MultiMediaLog) {
-                        SheetAction(Icons.AutoMirrored.Filled.OpenInNew, "Open ${log.primaryText.substringBefore('/')}") {
+                    if (log.type == EventLog.Type.MULTIMEDIA) {
+                        SheetAction(Icons.AutoMirrored.Filled.OpenInNew, "Open ${log.site.substringBefore('/')}") {
                             selectedLog = null
-                            val url = log.uRL
+                            val url = log.body
                             openUrl(if (url.startsWith("http")) url else "https://$url")
                         }
                     }
@@ -510,7 +485,7 @@ class LogViewActivity : ScreenActivity() {
             modifier = Modifier.clickable(onClick = onClick),
             leadingContent = { Icon(icon, contentDescription = null) },
             headlineContent = { Text(label) },
-            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
         )
     }
 }

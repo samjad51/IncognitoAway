@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,9 +50,23 @@ class HoursChoice(limited: Boolean, schedule: BlockingSchedule) {
     val hours: BlockingSchedule? get() = if (limited) schedule else null
 }
 
-/** The start and end times of [choice], with a note on how they'll work. */
+/** Explains why saved hours aren't being used while the phone's clock is set by hand. [effect] is what happens instead. */
 @Composable
-fun HoursFields(choice: HoursChoice) {
+fun ClockSetByHandBanner(effect: String) {
+    val context = LocalContext.current
+    InfoBanner(
+        icon = Icons.Default.Schedule,
+        title = "Your blocking hours aren't being used",
+        message = "This phone's time or time zone is set by hand, so $effect all day. To use your hours again, set both automatically.",
+        tone = Tone.WARNING,
+        actionLabel = "Open settings",
+        onAction = { openDateSettings(context) }
+    )
+}
+
+/** The start and end times of [choice], with notes on how they'll work. */
+@Composable
+fun HoursFields(choice: HoursChoice, clockIsAutomatic: Boolean) {
     TimeRow("Start blocking", choice.start) { choice.start = it }
     TimeRow("Stop blocking", choice.end) { choice.end = it }
     Text(
@@ -62,6 +78,12 @@ fun HoursFields(choice: HoursChoice) {
         style = MaterialTheme.typography.bodySmall,
         color = if (choice.isValid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
     )
+    if (!clockIsAutomatic) {
+        Text(
+            "This phone's time or time zone is set by hand, so blocking will run all day until both are set automatically.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
 }
 
 @Composable

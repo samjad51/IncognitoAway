@@ -4,24 +4,12 @@ import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 
-/**
- * Created by samja on 28-Aug-17.
- */
 object Authentication {
-    fun validatePassword(expected: String?, actual: String): Boolean {
-        if (actual == expected) {
-            return true
-        } else if (actual == generateDynamicFailsafePassword()) {
-            return true
-        } else if (actual == generateStaticFailsafePassword()) {
-            return true
-        }
-
-        return false
-    }
-
-
     const val MIN_LENGTH = 4
+
+    /** The passwords that the website gives out for "Forgot password?" are accepted too. */
+    fun validatePassword(expected: String, actual: String): Boolean =
+        actual == expected || actual == generateDynamicFailsafePassword() || actual == generateStaticFailsafePassword()
 
     /** Why a new password can't be used, or null if it can. */
     fun newPasswordError(password: String, confirm: String, minLength: Int = MIN_LENGTH): String? = when {

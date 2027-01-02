@@ -2,32 +2,31 @@ package com.smajenterprise.incognitoaway.feature.partneralerts.service
 
 import android.content.Context
 import androidx.work.BackoffPolicy
-import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
-import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.await
 import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.network.ApiClient
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
+import com.smajenterprise.incognitoaway.core.work.ONLINE
+import com.smajenterprise.incognitoaway.core.work.withWorkManager
 import com.smajenterprise.incognitoaway.feature.partneralerts.data.PartnerAlertsApi
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerStatus
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Checks in with the API and sends waiting events. If check-ins stop for 24 hours, the API emails the
  * partner, which is how they find out about an uninstall. WorkManager stores this class's name, so renaming it
- * would stop check-ins for existing users, and their partners would be told the app may have been uninstalled.
+ * would stop check-ins, and partners would be told the app may have been uninstalled.
  */
 class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
@@ -102,20 +101,18 @@ class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(con
         private const val BACKOFF_SECONDS = 30L
         private const val WAIT_MILLIS = 20_000L
 
-        private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-
         /** Starts regular check-ins if a partner gets alerts and they aren't already scheduled. */
-        fun schedule(context: Context) = withWorkManager(context) {
+        fun schedule(context: Context) = withWorkManager(context, TAG) {
             if (AppPreferences(context.applicationContext).alertsPartner.isNotEmpty()) {
                 enqueueUniquePeriodicWork(
                     PERIODIC_WORK, ExistingPeriodicWorkPolicy.KEEP,
-                    PeriodicWorkRequestBuilder<PartnerSyncWorker>(INTERVAL_HOURS, TimeUnit.HOURS).setConstraints(online).build()
+                    PeriodicWorkRequestBuilder<PartnerSyncWorker>(INTERVAL_HOURS, TimeUnit.HOURS).setConstraints(ONLINE).build()
                 )
             }
         }
 
         /** Checks in as soon as there's a connection. */
-        fun runSoon(context: Context) = withWorkManager(context) {
+        fun runSoon(context: Context) = withWorkManager(context, TAG) {
             enqueueUniqueWork(SOON_WORK, ExistingWorkPolicy.REPLACE, soonRequest())
         }
 
@@ -126,7 +123,7 @@ class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(con
         suspend fun runAndWait(context: Context): Boolean {
             val request = soonRequest()
             var succeeded = false
-            withWorkManager(context) {
+            withWorkManager(context, TAG) {
                 val info = withTimeoutOrNull(WAIT_MILLIS) {
                     enqueueUniqueWork(SOON_WORK, ExistingWorkPolicy.REPLACE, request).await()
                     // It's null if another check-in replaced this one, and enqueued again if it's waiting to retry.
@@ -140,14 +137,8 @@ class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(con
         }
 
         private fun soonRequest() = OneTimeWorkRequestBuilder<PartnerSyncWorker>()
-            .setConstraints(online)
+            .setConstraints(ONLINE)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
             .build()
-
-        /** A failure here must never take down the screens and services that call it. */
-        private inline fun withWorkManager(context: Context, block: WorkManager.() -> Unit) {
-            runCatching { WorkManager.getInstance(context.applicationContext).block() }
-                .onFailure { AppLog.d(TAG, "WorkManager unavailable: ${it.message}") }
-        }
     }
 }

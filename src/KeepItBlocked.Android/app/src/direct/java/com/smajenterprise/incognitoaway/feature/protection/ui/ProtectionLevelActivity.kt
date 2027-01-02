@@ -9,14 +9,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.Button
@@ -44,12 +41,12 @@ import com.smajenterprise.incognitoaway.core.model.ChangeMethod
 import com.smajenterprise.incognitoaway.core.model.DnsProvider
 import com.smajenterprise.incognitoaway.core.model.MediaBlock
 import com.smajenterprise.incognitoaway.core.model.ProtectionLevel
-import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 import com.smajenterprise.incognitoaway.core.ui.components.IconBadge
 import com.smajenterprise.incognitoaway.core.ui.components.Links
+import com.smajenterprise.incognitoaway.core.ui.components.ScreenColumn
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
@@ -57,8 +54,8 @@ import com.smajenterprise.incognitoaway.core.ui.components.StatusDot
 import com.smajenterprise.incognitoaway.core.ui.components.StatusPill
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.colors
-import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
+import com.smajenterprise.incognitoaway.core.util.DeviceState
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.lock.ui.LockActivity
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
@@ -66,11 +63,10 @@ import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerMan
 import com.smajenterprise.incognitoaway.feature.protection.domain.StrictResult
 import com.smajenterprise.incognitoaway.feature.protection.domain.StrictStatus
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoCoverage
-import com.smajenterprise.incognitoaway.feature.tabblocking.ui.NotificationAccessSheet
+import com.smajenterprise.incognitoaway.feature.tabblocking.ui.NotificationAccessPrompt
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.TabBlockingActivity
 
 class ProtectionLevelActivity : ScreenActivity() {
-    private lateinit var prefConfig: AppPreferences
     private lateinit var deviceOwnerManager: DeviceOwnerManager
 
     private var currentLevel by mutableStateOf(ProtectionLevel.BASIC)
@@ -83,7 +79,7 @@ class ProtectionLevelActivity : ScreenActivity() {
     private var releaseTarget by mutableStateOf<ProtectionLevel?>(null)
     private var showPasswordRequired by mutableStateOf(false)
     private var applyErrors by mutableStateOf<StrictResult?>(null)
-    private var showNotificationDialog by mutableStateOf(false)
+    private val notificationAccess = NotificationAccessPrompt(this)
     private var dnsHost by mutableStateOf(DnsProvider.DEFAULT.host!!)
     private val dnsPicker = DnsFilterPicker(this) { refresh() }
     private var showStrictConfirm by mutableStateOf(false)
@@ -91,12 +87,11 @@ class ProtectionLevelActivity : ScreenActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefConfig = AppPreferences(applicationContext)
         deviceOwnerManager = DeviceOwnerManager(applicationContext)
         refresh()
 
         setContent {
-            IncognitoAwayTheme {
+            KeepItBlockedTheme {
                 AppScaffold(activity = this, title = "Protection level", snackbarHostState = snackbarHostState) {
                     ProtectionLevelScreen()
                 }
@@ -111,9 +106,8 @@ class ProtectionLevelActivity : ScreenActivity() {
     }
 
     private fun refresh() {
-        prefConfig = AppPreferences(applicationContext)
-        currentLevel = prefConfig.protectionLevel
-        dnsHost = prefConfig.dnsFilterHost
+        currentLevel = prefs.protectionLevel
+        dnsHost = prefs.dnsFilterHost
         coverage = IncognitoCoverage.from(applicationContext)
         isDeviceOwner = deviceOwnerManager.isDeviceOwner()
         strictStatus = if (isDeviceOwner) deviceOwnerManager.getStrictStatus() else null
@@ -137,12 +131,12 @@ class ProtectionLevelActivity : ScreenActivity() {
 
     /** Basic keeps whatever web filter choice the user has made on the Filters screen. */
     private fun enableBasic(afterStrict: Boolean = false) {
-        prefConfig.setMonitoringEnabled(true)
-        prefConfig.protectionLevel = ProtectionLevel.BASIC
+        prefs.tabBlockingEnabled = true
+        prefs.protectionLevel = ProtectionLevel.BASIC
         showStrictSection = false
         refresh()
         showMessage(
-            if (afterStrict && !prefConfig.contentFilterEnabled)
+            if (afterStrict && !prefs.contentFilterEnabled)
                 "Strict removed. To keep blocking adult sites and your blocked sites, turn on the web filter on Home."
             else "Protection level set to Basic",
             long = afterStrict
@@ -155,7 +149,7 @@ class ProtectionLevelActivity : ScreenActivity() {
             showMessage("Strict protection needs Android 10 or later")
             return
         }
-        if (!prefConfig.appPasswordExists()) {
+        if (!prefs.hasAppPassword) {
             showPasswordRequired = true
             return
         }
@@ -172,8 +166,8 @@ class ProtectionLevelActivity : ScreenActivity() {
             runOnUiThread {
                 busyMessage = null
                 if (result.success) {
-                    prefConfig.setMonitoringEnabled(true)
-                    prefConfig.protectionLevel = ProtectionLevel.STRICT
+                    prefs.tabBlockingEnabled = true
+                    prefs.protectionLevel = ProtectionLevel.STRICT
                     showMessage("Strict protection is on. Reopen Chrome to apply its settings.", long = true)
                 } else {
                     applyErrors = result
@@ -195,7 +189,7 @@ class ProtectionLevelActivity : ScreenActivity() {
                     showMessage("Couldn't remove Strict protection. Please try again.")
                     return@runOnUiThread
                 }
-                prefConfig.protectionLevel = ProtectionLevel.BASIC
+                prefs.protectionLevel = ProtectionLevel.BASIC
                 currentLevel = ProtectionLevel.BASIC
                 enableBasic(afterStrict = true)
             }
@@ -203,7 +197,7 @@ class ProtectionLevelActivity : ScreenActivity() {
     }
 
     private fun promptForNotificationAccessIfNeeded() {
-        if (!prefConfig.checkAppHasNotificationAccess(applicationContext)) showNotificationDialog = true
+        if (!DeviceState.hasNotificationAccess(this)) notificationAccess.show()
     }
 
     private fun emailErrors(result: StrictResult) {
@@ -216,13 +210,7 @@ class ProtectionLevelActivity : ScreenActivity() {
 
     @Composable
     private fun ProtectionLevelScreen() {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Spacing.screen),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
+        ScreenColumn {
             Text(
                 "Choose how hard protection should be to turn off.",
                 style = MaterialTheme.typography.bodyLarge,
@@ -366,7 +354,7 @@ class ProtectionLevelActivity : ScreenActivity() {
                             else -> "Partly"
                         },
                         onClick = when {
-                            !cov.hasNotificationAccess -> { { showNotificationDialog = true } }
+                            !cov.hasNotificationAccess -> { { notificationAccess.show() } }
                             !cov.tabBlockingOn || cov.silencedBrowsers.isNotEmpty() -> { { startActivity(Intent(this@ProtectionLevelActivity, TabBlockingActivity::class.java)) } }
                             else -> null
                         }
@@ -421,7 +409,7 @@ class ProtectionLevelActivity : ScreenActivity() {
     @Composable
     private fun Dialogs() {
         releaseTarget?.let { _ ->
-            val appCount = prefConfig.blockedApps.size
+            val appCount = prefs.blockedApps.size
             ApproveChangeSheet(
                 title = "Remove Strict protection?",
                 message = "Your phone goes back to Basic protection, and this app can be uninstalled.\n\n" +
@@ -465,34 +453,28 @@ class ProtectionLevelActivity : ScreenActivity() {
         if (showStrictConfirm) {
             val changes = buildList {
                 add("• Adult sites are blocked on Wi-Fi and mobile data, and this is locked on")
-                if (prefConfig.customBlockedSites.isNotEmpty()) add("• Your blocked sites are blocked in Chrome only")
-                MediaBlock.names(prefConfig.blockedMedia)?.let { add("• Pictures and videos on $it are no longer hidden") }
+                if (prefs.customBlockedSites.isNotEmpty()) add("• Your blocked sites are blocked in Chrome only")
+                MediaBlock.names(prefs.blockedMedia)?.let { add("• Pictures and videos on $it are no longer hidden") }
                 add("• Incognito is removed from Chrome")
                 add("• Incognito tabs are still closed in other supported browsers" +
                         if (coverage?.hasNotificationAccess == false) ", once you allow notification access" else "")
                 add("• SafeSearch and YouTube Restricted Mode are always on in Chrome" +
-                        if (prefConfig.forceSafeSearch || prefConfig.restrictYouTube) ", but no longer in other browsers and apps" else "")
+                        if (prefs.forceSafeSearch || prefs.restrictYouTube) ", but no longer in other browsers and apps" else "")
                 add("• Blocked apps can't be opened at all")
                 add("• Other VPNs can't be set up, and ${AppConstants.APP_NAME} can't be uninstalled")
             }
             ConfirmSheet(
                 title = "Turn on Strict protection?",
-                message = changes.joinToString("\n") + "\n\nYou can undo all of this with " + when (prefConfig.changeMethod) {
+                message = changes.joinToString("\n") + "\n\nYou can undo all of this with " + when (prefs.changeMethod) {
                     ChangeMethod.PASSWORD -> "your app password."
                     ChangeMethod.DELAY -> "an unlock code."
-                    ChangeMethod.PARTNER -> "a code sent to ${prefConfig.accountabilityPartner}."
+                    ChangeMethod.PARTNER -> "a code sent to ${prefs.accountabilityPartner}."
                 },
                 confirmLabel = "Turn on Strict",
                 onConfirm = { showStrictConfirm = false; applyStrict() },
                 onDismiss = { showStrictConfirm = false }
             )
         }
-        if (showNotificationDialog) {
-            NotificationAccessSheet(
-                onContinue = { showNotificationDialog = false; openNotificationAccessSettings(this) },
-                onDismiss = { showNotificationDialog = false },
-                coverage = coverage
-            )
-        }
+        notificationAccess.Dialog()
     }
 }

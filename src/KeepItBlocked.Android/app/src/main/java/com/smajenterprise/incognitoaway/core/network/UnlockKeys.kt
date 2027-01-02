@@ -1,10 +1,6 @@
 package com.smajenterprise.incognitoaway.core.network
 
-import com.smajenterprise.incognitoaway.BuildConfig
-import com.smajenterprise.incognitoaway.core.AppConstants
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /** A public key in JWK form. The numbers are base64url. */
 sealed interface UnlockKey {
@@ -38,7 +34,7 @@ object UnlockKeys {
      * The API's keys, or [BUILT_IN] if they can't be fetched. A good answer replaces the built-in key rather than
      * adding to it, so a leaked key can be withdrawn. Blocks: call off the main thread.
      */
-    fun current(download: () -> String = ::download): List<UnlockKey> =
+    fun current(download: () -> String = { ApiClient.send("GET", "/jwks", body = null) }): List<UnlockKey> =
         runCatching { parse(download()) }.getOrDefault(BUILT_IN)
 
     /** Throws if [json] isn't a key set. Keys of other kinds are skipped. */
@@ -53,20 +49,4 @@ object UnlockKeys {
             }
         }
     }
-
-    private fun download(): String {
-        val connection = URL(AppConstants.UNLOCK_KEYS_URL).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
-            connection.setRequestProperty("X-API-Key", BuildConfig.API_KEY)
-            connection.setRequestProperty("Accept", "application/json")
-            check(connection.responseCode == HttpURLConnection.HTTP_OK) { "HTTP ${connection.responseCode}" }
-            return connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private const val TIMEOUT_MS = 15_000
 }

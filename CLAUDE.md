@@ -14,7 +14,7 @@ It used to be called Incognito Away. The website and API are now on `keepitblock
 src/
 ├── Api/           # .NET 10 ASP.NET Core API (PostgreSQL, EF Core), hosted on AWS Lambda
 ├── Client/        # Next.js 16 website (React 19, TypeScript, Tailwind). See its AGENTS.md
-├── MobileApp/     # Android app (Kotlin, Jetpack Compose)
+├── KeepItBlocked.Android/  # Android app (Kotlin, Jetpack Compose). See its README.md
 └── Dtos/          # The API's request and response types
 infrastructure/    # AWS CDK stacks (C#)
 tests/
@@ -30,11 +30,11 @@ tools/
 docker compose up -d --wait              # Postgres on 5434, Mailpit on 8025, Aspire dashboard on 18888
 cd src/Api && dotnet run                 # API (localhost:5080, /swagger)
 cd src/Client && npm run dev             # Website (localhost:3000)
-cd src/MobileApp && ./gradlew installPlayDebug && adb reverse tcp:5080 tcp:5080
+cd src/KeepItBlocked.Android && ./gradlew installPlayDebug && adb reverse tcp:5080 tcp:5080
 
 dotnet test                              # From the repo root
 cd src/Client && npm run lint && npm run build
-cd src/MobileApp && ./gradlew testPlayDebugUnitTest testDirectDebugUnitTest
+cd src/KeepItBlocked.Android && ./gradlew testPlayDebugUnitTest testDirectDebugUnitTest
 
 cd infrastructure && cdk synth --context environment=development
 ```

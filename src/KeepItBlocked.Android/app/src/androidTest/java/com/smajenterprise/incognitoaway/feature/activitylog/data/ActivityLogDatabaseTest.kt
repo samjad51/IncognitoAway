@@ -1,16 +1,14 @@
 package com.smajenterprise.incognitoaway.feature.activitylog.data
 
-import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.smajenterprise.incognitoaway.feature.activitylog.domain.DownloadLog
+import com.smajenterprise.incognitoaway.feature.activitylog.domain.EventLog
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.sql.Timestamp
 
 @RunWith(AndroidJUnit4::class)
 class ActivityLogDatabaseTest {
@@ -23,47 +21,47 @@ class ActivityLogDatabaseTest {
     }
 
     @Test
-    fun upgradeKeepsExistingHistoryOnThePhoneOnly() {
-        context.openOrCreateDatabase(NAME, Context.MODE_PRIVATE, null).use {
-            it.execSQL("CREATE TABLE EventLog(ID INTEGER PRIMARY KEY,TITLE TEXT,BODY TEXT,EXTRAS TEXT,TYPE TEXT,LOG_TIME DATETIME)")
-            it.execSQL("INSERT INTO EventLog (TITLE, TYPE, LOG_TIME) VALUES ('old.pdf', 'Download', '2026-12-31 10:00:00.0')")
-            it.version = 1
-        }
-
+    fun readsBackWhatWasSavedNewestFirst() {
+        val closedTab = EventLog(EventLog.Type.INCOGNITO_TAB, "Chrome", "Close all \"incognito\" tabs", recordedAt = 3, wasBlocked = true)
+        val video = EventLog(EventLog.Type.MULTIMEDIA, "It's a video", "www.youtube.com", recordedAt = 1)
         ActivityLogDatabase(context, NAME).use { database ->
-            assertEquals(listOf("old.pdf"), database.allLogs.map { it.title })
-            assertTrue(database.logsToUpload(100).isEmpty())
-            database.destroyLogs(database.allLogs)
-            assertTrue(database.webDeletions(100).isEmpty())
+            database.insert(closedTab)
+            database.insert(video)
+            database.insert(download("file.pdf", 2))
+
+            assertEquals(listOf(3L, 2L, 1L), database.logs().map { it.recordedAt })
+            assertEquals(closedTab, database.logs().first().copy(id = 0))
+            assertEquals(listOf(video), database.logs(EventLog.Type.MULTIMEDIA).map { it.copy(id = 0) })
         }
     }
 
     @Test
     fun tracksWhatToUploadAndDelete() {
         ActivityLogDatabase(context, NAME).use { database ->
-            database.insertLog(log("local.pdf", "2027-01-01 10:00:00"))
-            database.insertLog(log("old.pdf", "2026-11-01 10:00:00"), "id-old")
-            database.insertLog(log("new.pdf", "2027-01-01 10:00:00"), "id-new")
+            database.insert(download("local.pdf", 200))
+            database.insert(download("old.pdf", 100), "id-old")
+            database.insert(download("new.pdf", 200), "id-new")
             assertEquals(mapOf("id-old" to "old.pdf", "id-new" to "new.pdf"), database.logsToUpload(100).mapValues { it.value.title })
             assertEquals(1, database.logsToUpload(1).size)
 
             database.markSynced(listOf("id-old", "id-new"), emptyList())
             assertTrue(database.logsToUpload(100).isEmpty())
-            database.uploadAgain(Timestamp.valueOf("2026-12-02 00:00:00"))
+            database.uploadAgain(since = 150)
             assertEquals(setOf("id-new"), database.logsToUpload(100).keys)
 
-            database.destroyLog(database.allLogs.single { it.title == "old.pdf" }.id)
+            database.delete(database.logs().filter { it.title != "new.pdf" })
+            assertEquals(listOf("new.pdf"), database.logs().map { it.title })
             assertEquals(listOf("id-old"), database.webDeletions(100))
             database.markSynced(emptyList(), listOf("id-old"))
             assertTrue(database.webDeletions(100).isEmpty())
 
             database.forgetWebIds()
             assertTrue(database.logsToUpload(100).isEmpty())
-            assertEquals(2, database.allLogs.size)
+            assertEquals(1, database.logs().size)
         }
     }
 
-    private fun log(title: String, time: String) = DownloadLog(title, "", "", time)
+    private fun download(title: String, recordedAt: Long) = EventLog(EventLog.Type.DOWNLOAD, title, "", recordedAt)
 
     private companion object {
         const val NAME = "ActivityLogDatabaseTest.db"

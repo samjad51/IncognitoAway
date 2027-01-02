@@ -3,8 +3,6 @@ package com.smajenterprise.incognitoaway.feature.partneralerts.data
 import com.smajenterprise.incognitoaway.core.network.ApiClient.send
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerStatus
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.QueuedEvent
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.text.SimpleDateFormat
@@ -12,6 +10,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** The API's endpoints for this phone and its partner. All of them block, so call them off the main thread. */
 object PartnerAlertsApi {

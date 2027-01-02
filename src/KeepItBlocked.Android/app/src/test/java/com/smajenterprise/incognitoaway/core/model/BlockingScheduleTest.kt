@@ -11,34 +11,33 @@ class BlockingScheduleTest {
 
     @Test
     fun overnight() {
-        val s = BlockingSchedule.parse("21:00", "07:00")!!
+        val s = BlockingSchedule.parse("21:00-07:00")!!
         listOf("21:00", "22:00", "23:59", "00:00", "06:00", "06:59").forEach { assertTrue(it, s.contains(at(it))) }
         listOf("07:00", "12:00", "20:00", "20:59").forEach { assertFalse(it, s.contains(at(it))) }
     }
 
     @Test
     fun sameDay() {
-        val s = BlockingSchedule.parse("10:00", "17:00")!!
+        val s = BlockingSchedule.parse("10:00-17:00")!!
         listOf("10:00", "12:00", "16:59").forEach { assertTrue(it, s.contains(at(it))) }
         listOf("07:00", "09:59", "17:00", "23:00").forEach { assertFalse(it, s.contains(at(it))) }
     }
 
     @Test
     fun untilMidnight() {
-        val s = BlockingSchedule.parse("18:00", "00:00")!!
+        val s = BlockingSchedule.parse("18:00-00:00")!!
         assertTrue(s.contains(at("23:59")))
         assertFalse(s.contains(at("00:00")))
     }
 
     @Test
-    fun readsTimesSavedByOlderVersions() {
-        assertEquals(BlockingSchedule(7 * 60, 21 * 60 + 5), BlockingSchedule.parse("7:00", "21:05"))
-        listOf(null, "", "24:00", "7", "12:60", "ab:cd").forEach { assertNull(BlockingSchedule.parse(it, "07:00")) }
+    fun rejectsAnythingElse() {
+        listOf("", "24:00-07:00", "7-8", "12:60-07:00", "ab:cd-07:00", "21:00", "7:00-21:00").forEach { assertNull(it, BlockingSchedule.parse(it)) }
     }
 
     @Test
     fun formatRoundTrips() {
-        listOf("00:00", "07:05", "23:59").forEach { assertEquals(it, BlockingSchedule.formatTime(at(it))) }
+        listOf("00:00-07:05", "21:00-07:00", "10:30-23:59").forEach { assertEquals(it, BlockingSchedule.parse(it)?.format()) }
     }
 
     @Test

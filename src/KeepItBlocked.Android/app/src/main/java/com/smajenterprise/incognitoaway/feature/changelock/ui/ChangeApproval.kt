@@ -5,7 +5,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -31,12 +30,12 @@ import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ChangeMethod
 import com.smajenterprise.incognitoaway.core.model.SetupFor
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
-import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 import com.smajenterprise.incognitoaway.core.ui.components.Links
 import com.smajenterprise.incognitoaway.core.ui.components.PasswordPromptSheet
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
+import com.smajenterprise.incognitoaway.core.ui.components.openDateSettings
 import com.smajenterprise.incognitoaway.feature.changelock.domain.DelayToken
 import com.smajenterprise.incognitoaway.feature.changelock.domain.DelayTokens
 import com.smajenterprise.incognitoaway.feature.changelock.domain.PartnerToken
@@ -78,12 +77,12 @@ fun ApproveChangeSheet(
     val fullMessage = if (warnOfEmail) PartnerAlerts.withEmailWarning(prefs, message) else message
     when {
         prefs.changeMethod.needsCode -> UnlockCodePrompt(title, fullMessage, confirmLabel, destructive, approved, onDismiss)
-        prefs.appPasswordExists() -> PasswordPromptSheet(
+        prefs.hasAppPassword -> PasswordPromptSheet(
             title = title,
             message = fullMessage,
             confirmLabel = confirmLabel,
             destructive = destructive,
-            onSubmit = { input -> Authentication.validatePassword(prefs.appPassword, input).also { ok -> if (ok) approved() } },
+            onCorrect = approved,
             onDismiss = onDismiss
         )
         else -> AppSheet(title, confirmLabel, onConfirm = approved, onDismiss = onDismiss, destructive = destructive) {
@@ -165,36 +164,36 @@ private fun UnlockCodePrompt(
         }
     }
     AppSheet(title, if (checking) "Checking…" else confirmLabel, ::submit, onDismiss, confirmEnabled = token.isNotBlank() && !checking, destructive = destructive) {
-                Text(message, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    when {
-                        partnerOnly -> "Paste a code from your $contact."
-                        partner.isNotEmpty() -> "Paste a code from your $contact, or one you created at least 3 days ago."
-                        else -> "Paste an unlock code you created at least 3 days ago."
-                    },
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                OutlinedTextField(
-                    value = token,
-                    onValueChange = { token = it; error = null },
-                    label = { Text("Unlock code") },
-                    enabled = !checking,
-                    maxLines = 3,
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    TextButton(onClick = { token = clipboardText(context) ?: token; error = null }, enabled = !checking) { Text("Paste") }
-                    if (!partnerOnly) TextButton(onClick = { creating = true }, enabled = !checking) { Text("Create a code") }
-                }
-                if (partner.isNotEmpty()) {
-                    Text("To request a code, enter your $contact's email on our website exactly as it's saved here: $partner", style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = {
-                        val opened = (context as? Activity)?.let { Links.open(it, AppConstants.REQUEST_UNLOCK_CODE_WEBSITE) } ?: false
-                        if (!opened) error = "No browser found. Visit ${AppConstants.REQUEST_UNLOCK_CODE_WEBSITE}"
-                    }) { Text("Request a code from your $contact") }
-                }
+        Text(message, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            when {
+                partnerOnly -> "Paste a code from your $contact."
+                partner.isNotEmpty() -> "Paste a code from your $contact, or one you created at least 3 days ago."
+                else -> "Paste an unlock code you created at least 3 days ago."
+            },
+            style = MaterialTheme.typography.bodyMedium
+        )
+        OutlinedTextField(
+            value = token,
+            onValueChange = { token = it; error = null },
+            label = { Text("Unlock code") },
+            enabled = !checking,
+            maxLines = 3,
+            isError = error != null,
+            supportingText = error?.let { { Text(it) } },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            TextButton(onClick = { token = clipboardText(context) ?: token; error = null }, enabled = !checking) { Text("Paste") }
+            if (!partnerOnly) TextButton(onClick = { creating = true }, enabled = !checking) { Text("Create a code") }
+        }
+        if (partner.isNotEmpty()) {
+            Text("To request a code, enter your $contact's email on our website exactly as it's saved here: $partner", style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = {
+                val opened = (context as? Activity)?.let { Links.open(it, AppConstants.REQUEST_UNLOCK_CODE_WEBSITE) } ?: false
+                if (!opened) error = "No browser found. Visit ${AppConstants.REQUEST_UNLOCK_CODE_WEBSITE}"
+            }) { Text("Request a code from your $contact") }
+        }
     }
 }
 
@@ -250,7 +249,7 @@ fun CreateTokenSheet(onDismiss: () -> Unit) {
             title = "Turn on automatic date and time",
             message = CLOCK_MESSAGE,
             confirmLabel = "Open settings",
-            onConfirm = { onDismiss(); runCatching { context.startActivity(Intent(Settings.ACTION_DATE_SETTINGS)) } },
+            onConfirm = { onDismiss(); openDateSettings(context) },
             onDismiss = onDismiss
         )
         return
@@ -258,26 +257,26 @@ fun CreateTokenSheet(onDismiss: () -> Unit) {
     val readyAt = createdAt + DelayToken.DELAY_MS
     // The token can't be shown again, so don't lose it to a stray tap or swipe.
     AppSheet("Your unlock code", "Done", onConfirm = onDismiss, onDismiss = onDismiss, dismissLabel = null, dismissible = false) {
-                Text(
-                    "Save this now, such as in a note. You won't see it again.\n\n" +
-                            "It works from ${dateTime(context, readyAt)} until ${dateTime(context, readyAt + DelayToken.VALID_MS)}, on this phone only.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                    SelectionContainer(Modifier.padding(Spacing.md)) {
-                        Text(token, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    TextButton(onClick = {
-                        clipboard(context)?.setPrimaryClip(ClipData.newPlainText("Unlock code", token))
-                        copied = true
-                    }) { Text(if (copied) "Copied" else "Copy") }
-                    TextButton(onClick = {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, token)
-                        context.startActivity(Intent.createChooser(send, "Save your code"))
-                    }) { Text("Share") }
-                }
+        Text(
+            "Save this now, such as in a note. You won't see it again.\n\n" +
+                    "It works from ${dateTime(context, readyAt)} until ${dateTime(context, readyAt + DelayToken.VALID_MS)}, on this phone only.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            SelectionContainer(Modifier.padding(Spacing.md)) {
+                Text(token, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            TextButton(onClick = {
+                clipboard(context)?.setPrimaryClip(ClipData.newPlainText("Unlock code", token))
+                copied = true
+            }) { Text(if (copied) "Copied" else "Copy") }
+            TextButton(onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, token)
+                context.startActivity(Intent.createChooser(send, "Save your code"))
+            }) { Text("Share") }
+        }
     }
 }
 

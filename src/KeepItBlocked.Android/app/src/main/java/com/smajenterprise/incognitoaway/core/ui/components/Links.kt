@@ -3,16 +3,16 @@ package com.smajenterprise.incognitoaway.core.ui.components
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import com.smajenterprise.incognitoaway.BuildConfig
 import com.smajenterprise.incognitoaway.core.AppConstants
 
 /** Outbound links shared by Settings, Help and About. Each returns false if no app can handle it. */
 object Links {
-    fun open(activity: Activity, url: String): Boolean = launch(activity, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    fun open(activity: Activity, url: String): Boolean = launch(activity, Intent(Intent.ACTION_VIEW, url.toUri()))
 
     fun emailDeveloper(activity: Activity, subject: String = AppConstants.APP_NAME, body: String? = null): Boolean {
-        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
+        val intent = Intent(Intent.ACTION_SENDTO, "mailto:".toUri()).apply {
             putExtra(Intent.EXTRA_EMAIL, arrayOf(AppConstants.DEV_EMAIL))
             putExtra(Intent.EXTRA_SUBJECT, subject)
             if (body != null) putExtra(Intent.EXTRA_TEXT, body)
@@ -21,7 +21,7 @@ object Links {
     }
 
     fun rateApp(activity: Activity): Boolean {
-        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${activity.packageName}"))
+        val market = Intent(Intent.ACTION_VIEW, "market://details?id=${activity.packageName}".toUri())
         return launch(activity, market) || open(activity, AppConstants.APP_PLAYSTORE_URL)
     }
 

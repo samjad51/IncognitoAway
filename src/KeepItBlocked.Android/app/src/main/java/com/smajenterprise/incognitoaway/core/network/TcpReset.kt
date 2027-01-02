@@ -26,7 +26,7 @@ object TcpReset {
         reply.put(9, TCP.toByte())
         reply.putInt(12, request.getInt(16)) // from the address it was sent to
         reply.putInt(16, request.getInt(12))
-        reply.putShort(10, checksum(reply, 0, IP_HEADER, 0))
+        reply.putShort(10, checksum(reply, 0, IP_HEADER))
 
         reply.putShort(IP_HEADER, request.getShort(tcp + 2))
         reply.putShort(IP_HEADER + 2, request.getShort(tcp))
@@ -37,11 +37,5 @@ object TcpReset {
         val pseudoHeader = (12 until 20 step 2).sumOf { reply.getShort(it).toInt() and 0xFFFF } + TCP + TCP_HEADER
         reply.putShort(IP_HEADER + 16, checksum(reply, IP_HEADER, TCP_HEADER, pseudoHeader))
         return reply.array()
-    }
-
-    private fun checksum(bytes: ByteBuffer, start: Int, length: Int, initial: Int): Short {
-        var sum = (start until start + length step 2).sumOf { bytes.getShort(it).toInt() and 0xFFFF } + initial
-        while (sum shr 16 != 0) sum = (sum and 0xFFFF) + (sum shr 16)
-        return sum.inv().toShort()
     }
 }

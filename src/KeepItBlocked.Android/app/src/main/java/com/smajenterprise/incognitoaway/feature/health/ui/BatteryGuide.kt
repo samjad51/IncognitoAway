@@ -12,6 +12,7 @@ import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.GuideStep
 import com.smajenterprise.incognitoaway.core.ui.components.openAppInfo
+import com.smajenterprise.incognitoaway.core.util.DeviceState
 
 /** Settings.ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL, which isn't in the SDK. Opens one app's battery page. */
 private const val ACTION_APP_BATTERY_USAGE = "android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL"
@@ -48,7 +49,7 @@ fun BatterySheet(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
             GuideStep(4, "Choose Don't optimise, then tap Done.")
             GuideStep(5, "Come back to this app.")
         }
-        if (Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
+        if (DeviceState.isSamsung) {
             Text(
                 "On Samsung phones, also check that ${AppConstants.APP_NAME} isn't under Sleeping apps or Deep sleeping apps, in Settings › Battery › Background usage limits.",
                 style = MaterialTheme.typography.bodySmall,

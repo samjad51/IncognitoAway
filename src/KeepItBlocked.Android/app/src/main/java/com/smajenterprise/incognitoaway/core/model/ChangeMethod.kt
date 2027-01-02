@@ -18,8 +18,4 @@ enum class ChangeMethod {
 
     /** An unlock code is needed, and the app password doesn't work instead. */
     val needsCode: Boolean get() = this != PASSWORD
-
-    companion object {
-        fun fromName(name: String?): ChangeMethod = entries.firstOrNull { it.name == name } ?: PASSWORD
-    }
 }

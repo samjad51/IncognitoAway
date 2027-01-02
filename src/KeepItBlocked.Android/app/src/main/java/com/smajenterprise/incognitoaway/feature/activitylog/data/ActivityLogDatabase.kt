@@ -3,304 +3,110 @@ package com.smajenterprise.incognitoaway.feature.activitylog.data
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
-import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.content.contentValuesOf
+import androidx.core.database.sqlite.transaction
 import com.smajenterprise.incognitoaway.feature.activitylog.domain.EventLog
-import com.smajenterprise.incognitoaway.feature.activitylog.domain.LogFactory
-import java.sql.Timestamp
 
-/**
- * Created by samja on 20-Aug-17.
- */
-class ActivityLogDatabase(context: Context?, name: String = DATABASE_NAME) : SQLiteOpenHelper(context, name, null, 2) {
-    private val hp: HashMap<*, *>? = null
-
+/** The activity recorded on this phone, and what the website still has to be told about it. */
+class ActivityLogDatabase(context: Context, name: String = "activity.db") : SQLiteOpenHelper(context, name, null, 1) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
-            "CREATE TABLE " + LOG_TABLE_NAME +
-                    "(" +
-                    LOG_COLUMN_ID + " INTEGER PRIMARY KEY," +
-                    LOG_COLUMN_TITLE + " TEXT," +
-                    LOG_COLUMN_BODY + " TEXT," +
-                    LOG_COLUMN_EXTRAS + " TEXT," +
-                    LOG_COLUMN_TYPE + " TEXT," +
-                    LOG_COLUMN_LOG_TIME + " DATETIME" +
-                    ")"
+            """
+            CREATE TABLE $LOGS (
+                $ID INTEGER PRIMARY KEY,
+                $TYPE TEXT NOT NULL,
+                $TITLE TEXT NOT NULL,
+                $BODY TEXT NOT NULL,
+                $RECORDED_AT INTEGER NOT NULL,
+                $WAS_BLOCKED INTEGER NOT NULL,
+                $WEB_ID TEXT,
+                $UPLOADED INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
         )
-        addWebColumns(db)
+        db.execSQL("CREATE TABLE $WEB_DELETIONS ($WEB_ID TEXT PRIMARY KEY)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) addWebColumns(db)
-    }
-
-    private fun addWebColumns(db: SQLiteDatabase) {
-        db.execSQL("ALTER TABLE $LOG_TABLE_NAME ADD COLUMN $LOG_COLUMN_WEB_ID TEXT")
-        db.execSQL("ALTER TABLE $LOG_TABLE_NAME ADD COLUMN $LOG_COLUMN_UPLOADED INTEGER NOT NULL DEFAULT 0")
-        db.execSQL("CREATE TABLE $WEB_DELETION_TABLE_NAME ($LOG_COLUMN_WEB_ID TEXT PRIMARY KEY)")
-    }
-
-    fun insertLog(
-        title: String?,
-        body: String?,
-        extras: String?,
-        type: String?,
-        datetime: String?
-    ): Boolean {
-        val db = this.getWritableDatabase()
-        val contentValues = ContentValues()
-        contentValues.put(LOG_COLUMN_TITLE, title)
-        contentValues.put(LOG_COLUMN_BODY, body)
-        contentValues.put(LOG_COLUMN_EXTRAS, extras)
-        contentValues.put(LOG_COLUMN_TYPE, type)
-        contentValues.put(LOG_COLUMN_LOG_TIME, datetime)
-        db.insert(LOG_TABLE_NAME, null, contentValues)
-        return true
-    }
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     /** @param webId identifies the log on the website, or null if it isn't to be uploaded. */
-    fun insertLog(log: EventLog?, webId: String? = null): Boolean {
-        if (log == null) {
-            return false
-        }
-
-        val db = this.getWritableDatabase()
-        val contentValues = ContentValues()
-        contentValues.put(LOG_COLUMN_TITLE, log.title)
-        contentValues.put(LOG_COLUMN_BODY, log.body)
-        contentValues.put(LOG_COLUMN_EXTRAS, log.extras)
-        contentValues.put(LOG_COLUMN_TYPE, log.type)
-        contentValues.put(LOG_COLUMN_LOG_TIME, log.timeStamp.toString())
-        contentValues.put(LOG_COLUMN_WEB_ID, webId)
-        db.insert(LOG_TABLE_NAME, null, contentValues)
-        return true
-    }
-
-    fun insertCollectionOfLogs(logs: MutableCollection<EventLog?>): Boolean {
-        for (log in logs) {
-            insertLog(log)
-        }
-        return true
-    }
-
-    fun findByID(id: Int): Cursor {
-        val db = this.getReadableDatabase()
-        val res = db.rawQuery(
-            "SELECT * " +
-                    "FROM " + LOG_TABLE_NAME +
-                    "WHERE " + LOG_COLUMN_ID + "=" + id,
-            null
-        )
-        return res
-    }
-
-    fun numberOfRows(): Int {
-        val db = this.getReadableDatabase()
-        val numRows = DatabaseUtils.queryNumEntries(db, LOG_TABLE_NAME).toInt()
-        return numRows
-    }
-
-    fun updateLog(
-        id: Int,
-        title: String?,
-        body: String?,
-        extras: String?,
-        type: String?,
-        datetime: String?
-    ): Boolean {
-        val db = this.getWritableDatabase()
-        val contentValues = ContentValues()
-        contentValues.put(LOG_COLUMN_TITLE, title)
-        contentValues.put(LOG_COLUMN_BODY, body)
-        contentValues.put(LOG_COLUMN_EXTRAS, extras)
-        contentValues.put(LOG_COLUMN_TYPE, type)
-        contentValues.put(LOG_COLUMN_LOG_TIME, datetime)
-
-        val idAsString = "" + id
-        val collectionIds: Array<String> = arrayOf(idAsString)
-
-        db.update(
-            LOG_TABLE_NAME,
-            contentValues, "id = ? ", collectionIds
-        )
-        return true
-    }
-
-    fun destroyLog(id: Int): Int {
-        val db = this.getWritableDatabase()
-        val idArgs = arrayOf("" + id)
-        db.beginTransaction()
-        try {
-            db.execSQL(
-                "INSERT OR IGNORE INTO $WEB_DELETION_TABLE_NAME " +
-                        "SELECT $LOG_COLUMN_WEB_ID FROM $LOG_TABLE_NAME WHERE $LOG_COLUMN_ID = ? AND $LOG_COLUMN_WEB_ID IS NOT NULL",
-                idArgs
+    fun insert(log: EventLog, webId: String? = null) {
+        writableDatabase.insertOrThrow(
+            LOGS, null, contentValuesOf(
+                TYPE to log.type.id,
+                TITLE to log.title,
+                BODY to log.body,
+                RECORDED_AT to log.recordedAt,
+                WAS_BLOCKED to log.wasBlocked,
+                WEB_ID to webId
             )
-            val deleted = db.delete(LOG_TABLE_NAME, "$LOG_COLUMN_ID = ?", idArgs)
-            db.setTransactionSuccessful()
-            return deleted
-        } finally {
-            db.endTransaction()
+        )
+    }
+
+    /** Newest first. [type] is null for every type. */
+    fun logs(type: EventLog.Type? = null): List<EventLog> =
+        readableDatabase.query(LOGS, null, type?.let { "$TYPE = ?" }, type?.let { arrayOf(it.id) }, null, null, "$RECORDED_AT DESC, $ID DESC")
+            .use { cursor -> cursor.map { it.toLog() } }
+
+    fun delete(logs: Collection<EventLog>) = writableDatabase.transaction {
+        logs.forEach { log ->
+            execSQL("INSERT OR IGNORE INTO $WEB_DELETIONS SELECT $WEB_ID FROM $LOGS WHERE $ID = ? AND $WEB_ID IS NOT NULL", arrayOf(log.id))
+            delete(LOGS, "$ID = ?", arrayOf(log.id.toString()))
         }
     }
 
     /** Logs to upload, by their web ID. */
-    fun logsToUpload(limit: Int): Map<String, EventLog> {
-        val logs = LinkedHashMap<String, EventLog>()
-        readableDatabase.rawQuery(
-            "SELECT * FROM $LOG_TABLE_NAME WHERE $LOG_COLUMN_WEB_ID IS NOT NULL AND $LOG_COLUMN_UPLOADED = 0 ORDER BY $LOG_COLUMN_ID LIMIT $limit", null
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                createLogFromCursor(cursor)?.let { logs[cursor.getString(cursor.getColumnIndexOrThrow(LOG_COLUMN_WEB_ID))] = it }
-            }
-        }
-        return logs
-    }
+    fun logsToUpload(limit: Int): Map<String, EventLog> =
+        readableDatabase.query(LOGS, null, "$WEB_ID IS NOT NULL AND $UPLOADED = 0", null, null, null, ID, limit.toString())
+            .use { cursor -> cursor.map { it.getString(it.getColumnIndexOrThrow(WEB_ID)) to it.toLog() } }
+            .toMap()
 
     /** Web IDs of deleted logs that the website may still have. */
     fun webDeletions(limit: Int): List<String> =
-        readableDatabase.rawQuery("SELECT $LOG_COLUMN_WEB_ID FROM $WEB_DELETION_TABLE_NAME LIMIT $limit", null).use { cursor ->
-            generateSequence { if (cursor.moveToNext()) cursor.getString(0) else null }.toList()
-        }
+        readableDatabase.query(WEB_DELETIONS, arrayOf(WEB_ID), null, null, null, null, null, limit.toString())
+            .use { cursor -> cursor.map { it.getString(0) } }
 
     /** Records that the website has saved [uploadedIds] and deleted [deletedIds]. */
-    fun markSynced(uploadedIds: Collection<String>, deletedIds: Collection<String>) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            uploadedIds.forEach { db.execSQL("UPDATE $LOG_TABLE_NAME SET $LOG_COLUMN_UPLOADED = 1 WHERE $LOG_COLUMN_WEB_ID = ?", arrayOf(it)) }
-            deletedIds.forEach { db.delete(WEB_DELETION_TABLE_NAME, "$LOG_COLUMN_WEB_ID = ?", arrayOf(it)) }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
+    fun markSynced(uploadedIds: Collection<String>, deletedIds: Collection<String>) = writableDatabase.transaction {
+        uploadedIds.forEach { update(LOGS, contentValuesOf(UPLOADED to true), "$WEB_ID = ?", arrayOf(it)) }
+        deletedIds.forEach { delete(WEB_DELETIONS, "$WEB_ID = ?", arrayOf(it)) }
     }
 
     /** Uploads logs again that were recorded since [since], because the website has lost them. */
-    fun uploadAgain(since: Timestamp) {
-        writableDatabase.execSQL(
-            "UPDATE $LOG_TABLE_NAME SET $LOG_COLUMN_UPLOADED = 0 WHERE $LOG_COLUMN_WEB_ID IS NOT NULL AND $LOG_COLUMN_LOG_TIME >= ?",
-            arrayOf(since.toString())
-        )
+    fun uploadAgain(since: Long) {
+        writableDatabase.update(LOGS, contentValuesOf(UPLOADED to false), "$WEB_ID IS NOT NULL AND $RECORDED_AT >= ?", arrayOf(since.toString()))
     }
 
     /** Stops existing logs from being uploaded. */
-    fun forgetWebIds() {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.execSQL("UPDATE $LOG_TABLE_NAME SET $LOG_COLUMN_WEB_ID = NULL, $LOG_COLUMN_UPLOADED = 0")
-            db.delete(WEB_DELETION_TABLE_NAME, null, null)
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
+    fun forgetWebIds() = writableDatabase.transaction {
+        update(LOGS, ContentValues().apply { putNull(WEB_ID); put(UPLOADED, false) }, null, null)
+        delete(WEB_DELETIONS, null, null)
     }
 
-    fun destroyLogs(logs: MutableList<EventLog>): Boolean {
-        for (l in logs) {
-            destroyLog(l.id)
-        }
+    private fun Cursor.toLog() = EventLog(
+        type = EventLog.Type.fromId(getString(getColumnIndexOrThrow(TYPE))),
+        title = getString(getColumnIndexOrThrow(TITLE)),
+        body = getString(getColumnIndexOrThrow(BODY)),
+        recordedAt = getLong(getColumnIndexOrThrow(RECORDED_AT)),
+        wasBlocked = getInt(getColumnIndexOrThrow(WAS_BLOCKED)) != 0,
+        id = getLong(getColumnIndexOrThrow(ID))
+    )
 
-        return true
-    }
+    private fun <T> Cursor.map(read: (Cursor) -> T): List<T> = buildList { while (moveToNext()) add(read(this@map)) }
 
-    val allLogs: MutableList<EventLog>
-        get() {
-            val allLogs: MutableList<EventLog> =
-                ArrayList<EventLog>()
-
-            val db = this.getReadableDatabase()
-            val res = db.rawQuery(
-                "SELECT * " +
-                        "FROM " + LOG_TABLE_NAME + " " +
-                        "ORDER BY " + LOG_COLUMN_LOG_TIME + " DESC",
-                null
-            )
-            res.moveToFirst()
-
-            while (!res.isAfterLast()) {
-                val log = createLogFromCursor(res)
-                log?.let { allLogs.add(it) }
-                res.moveToNext()
-            }
-            return allLogs
-        }
-
-    fun getAllLogs(whereTypeIs: String?): MutableList<EventLog> {
-        val allLogs: MutableList<EventLog> = ArrayList<EventLog>()
-
-        val db = this.getReadableDatabase()
-        val res = db.rawQuery(
-            "SELECT * " +
-                    "FROM " + LOG_TABLE_NAME + " " +
-                    "WHERE " + LOG_COLUMN_TYPE + "=" + "\"" + whereTypeIs + "\"" +
-                    "ORDER BY " + LOG_COLUMN_LOG_TIME + " DESC",
-            null
-        )
-        res.moveToFirst()
-
-        while (!res.isAfterLast()) {
-            val log = createLogFromCursor(res)
-            log?.let { allLogs.add(it) }
-            res.moveToNext()
-        }
-        return allLogs
-    }
-
-    fun getAllLogs(types: Array<String>): MutableList<EventLog> {
-        val allLogs: MutableList<EventLog> = ArrayList<EventLog>()
-
-        var typesCSV = ""
-        for (s in types) {
-            typesCSV += "," + "\"" + s + "\""
-        }
-        typesCSV = typesCSV.replaceFirst(",".toRegex(), "") //remove the first comma
-
-        val db = this.getReadableDatabase()
-        val res = db.rawQuery(
-            "SELECT * " +
-                    "FROM " + LOG_TABLE_NAME + " " +
-                    "WHERE " + LOG_COLUMN_TYPE + " IN (" + typesCSV + ")" +
-                    "ORDER BY " + LOG_COLUMN_LOG_TIME + " DESC",
-            null
-        )
-        res.moveToFirst()
-
-        while (!res.isAfterLast()) {
-            val log = createLogFromCursor(res)
-
-            log?.let { allLogs.add(it) }
-            res.moveToNext()
-        }
-        return allLogs
-    }
-
-    private fun createLogFromCursor(res: Cursor): EventLog? {
-        val log = LogFactory.createLog(
-            res.getString(res.getColumnIndex(LOG_COLUMN_TITLE)),
-            res.getString(res.getColumnIndex(LOG_COLUMN_BODY)),
-            res.getString(res.getColumnIndex(LOG_COLUMN_EXTRAS)),
-            res.getString(res.getColumnIndex(LOG_COLUMN_TYPE)),
-            res.getString(res.getColumnIndex(LOG_COLUMN_LOG_TIME))
-        )
-        log?.id = res.getInt(res.getColumnIndex(LOG_COLUMN_ID))
-        return log
-    }
-
-    companion object {
-        const val DATABASE_NAME: String = "IncognitoAwayDB.db"
-        const val LOG_TABLE_NAME: String = "EventLog"
-        const val LOG_COLUMN_ID: String = "ID"
-        const val LOG_COLUMN_TITLE: String = "TITLE"
-        const val LOG_COLUMN_BODY: String = "BODY"
-        const val LOG_COLUMN_TYPE: String = "TYPE"
-        const val LOG_COLUMN_EXTRAS: String = "EXTRAS"
-        const val LOG_COLUMN_LOG_TIME: String = "LOG_TIME"
+    private companion object {
+        const val LOGS = "logs"
+        const val ID = "id"
+        const val TYPE = "type"
+        const val TITLE = "title"
+        const val BODY = "body"
+        const val RECORDED_AT = "recorded_at"
+        const val WAS_BLOCKED = "was_blocked"
         /** Null for logs that aren't uploaded. */
-        private const val LOG_COLUMN_WEB_ID = "WEB_ID"
-        private const val LOG_COLUMN_UPLOADED = "UPLOADED"
-        private const val WEB_DELETION_TABLE_NAME = "WebDeletion"
+        const val WEB_ID = "web_id"
+        const val UPLOADED = "uploaded"
+        const val WEB_DELETIONS = "web_deletions"
     }
 }

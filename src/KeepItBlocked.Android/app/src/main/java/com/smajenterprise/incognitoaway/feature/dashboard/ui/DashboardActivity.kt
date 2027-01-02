@@ -14,15 +14,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BatteryAlert
@@ -70,11 +67,11 @@ import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
 import com.smajenterprise.incognitoaway.core.model.DnsProvider
 import com.smajenterprise.incognitoaway.core.model.ProtectionLevel
 import com.smajenterprise.incognitoaway.core.model.SetupFor
-import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.GroupDivider
 import com.smajenterprise.incognitoaway.core.ui.components.HeroButton
 import com.smajenterprise.incognitoaway.core.ui.components.InfoBanner
+import com.smajenterprise.incognitoaway.core.ui.components.ScreenColumn
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
@@ -84,17 +81,16 @@ import com.smajenterprise.incognitoaway.core.ui.components.StatusMark
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.colors
 import com.smajenterprise.incognitoaway.core.ui.components.label
-import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
 import com.smajenterprise.incognitoaway.core.ui.components.openAppNotificationSettings
-import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
 import com.smajenterprise.incognitoaway.core.ui.components.timeLabel
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
+import com.smajenterprise.incognitoaway.core.util.DeviceState
 import com.smajenterprise.incognitoaway.feature.activitylog.ui.LogViewActivity
 import com.smajenterprise.incognitoaway.feature.activityweb.service.ActivitySyncWorker
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlockingStatus
 import com.smajenterprise.incognitoaway.feature.appblocking.service.AppBlockService
-import com.smajenterprise.incognitoaway.feature.appblocking.ui.AccessibilityAccessSheet
+import com.smajenterprise.incognitoaway.feature.appblocking.ui.AccessibilityAccessPrompt
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockList
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.Blocks
 import com.smajenterprise.incognitoaway.feature.dashboard.domain.HomeStage
@@ -110,7 +106,7 @@ import com.smajenterprise.incognitoaway.feature.partneralerts.service.PartnerSyn
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.protection.ui.StrictFeature
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoCoverage
-import com.smajenterprise.incognitoaway.feature.tabblocking.ui.NotificationAccessSheet
+import com.smajenterprise.incognitoaway.feature.tabblocking.ui.NotificationAccessPrompt
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.TabBlockingActivity
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.openBrowserNotificationSettings
 import com.smajenterprise.incognitoaway.feature.uninstallprotection.domain.UninstallProtection
@@ -125,7 +121,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class DashboardActivity : ScreenActivity() {
-    private lateinit var prefConfig: AppPreferences
 
     /** Something the user should do, with a one-tap fix. Neutral ones are only suggestions. */
     private data class Issue(
@@ -165,9 +160,9 @@ class DashboardActivity : ScreenActivity() {
 
     private var state by mutableStateOf(HomeState())
     private var filterWatcher: Job? = null
-    private var showNotificationDialog by mutableStateOf(false)
+    private val notificationAccess = NotificationAccessPrompt(this)
     private var showBatteryGuide by mutableStateOf(false)
-    private var showAccessibilityDialog by mutableStateOf(false)
+    private val accessibilityAccess = AccessibilityAccessPrompt(this)
     private val webFilter = WebFilterSwitch(this) { refresh() }
 
     private val alertPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -180,13 +175,12 @@ class DashboardActivity : ScreenActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefConfig = AppPreferences(applicationContext)
         HealthCheckWorker.schedule(this)
         PartnerSyncWorker.schedule(this)
         ActivitySyncWorker.schedule(this)
 
         setContent {
-            IncognitoAwayTheme {
+            KeepItBlockedTheme {
                 AppScaffold(
                     activity = this,
                     title = AppConstants.APP_NAME,
@@ -195,25 +189,14 @@ class DashboardActivity : ScreenActivity() {
                 ) {
                     HomeScreen()
                 }
-                if (showNotificationDialog) {
-                    NotificationAccessSheet(
-                        onContinue = { showNotificationDialog = false; openNotificationAccessSettings(this) },
-                        onDismiss = { showNotificationDialog = false },
-                        coverage = IncognitoCoverage.from(applicationContext)
-                    )
-                }
+                notificationAccess.Dialog()
                 if (showBatteryGuide) {
                     BatterySheet(
                         onOpenSettings = { showBatteryGuide = false; openBatterySettings(this) },
                         onDismiss = { showBatteryGuide = false }
                     )
                 }
-                if (showAccessibilityDialog) {
-                    AccessibilityAccessSheet(
-                        onAgree = { showAccessibilityDialog = false; openAccessibilitySettings(this) },
-                        onDismiss = { showAccessibilityDialog = false }
-                    )
-                }
+                accessibilityAccess.Dialog()
                 webFilter.Dialogs()
             }
         }
@@ -241,29 +224,28 @@ class DashboardActivity : ScreenActivity() {
     }
 
     private fun refresh() {
-        prefConfig = AppPreferences(applicationContext)
-        val level = prefConfig.protectionLevel
+        val level = prefs.protectionLevel
         val deviceOwner = DeviceOwnerManager(applicationContext)
         val strictStatus = if (deviceOwner.isDeviceOwner()) deviceOwner.getStrictStatus() else null
         val coverage = IncognitoCoverage.from(applicationContext)
 
-        val filterStatus = ContentFilterVpnService.status(prefConfig)
-        val appBlockingStatus = AppBlocking.status(applicationContext, prefConfig)
+        val filterStatus = ContentFilterVpnService.status(prefs)
+        val appBlockingStatus = AppBlocking.status(applicationContext, prefs)
 
         val strict = strictStatus != null || level == ProtectionLevel.STRICT
-        val someoneElse = prefConfig.setupFor == SetupFor.SOMEONE_ELSE
+        val someoneElse = prefs.setupFor == SetupFor.SOMEONE_ELSE
         val steps = SetupSteps(
             webFilter = strict || filterStatus != WebFilterStatus.OFF,
             incognito = coverage.tabBlockingWorking,
-            lock = strict || prefConfig.changeMethod.needsCode || prefConfig.appPasswordExists()
+            lock = strict || prefs.changeMethod.needsCode || prefs.hasAppPassword
         )
-        if (steps.complete) prefConfig.setupFinished = true
+        if (steps.complete) prefs.setupFinished = true
 
         val found = ProtectionHealth.check(applicationContext, coverage)
         HealthAlerts.seen(applicationContext, found)
         // During setup, notification access is one of the steps.
         val problems = found
-            .filter { strict || prefConfig.setupFinished || it.kind != ProtectionProblem.Kind.NOTIFICATION_ACCESS }
+            .filter { strict || prefs.setupFinished || it.kind != ProtectionProblem.Kind.NOTIFICATION_ACCESS }
             .sortedBy { it.tone != Tone.CRITICAL }
             .map(::toIssue)
         val issues = mutableListOf<Issue>()
@@ -274,14 +256,14 @@ class DashboardActivity : ScreenActivity() {
                 "Make sure protection can't be turned off on impulse, or by someone else. Choose a password, a 3-day delay or codes from someone you trust.",
                 Tone.NEUTRAL, "Set up", ::openLockSetup
             )
-        } else if (someoneElse && prefConfig.changeMethod.needsCode && !prefConfig.appPasswordExists()) {
+        } else if (someoneElse && prefs.changeMethod.needsCode && !prefs.hasAppPassword) {
             issues += Issue(
                 Icons.Default.Key, "Set an app password",
                 "Recommended. Stops them opening this app and seeing its settings.",
                 Tone.NEUTRAL, "Set password", { startActivity(LockActivity.setPasswordIntent(this)) }
             )
         }
-        if (prefConfig.isDevicePowerSavingApp(this)) {
+        if (DeviceState.isBatteryOptimised(this)) {
             issues += Issue(
                 Icons.Default.BatteryAlert, "Turn off battery optimisation",
                 "Android may stop protection in the background to save battery. Change one setting to prevent that.",
@@ -292,17 +274,18 @@ class DashboardActivity : ScreenActivity() {
             issues += Issue(
                 Icons.Default.Block, "Test tab blocking",
                 "Check that incognito tabs are really closed in $names. It takes a few seconds.",
-                Tone.NEUTRAL, if (prefConfig.incognitoTestBrowser != null) "Finish test" else "Test"
-            , { startActivity(Intent(this, TabBlockingActivity::class.java).putExtra(TabBlockingActivity.EXTRA_START_TEST, true)) })
+                Tone.NEUTRAL, if (prefs.incognitoTestBrowser.isNotEmpty()) "Finish test" else "Test",
+                { startActivity(Intent(this, TabBlockingActivity::class.java).putExtra(TabBlockingActivity.EXTRA_START_TEST, true)) }
+            )
         }
-        if (strictStatus == null && filterStatus == WebFilterStatus.ON && ContentFilterVpnService.alwaysOn(prefConfig) == AlwaysOnVpn.OFF) {
+        if (strictStatus == null && filterStatus == WebFilterStatus.ON && ContentFilterVpnService.alwaysOn(prefs) == AlwaysOnVpn.OFF) {
             issues += Issue(
                 Icons.Default.RestartAlt, "Keep the web filter on after a restart",
                 "Right now it stops when the phone restarts. Update one Android setting to fix it permanently.",
                 Tone.NEUTRAL, "Show me how", webFilter::explainAlwaysOn
             )
         }
-        if (prefConfig.protectionAlertsEnabled && !HealthAlerts.canBeShown(this)) {
+        if (prefs.protectionAlertsEnabled && !HealthAlerts.canBeShown(this)) {
             issues += Issue(
                 Icons.Default.NotificationsNone, "Know if protection stops",
                 "Turn on push notifications, including \"Protection status\", and we'll tell you if something stops working.",
@@ -330,17 +313,17 @@ class DashboardActivity : ScreenActivity() {
         }
         val webFilter = when {
             strictStatus?.privateDnsSet == true -> FeatureState(
-                "Blocked and locked (${prefConfig.dnsFilterProvider.let { if (it == DnsProvider.CUSTOM) prefConfig.dnsFilterHost else it.title }})", Tone.GOOD
+                "Blocked and locked (${prefs.dnsFilterProvider.let { if (it == DnsProvider.CUSTOM) prefs.dnsFilterHost else it.title }})", Tone.GOOD
             )
             strictStatus != null -> FeatureState("Not blocked. Open Protection level to fix it.", Tone.CRITICAL)
             filterStatus.stopped -> FeatureState("Not blocked. The web filter has stopped.", Tone.CRITICAL)
-            filterStatus == WebFilterStatus.ON -> FeatureState("In every app and browser" + if (prefConfig.forceSafeSearch) " · SafeSearch on" else "", Tone.GOOD)
+            filterStatus == WebFilterStatus.ON -> FeatureState("In every app and browser" + if (prefs.forceSafeSearch) " · SafeSearch on" else "", Tone.GOOD)
             else -> FeatureState("Not blocked. The web filter is off.", Tone.WARNING)
         }
-        val uninstallProtected = UninstallProtection.status(this, prefConfig) == UninstallProtectionStatus.ON
+        val uninstallProtected = UninstallProtection.status(this, prefs) == UninstallProtectionStatus.ON
 
         state = HomeState(
-            stage = HomeStage.of(problems.isNotEmpty(), strict, prefConfig.setupFinished, steps, someoneElse, uninstallProtected),
+            stage = HomeStage.of(problems.isNotEmpty(), strict, prefs.setupFinished, steps, someoneElse, uninstallProtected),
             steps = steps,
             level = level,
             problems = problems,
@@ -353,8 +336,8 @@ class DashboardActivity : ScreenActivity() {
                 media = strictStatus == null && filterStatus == WebFilterStatus.ON
             )),
             lockTitle = when {
-                prefConfig.changeMethod.needsCode -> prefConfig.changeMethod.title(prefConfig.setupFor)
-                prefConfig.appPasswordExists() -> "App password"
+                prefs.changeMethod.needsCode -> prefs.changeMethod.title(prefs.setupFor)
+                prefs.hasAppPassword -> "App password"
                 else -> "Nothing"
             },
             lock = when {
@@ -363,7 +346,7 @@ class DashboardActivity : ScreenActivity() {
                 UninstallProtection.isSupported(this) -> FeatureState("The app can still be uninstalled", Tone.GOOD)
                 else -> FeatureState("Needed to turn off or unblock anything", Tone.GOOD)
             },
-            activity = prefConfig.activityLoggingMode.let { FeatureState(it.summary, if (it == ActivityLoggingMode.OFF) Tone.NEUTRAL else Tone.GOOD) },
+            activity = prefs.activityLoggingMode.let { FeatureState(it.summary, if (it == ActivityLoggingMode.OFF) Tone.NEUTRAL else Tone.GOOD) },
             tabBlockingHours = coverage.schedule?.label(this),
             tabBlockingUntested = coverage.unconfirmedNames != null,
             chromeIncognitoAllowed = coverage.chromeAllowed
@@ -371,7 +354,7 @@ class DashboardActivity : ScreenActivity() {
     }
 
     private fun blockListState(working: Blocks): FeatureState {
-        val items = BlockList.items(prefConfig)
+        val items = BlockList.items(prefs)
         val gaps = items.count { (it.blocks - working).any }
         val count = "${items.size} ${if (items.size == 1) "item" else "items"}"
         return when {
@@ -384,20 +367,20 @@ class DashboardActivity : ScreenActivity() {
     private fun openLockSetup() = startActivity(LockActivity.chooseMethodIntent(this))
 
     private fun blockIncognito() {
-        prefConfig.setMonitoringEnabled(true)
-        if (prefConfig.checkAppHasNotificationAccess(applicationContext)) showMessage("Tab blocking is on") else showNotificationDialog = true
+        prefs.tabBlockingEnabled = true
+        if (DeviceState.hasNotificationAccess(this)) showMessage("Tab blocking is on") else notificationAccess.show()
         refresh()
     }
 
     private fun toIssue(problem: ProtectionProblem): Issue {
         val (icon, actionLabel, action) = when (problem.kind) {
             ProtectionProblem.Kind.NOTIFICATION_ACCESS ->
-                Triple(Icons.Default.NotificationsActive, "Allow access") { showNotificationDialog = true }
+                Triple(Icons.Default.NotificationsActive, "Allow access") { notificationAccess.show() }
             ProtectionProblem.Kind.BROWSER_SILENCED ->
                 Triple(Icons.Default.NotificationsActive, "Fix now") { openBrowserNotificationSettings(this, problem.packageName!!) }
             ProtectionProblem.Kind.WEB_FILTER_STOPPED -> Triple(Icons.Default.Shield, "Turn back on", webFilter::turnOn)
             ProtectionProblem.Kind.APP_BLOCKING_STOPPED ->
-                Triple(Icons.Default.Apps, "Turn back on") { showAccessibilityDialog = true }
+                Triple(Icons.Default.Apps, "Turn back on") { accessibilityAccess.show() }
             ProtectionProblem.Kind.STRICT_INCOMPLETE ->
                 Triple(Icons.Default.Warning, "Fix now") { StrictFeature.openProtectionLevel(this) }
             ProtectionProblem.Kind.UNINSTALL_PROTECTION_STOPPED ->
@@ -409,7 +392,7 @@ class DashboardActivity : ScreenActivity() {
 
     /** Re-applies Strict policies in the background if anything has gone missing. */
     private fun repairStrictPoliciesIfNeeded() {
-        if (prefConfig.protectionLevel != ProtectionLevel.STRICT) return
+        if (prefs.protectionLevel != ProtectionLevel.STRICT) return
         val manager = DeviceOwnerManager(applicationContext)
         if (!manager.isDeviceOwner()) return
         Thread {
@@ -424,13 +407,7 @@ class DashboardActivity : ScreenActivity() {
     @Composable
     private fun HomeScreen() {
         val s = state
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Spacing.screen),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
+        ScreenColumn {
             Hero(s)
 
             if (s.problems.size > 1) {
@@ -579,7 +556,7 @@ class DashboardActivity : ScreenActivity() {
             GroupDivider(inset = 64.dp)
             SetupStep(3, "Lock it", "Choose a password, a 3-day delay or a partner, so it can't be turned off on impulse.", steps.lock, next, "Choose", ::openLockSetup)
         }
-        TextButton(onClick = { prefConfig.setupFinished = true; refresh() }, modifier = Modifier.fillMaxWidth()) { Text("Do this later") }
+        TextButton(onClick = { prefs.setupFinished = true; refresh() }, modifier = Modifier.fillMaxWidth()) { Text("Do this later") }
     }
 
     @Composable

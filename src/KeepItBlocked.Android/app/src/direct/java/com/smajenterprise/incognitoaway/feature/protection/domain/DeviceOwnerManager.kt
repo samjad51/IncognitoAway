@@ -8,8 +8,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
 import androidx.annotation.WorkerThread
-import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.logging.AppLog
+import com.smajenterprise.incognitoaway.core.model.Browsers
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockHours
 import com.smajenterprise.incognitoaway.feature.protection.receiver.AdminReceiver
@@ -40,20 +40,20 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
         fun failed(problem: String, detail: String) { problems += problem; details += detail }
 
         // The VPN filter is replaced by Private DNS at this level.
-        val prefConfig = AppPreferences(context)
-        if (prefConfig.contentFilterEnabled) {
-            prefConfig.contentFilterEnabled = false
+        val prefs = AppPreferences(context)
+        if (prefs.contentFilterEnabled) {
+            prefs.contentFilterEnabled = false
             ContentFilterVpnService.stop(context)
         }
 
-        setPrivateDns(prefConfig.dnsFilterHost)?.let { failed("Adult sites aren't blocked. ${it.message}", it.detail) }
+        setPrivateDns(prefs.dnsFilterHost)?.let { failed("Adult sites aren't blocked. ${it.message}", it.detail) }
 
         for ((restriction, problem) in STRICT_RESTRICTIONS) {
             runCatching { dpm.addUserRestriction(admin, restriction) }
                 .onFailure { failed(problem, "$restriction: ${it.message}") }
         }
 
-        for (pkg in chromePackages()) {
+        for (pkg in Browsers.CHROME) {
             runCatching { dpm.setApplicationRestrictions(admin, pkg, chromePolicyBundle()) }
                 .onFailure { failed("Chrome's incognito and SafeSearch settings weren't changed.", "Chrome policy for $pkg: ${it.message}") }
         }
@@ -78,7 +78,7 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
                 dpm.getGlobalPrivateDnsHost(admin) else null
         }.getOrNull()
         val chrome = runCatching {
-            dpm.getApplicationRestrictions(admin, AppConstants.CHROME_PACKAGE_NAMES.first()!!)
+            dpm.getApplicationRestrictions(admin, Browsers.CHROME.first())
         }.getOrDefault(Bundle())
         return StrictStatus(
             isDeviceOwner = true,
@@ -103,13 +103,14 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
     override fun setChromeIncognitoAllowed(allowed: Boolean): Boolean {
         if (!isDeviceOwner()) return false
         AppPreferences(context).allowChromeIncognito = allowed
-        return chromePackages().all { pkg ->
+        return Browsers.CHROME.all { pkg ->
             runCatching { dpm.setApplicationRestrictions(admin, pkg, chromePolicyBundle()) }.isSuccess
         }
     }
 
     // ---- Block list ----
 
+    @SuppressLint("NewApi")
     fun isSuspended(pkg: String): Boolean =
         isDeviceOwner() && runCatching { dpm.isPackageSuspended(admin, pkg) }.getOrDefault(false)
 
@@ -129,7 +130,7 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
         if (toSuspend.isNotEmpty() || toRestore.isNotEmpty()) AppLog.i(TAG, "Suspended $toSuspend, restored $toRestore")
 
         val sites = blockedSitesNow()
-        for (pkg in chromePackages()) {
+        for (pkg in Browsers.CHROME) {
             runCatching {
                 if (!dpm.getApplicationRestrictions(admin, pkg).getStringArray(CHROME_BLOCKLIST_KEY).contentEquals(sites)) {
                     dpm.setApplicationRestrictions(admin, pkg, chromePolicyBundle())
@@ -147,6 +148,7 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
         }
     }
 
+    @SuppressLint("NewApi")
     private fun setSuspended(packages: Collection<String>, suspended: Boolean): List<String> {
         val installed = packages.filter { isInstalled(it) && it != context.packageName }
         if (installed.isEmpty()) return emptyList()
@@ -164,14 +166,14 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
     @WorkerThread
     override fun changeDnsHost(host: String): String? {
         if (!isDeviceOwner() || !isStrictSupported()) return super.changeDnsHost(host)
-        val prefConfig = AppPreferences(context)
+        val prefs = AppPreferences(context)
         val error = setPrivateDns(host)
         if (error != null) {
-            setPrivateDns(prefConfig.dnsFilterHost) // keep the device filtered
+            setPrivateDns(prefs.dnsFilterHost) // keep the device filtered
             AppLog.w(TAG, error.detail)
             return error.message
         }
-        prefConfig.dnsFilterHost = host
+        prefs.dnsFilterHost = host
         AppLog.i(TAG, "Strict DNS changed to $host")
         return null
     }
@@ -204,7 +206,7 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
         // Un-suspend blocked apps before giving up the ability to do so. The list is kept for next time.
         setSuspended(AppPreferences(context).blockedApps, false)
         runCatching { dpm.setUninstallBlocked(admin, context.packageName, false) }
-        for (pkg in chromePackages()) {
+        for (pkg in Browsers.CHROME) {
             runCatching { dpm.setApplicationRestrictions(admin, pkg, Bundle()) }
         }
         for (restriction in STRICT_RESTRICTIONS.keys) {
@@ -225,8 +227,6 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
             false
         }
     }
-
-    private fun chromePackages() = AppConstants.CHROME_PACKAGE_NAMES.filterNotNull()
 
     private fun chromePolicyBundle() = Bundle().apply {
         // 0 = available, 1 = disabled

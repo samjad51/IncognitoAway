@@ -8,11 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.DarkMode
@@ -42,11 +39,11 @@ import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.SetupFor
 import com.smajenterprise.incognitoaway.core.model.ThemeMode
-import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.GroupDivider
 import com.smajenterprise.incognitoaway.core.ui.components.Links
+import com.smajenterprise.incognitoaway.core.ui.components.ScreenColumn
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
@@ -54,8 +51,9 @@ import com.smajenterprise.incognitoaway.core.ui.components.SheetOption
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.SwitchRow
 import com.smajenterprise.incognitoaway.core.ui.components.openAppNotificationSettings
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
 import com.smajenterprise.incognitoaway.core.ui.theme.ThemeSetting
+import com.smajenterprise.incognitoaway.core.util.AppIcon
 import com.smajenterprise.incognitoaway.feature.about.ui.AboutActivity
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
 import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
@@ -64,7 +62,6 @@ import com.smajenterprise.incognitoaway.feature.help.ui.HelpActivity
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 
 class SettingsActivity : ScreenActivity() {
-    private lateinit var prefConfig: AppPreferences
 
     private var iconHidden by mutableStateOf(false)
     private var alertsOn by mutableStateOf(true)
@@ -76,11 +73,10 @@ class SettingsActivity : ScreenActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefConfig = AppPreferences(applicationContext)
         refresh()
 
         setContent {
-            IncognitoAwayTheme {
+            KeepItBlockedTheme {
                 AppScaffold(activity = this, title = "Settings", snackbarHostState = snackbarHostState) {
                     SettingsScreen()
                 }
@@ -95,10 +91,9 @@ class SettingsActivity : ScreenActivity() {
     }
 
     private fun refresh() {
-        prefConfig = AppPreferences(applicationContext)
-        setupFor = prefConfig.setupFor
-        iconHidden = prefConfig.appIconHidden()
-        alertsOn = prefConfig.protectionAlertsEnabled
+        setupFor = prefs.setupFor
+        iconHidden = AppIcon.isHidden(this)
+        alertsOn = prefs.protectionAlertsEnabled
         alertsAllowed = HealthAlerts.canBeShown(this)
     }
 
@@ -106,13 +101,13 @@ class SettingsActivity : ScreenActivity() {
         if (on) saveAlerts(true)
         else gate.weaken(
             "Turn off alerts on this phone?",
-            if (prefConfig.alertsPartner.isEmpty()) "You won't be told if protection stops working." else "You won't be told on this phone if protection stops working. Your ${setupFor.contact} will still get emails.",
+            if (prefs.alertsPartner.isEmpty()) "You won't be told if protection stops working." else "You won't be told on this phone if protection stops working. Your ${setupFor.contact} will still get emails.",
             "Turn off", PartnerEvent.ALERTS_TURNED_OFF
         ) { saveAlerts(false) }
     }
 
     private fun saveAlerts(on: Boolean) {
-        prefConfig.protectionAlertsEnabled = on
+        prefs.protectionAlertsEnabled = on
         if (on) {
             HealthCheckWorker.reschedule(this)
             if (!alertsAllowed) openAppNotificationSettings(this, packageName)
@@ -124,7 +119,7 @@ class SettingsActivity : ScreenActivity() {
     }
 
     private fun updateIconHidden(hide: Boolean) {
-        if (!prefConfig.setAppIconHidden(hide)) {
+        if (!AppIcon.setHidden(this, hide)) {
             showMessage("Couldn't change the app icon. Please try again.")
         } else {
             showMessage(if (hide) "App icon hidden. It may take a minute to disappear." else "App icon restored")
@@ -136,13 +131,7 @@ class SettingsActivity : ScreenActivity() {
 
     @Composable
     private fun SettingsScreen() {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Spacing.screen),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
+        ScreenColumn {
             SectionHeader("This phone")
             SettingsGroup {
                 SettingsRow(Icons.Default.People, "Set up for", if (setupFor == SetupFor.SELF) "Me" else "Someone else", onClick = { choosingSetupFor = true })
@@ -260,7 +249,7 @@ class SettingsActivity : ScreenActivity() {
         AppSheet(
             title = "Who is this set up for?",
             confirmLabel = "Save",
-            onConfirm = { choosingSetupFor = false; prefConfig.setupFor = selected; refresh() },
+            onConfirm = { choosingSetupFor = false; prefs.setupFor = selected; refresh() },
             onDismiss = { choosingSetupFor = false }
         ) {
             Column {

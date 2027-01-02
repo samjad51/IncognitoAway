@@ -39,33 +39,30 @@ import androidx.compose.ui.unit.dp
 import com.smajenterprise.incognitoaway.BuildConfig
 import com.smajenterprise.incognitoaway.R
 import com.smajenterprise.incognitoaway.core.AppConstants
-import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 import com.smajenterprise.incognitoaway.core.ui.components.Links
 import com.smajenterprise.incognitoaway.core.ui.components.PasswordField
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
-import com.smajenterprise.incognitoaway.core.util.SharedFunctions
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
+import com.smajenterprise.incognitoaway.core.util.leaveToHomeScreen
 import com.smajenterprise.incognitoaway.feature.dashboard.ui.DashboardActivity
 
 class LoginActivity : ScreenActivity() {
-    private lateinit var prefConfig: AppPreferences
     private var showForgotDialog by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefConfig = AppPreferences(applicationContext)
 
-        if (!prefConfig.passwordNeededToOpen) {
+        if (!prefs.passwordNeededToOpen) {
             goHome()
             return
         }
 
         setContent {
-            IncognitoAwayTheme(brand = true) {
-                BackHandler { SharedFunctions.exitApp(this) }
+            KeepItBlockedTheme(brand = true) {
+                BackHandler { leaveToHomeScreen() }
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     LoginScreen()
                 }
@@ -78,7 +75,7 @@ class LoginActivity : ScreenActivity() {
                         confirmLabel = "Open website",
                         onConfirm = {
                             showForgotDialog = false
-                            Links.open(this, AppConstants.IA_PASSWORD_RECOVERY_WEBSITE)
+                            Links.open(this, AppConstants.PASSWORD_RECOVERY_WEBSITE)
                         },
                         onDismiss = { showForgotDialog = false }
                     )
@@ -101,7 +98,7 @@ class LoginActivity : ScreenActivity() {
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
         fun submit() {
-            if (Authentication.validatePassword(prefConfig.appPassword, password)) {
+            if (Authentication.validatePassword(prefs.appPassword, password)) {
                 goHome()
             } else {
                 attempts++

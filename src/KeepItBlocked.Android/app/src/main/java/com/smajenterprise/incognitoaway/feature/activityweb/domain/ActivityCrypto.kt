@@ -1,5 +1,6 @@
 package com.smajenterprise.incognitoaway.feature.activityweb.domain
 
+import com.smajenterprise.incognitoaway.core.util.Base64Url
 import java.security.SecureRandom
 import java.text.Normalizer
 import javax.crypto.Cipher
@@ -7,8 +8,6 @@ import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.experimental.xor
-import kotlin.io.encoding.Base64
-import kotlin.io.encoding.ExperimentalEncodingApi
 
 /** Encrypts activity for the website. Must match activity-crypto.ts there. Binary values are unpadded base64url. */
 object ActivityCrypto {
@@ -27,12 +26,12 @@ object ActivityCrypto {
     /** AES-256-GCM. The result starts with the IV and ends with the tag. */
     fun encryptEntry(key: ByteArray, deviceId: String, entryId: String, json: ByteArray): String {
         val iv = ByteArray(IV_BYTES).also(random::nextBytes)
-        return encode(iv + cipher(Cipher.ENCRYPT_MODE, key, iv, deviceId, entryId).doFinal(json))
+        return Base64Url.encode(iv + cipher(Cipher.ENCRYPT_MODE, key, iv, deviceId, entryId).doFinal(json))
     }
 
     /** @throws javax.crypto.AEADBadTagException if the key or an ID is wrong, or [ciphertext] was changed. */
     fun decryptEntry(key: ByteArray, deviceId: String, entryId: String, ciphertext: String): ByteArray {
-        val bytes = decode(ciphertext)
+        val bytes = Base64Url.decode(ciphertext)
         return cipher(Cipher.DECRYPT_MODE, key, bytes.copyOf(IV_BYTES), deviceId, entryId).doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES)
     }
 
@@ -53,10 +52,4 @@ object ActivityCrypto {
         }
         return result
     }
-
-    @OptIn(ExperimentalEncodingApi::class)
-    fun encode(bytes: ByteArray): String = Base64.UrlSafe.encode(bytes).trimEnd('=')
-
-    @OptIn(ExperimentalEncodingApi::class)
-    fun decode(text: String): ByteArray = Base64.UrlSafe.decode(text.padEnd((text.length + 3) / 4 * 4, '='))
 }

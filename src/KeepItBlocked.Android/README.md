@@ -89,9 +89,8 @@ tools/             Device Owner setup scripts for the direct flavour
 Inside `main`:
 
 ```
-NotificationListener.kt   Detects incognito tabs from browser notifications
 app/                      Launcher activity and navigation
-core/                     Shared code: logging, models, network, preferences, security, UI, utilities
+core/                     Shared code: logging, models, network, preferences, security, UI, utilities, background work
 feature/
 ├── about/                About screen
 ├── activitylog/          Log of downloads, media and incognito tabs
@@ -121,14 +120,23 @@ Features are split into `data`, `domain`, `ui`, `service` and `receiver` package
 - **Text in `main` must make sense without Strict.** To change it for `direct`, override the string in `app/src/direct/res/values/strings.xml`.
 - **Build both flavours before committing**, because a change can compile in one and break the other.
 
+### Where things go
+
+- **Settings** go in `AppPreferences`, as `var name by preferences.boolean()` and so on. They're saved under the property's name.
+- **Screens** extend `ScreenActivity`, which has `prefs` and `showMessage`. Use `ScreenColumn`, `SettingsRow`, `AppSheet` and the rest of `core/ui/components` before writing new layouts.
+- **Background work** uses `withWorkManager`, and anything sent to the API goes through `ApiClient`.
+- **Logging** goes through `AppLog`. Sites and apps may only be logged with `d` and `i`, which release builds leave out. Never log what a notification says.
+- **Supported browsers** are listed in `Browsers`, and the words they use for incognito in `IncognitoWords`.
+
 ### Names that must not change
 
-Android stores these names on users' phones, so renaming or moving the classes breaks existing installs:
+Android stores these names on users' phones, so once a version is released, renaming or moving the classes breaks existing installs:
 
-- `NotificationListener`: notification access
+- `feature.tabblocking.service.NotificationListener`: notification access
 - `LauncherActivity` (the manifest alias): whether the app icon is hidden
 - `feature.appblocking.service.AppBlockService`: accessibility access
 - `feature.health.service.HealthCheckWorker`: scheduled health checks
+- `feature.activityweb.service.ActivitySyncWorker`: scheduled uploads of activity
 - `feature.partneralerts.service.PartnerSyncWorker`: scheduled check-ins. If they stop, partners are told the app may have been uninstalled
 - `feature.protection.receiver.AdminReceiver`: Device Owner (`direct` only)
 

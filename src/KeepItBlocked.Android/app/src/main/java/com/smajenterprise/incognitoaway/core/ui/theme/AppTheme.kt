@@ -190,7 +190,7 @@ private val AppTypography = Typography().let { base ->
 
 /** [brand] uses the logo's purple for the whole screen, whichever theme is chosen. */
 @Composable
-fun IncognitoAwayTheme(
+fun KeepItBlockedTheme(
     darkTheme: Boolean = ThemeSetting.isDark(),
     brand: Boolean = false,
     content: @Composable () -> Unit

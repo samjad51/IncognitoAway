@@ -19,9 +19,12 @@ data class BlockingSchedule(val start: Int, val end: Int) {
         else -> minuteOfDay in start until end
     }
 
+    /** In the form [parse] reads, e.g. "21:00-07:00". */
+    fun format(): String = "${formatTime(start)}-${formatTime(end)}"
+
     companion object {
         const val MINUTES_PER_DAY = 24 * 60
-        private val TIME = Regex("^([01]?\\d|2[0-3]):([0-5]\\d)$")
+        private val TIME = Regex("^([01]\\d|2[0-3]):([0-5]\\d)$")
 
         val DEFAULT = BlockingSchedule(start = 21 * 60, end = 7 * 60)
 
@@ -33,13 +36,15 @@ data class BlockingSchedule(val start: Int, val end: Int) {
         fun reducesHours(old: BlockingSchedule?, new: BlockingSchedule?): Boolean =
             (0 until MINUTES_PER_DAY).any { old?.contains(it) != false && new?.contains(it) == false }
 
-        /** Reads the stored "HH:MM" times, or null if either is missing or invalid. */
-        fun parse(start: String?, end: String?): BlockingSchedule? {
-            return BlockingSchedule(parseTime(start) ?: return null, parseTime(end) ?: return null)
+        /** Reads what [format] writes, or returns null if it's anything else. */
+        fun parse(hours: String): BlockingSchedule? {
+            val start = parseTime(hours.substringBefore('-')) ?: return null
+            val end = parseTime(hours.substringAfter('-', missingDelimiterValue = "")) ?: return null
+            return BlockingSchedule(start, end)
         }
 
-        fun parseTime(time: String?): Int? =
-            time?.let { TIME.find(it) }?.let { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() }
+        fun parseTime(time: String): Int? =
+            TIME.find(time)?.let { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() }
 
         fun formatTime(minuteOfDay: Int): String =
             "${(minuteOfDay / 60).toString().padStart(2, '0')}:${(minuteOfDay % 60).toString().padStart(2, '0')}"

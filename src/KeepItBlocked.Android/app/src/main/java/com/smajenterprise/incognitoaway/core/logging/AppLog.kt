@@ -1,30 +1,26 @@
 package com.smajenterprise.incognitoaway.core.logging
 
 import android.util.Log
+import com.smajenterprise.incognitoaway.BuildConfig
 
 /**
- * Created by samja on 09-Sep-17.
+ * Writes to Android's log. [d] and [i] do nothing in release builds. Never log the content of notifications, and
+ * only mention sites or apps in [d] and [i].
  */
 object AppLog {
-    private const val SHOULD_LOG = true
-
-    fun i(tag: String?, string: String) {
-        if (SHOULD_LOG) Log.i(tag, string)
+    fun d(tag: String, message: String) {
+        if (BuildConfig.DEBUG) Log.d(tag, message)
     }
 
-    fun e(tag: String?, string: String) {
-        if (SHOULD_LOG) Log.e(tag, string)
+    fun i(tag: String, message: String) {
+        if (BuildConfig.DEBUG) Log.i(tag, message)
     }
 
-    fun d(tag: String?, string: String) {
-        if (SHOULD_LOG) Log.d(tag, string)
+    fun w(tag: String, message: String) {
+        Log.w(tag, message)
     }
 
-    fun v(tag: String?, string: String) {
-        if (SHOULD_LOG) Log.v(tag, string)
-    }
-
-    fun w(tag: String?, string: String) {
-        if (SHOULD_LOG) Log.w(tag, string)
+    fun e(tag: String, message: String) {
+        Log.e(tag, message)
     }
 }

@@ -34,13 +34,13 @@ import com.smajenterprise.incognitoaway.core.ui.components.Links
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
-import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
 
 class AboutActivity : ScreenActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            IncognitoAwayTheme {
+            KeepItBlockedTheme {
                 AppScaffold(activity = this, title = "About", snackbarHostState = snackbarHostState) {
                     AboutScreen()
                 }
@@ -66,7 +66,7 @@ class AboutActivity : ScreenActivity() {
             )
             Text(AppConstants.APP_NAME, style = MaterialTheme.typography.headlineMedium)
             Text(
-                AppConstants.APP_VERSION_TEXT.replaceFirstChar { it.uppercase() },
+                AppConstants.APP_VERSION_TEXT,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

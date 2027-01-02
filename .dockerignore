@@ -10,5 +10,5 @@
 **/docker-compose*
 infrastructure
 src/Client
-src/MobileApp
+src/KeepItBlocked.Android
 tests

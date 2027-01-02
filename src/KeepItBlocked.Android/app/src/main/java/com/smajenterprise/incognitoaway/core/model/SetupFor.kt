@@ -14,10 +14,7 @@ enum class SetupFor(
     /** [contact] with "a" or "an". */
     val aContact: String get() = if (this == SELF) "an $contact" else "a $contact"
 
-    val contactTitle: String get() = contact.replaceFirstChar { it.uppercase() }
+    val recommendedMethod: ChangeMethod get() = if (this == SELF) ChangeMethod.DELAY else ChangeMethod.PASSWORD
 
-    companion object {
-        /** People who set the app up before this was asked have nothing saved, and count as [SELF]. */
-        fun fromName(name: String?): SetupFor = entries.firstOrNull { it.name == name } ?: SELF
-    }
+    val contactTitle: String get() = contact.replaceFirstChar { it.uppercase() }
 }
