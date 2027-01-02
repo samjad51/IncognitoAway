@@ -57,6 +57,21 @@ class DnsRewriteTest {
         assertEquals(0, reply[11].toInt())
     }
 
+    @Test fun nameNotFoundRepeatsTheQuestionWithoutAnswers() {
+        val query = UpstreamDns.buildQuery(0x1234, "dns.google")
+        val reply = DnsRewrite.nameNotFound(query)
+        assertArrayEquals(bytes(0x12, 0x34, 0x81, 0x83, 0, 1, 0, 0, 0, 0, 0, 0), reply.copyOf(12))
+        assertArrayEquals(query.copyOfRange(12, query.size), reply.copyOfRange(12, reply.size))
+    }
+
+    @Test fun capTtlOnlyShortensLongerAnswers() {
+        val query = UpstreamDns.buildQuery(1, "www.reddit.com")
+        val original = response(query, 3, cname + a(1, 3600) + a(2, 20))
+        val capped = cname.copyOf().also { it[9] = 30 } + a(1, 30) + a(2, 20)
+        assertArrayEquals(response(query, 3, capped), DnsRewrite.capTtl(original, 30))
+        assertArrayEquals(response(query, 3, cname + a(1, 3600) + a(2, 20)), original)
+    }
+
     @Test fun failedLookupIsNotAnswered() =
         assertNull(DnsRewrite.answerAs(UpstreamDns.buildQuery(1, "www.google.com"), "forcesafesearch.google.com") { null })
 }

@@ -20,4 +20,10 @@ public static class RequestContextFakes
         context.DeviceId.Returns(deviceId);
         return context;
     }
+
+    public static IRequestContext ConfigureActivityLink(this IRequestContext context, string deviceId, string linkId)
+    {
+        context.ActivityLink.Returns(new ActivityLink(deviceId, linkId));
+        return context;
+    }
 }

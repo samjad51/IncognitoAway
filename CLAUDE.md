@@ -48,9 +48,9 @@ cd infrastructure && cdk synth --context environment=development
 - **API key**: on AWS, API Gateway refuses requests without the right `X-API-Key` header (`LambdaApiStack.cs`). The app, website and Bruno send it. Not checked locally.
 - **Email**: Mailpit locally, SES on AWS.
 - **Telemetry**: OpenTelemetry locally, to Rider and the Aspire dashboard (`TelemetryConfiguration.cs`). CloudWatch and X-Ray on AWS.
-- **Kept in step by hand**: event names (`PartnerEvent.kt`, `SyncDeviceRequest.cs`, `DeviceEvent.cs` and `DeviceEventExtensions.cs`), name and email rules, unlock code claims (`PartnerToken.kt`, `UnlockCodesService.cs` and `TokenAudiences.cs`), the API's address (`API_BASE_URL` in the app's `build.gradle` and `tokenSigningOptions:issuer` in `appsettings.*.json`), and the public key (`UnlockKeys.kt` and production's `tokenSigningOptions:signingKeys`).
+- **Kept in step by hand**: event names (`PartnerEvent.kt`, `SyncDeviceRequest.cs`, `DeviceEvent.cs` and `DeviceEventExtensions.cs`), name and email rules, unlock code claims (`PartnerToken.kt`, `UnlockCodesService.cs` and `TokenAudiences.cs`), the API's address (`API_BASE_URL` in the app's `build.gradle` and `tokenSigningOptions:issuer` in `appsettings.*.json`), the public key (`UnlockKeys.kt` and production's `tokenSigningOptions:signingKeys`), the encryption of activity (`ActivityCrypto.kt`, `ActivityEntries.kt`, `activity-crypto.ts` and `ActivityHistoryFormat.cs`), and the subject of the activity link email (`ActivityLinkEmails.cs`, `ActivityWebView.kt` and `site.ts`).
 - **Package versions**: Centralized in `Directory.Packages.props`.
-- **Privacy**: sites visited and app names must never be sent to the API. If what's sent or stored changes, update the privacy policy, FAQ and `privacy_answer` together.
+- **Privacy**: sites visited and app names must never be sent to the API in a form it can read. The only exception to sending them at all is activity history, which the app encrypts with the app password if View on the web is on. If what's sent or stored changes, update the privacy policy, FAQ and `privacy_answer` together.
 
 ## Code Comments
 

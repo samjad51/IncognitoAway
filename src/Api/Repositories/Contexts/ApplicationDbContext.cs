@@ -13,6 +13,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<DeviceEvent> DeviceEvents { get; set; }
 
+    public DbSet<ActivityHistory> ActivityHistories { get; set; }
+
+    public DbSet<ActivityEntry> ActivityEntries { get; set; }
+
     public DbSet<RateLimitUse> RateLimitUses { get; set; }
 
     public DbSet<SilenceCheck> SilenceChecks { get; set; }
@@ -24,6 +28,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         modelBuilder.ApplyConfiguration(new DeviceConfiguration());
         modelBuilder.ApplyConfiguration(new PartnerConfiguration());
         modelBuilder.ApplyConfiguration(new DeviceEventConfiguration());
+        modelBuilder.ApplyConfiguration(new ActivityHistoryConfiguration());
+        modelBuilder.ApplyConfiguration(new ActivityEntryConfiguration());
         modelBuilder.ApplyConfiguration(new RateLimitUseConfiguration());
         modelBuilder.ApplyConfiguration(new SilenceCheckConfiguration());
     }

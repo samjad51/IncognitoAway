@@ -26,6 +26,8 @@ enum class PartnerEvent(val category: String, val detail: String) {
     REDDIT_MEDIA_SHOWN("protectionReduced", "redditMediaShown"),
     X_MEDIA_SHOWN("protectionReduced", "xMediaShown"),
     SAFE_SEARCH_TURNED_OFF("protectionReduced", "safeSearchOff"),
+    YOUTUBE_UNRESTRICTED("protectionReduced", "youTubeRestrictedOff"),
+    BROWSER_DNS_UNBLOCKED("protectionReduced", "browserDnsUnblocked"),
 
     FILTER_CHANGED_TO_ADULT("protectionReduced", "filterAdult"),
     FILTER_CHANGED_TO_ADULT_ADS("protectionReduced", "filterAdultAds"),
@@ -40,6 +42,7 @@ enum class PartnerEvent(val category: String, val detail: String) {
 
     APP_UNBLOCKED("protectionReduced", "appUnblocked"),
     APP_BLOCKING_LEFT_OFF("protectionReduced", "appBlockingOff"),
+    BLOCK_HOURS_REDUCED("protectionReduced", "blockHours"),
 
     STRICT_REMOVED("protectionReduced", "strict"),
     UNINSTALL_PROTECTION_TURNED_OFF("protectionReduced", "uninstallProtection"),

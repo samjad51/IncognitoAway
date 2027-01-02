@@ -236,3 +236,51 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270102111007_AddActivityHistory') THEN
+    CREATE TABLE "ActivityHistories" (
+        "DeviceId" text NOT NULL,
+        "Iterations" integer NOT NULL,
+        "PartnerEmail" character varying(254) NOT NULL,
+        "LinkId" character varying(36) NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_ActivityHistories" PRIMARY KEY ("DeviceId"),
+        CONSTRAINT "FK_ActivityHistories_Devices_DeviceId" FOREIGN KEY ("DeviceId") REFERENCES "Devices" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270102111007_AddActivityHistory') THEN
+    CREATE TABLE "ActivityEntries" (
+        "DeviceId" text NOT NULL,
+        "Id" character varying(36) NOT NULL,
+        "Ciphertext" character varying(8192) NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_ActivityEntries" PRIMARY KEY ("DeviceId", "Id"),
+        CONSTRAINT "FK_ActivityEntries_ActivityHistories_DeviceId" FOREIGN KEY ("DeviceId") REFERENCES "ActivityHistories" ("DeviceId") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270102111007_AddActivityHistory') THEN
+    CREATE INDEX "IX_ActivityEntries_CreatedAt" ON "ActivityEntries" ("CreatedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270102111007_AddActivityHistory') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20270102111007_AddActivityHistory', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

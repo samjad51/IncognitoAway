@@ -38,15 +38,17 @@ import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.components.Shield
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
+import com.smajenterprise.incognitoaway.core.ui.components.timeLabel
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockHours
 
 /**
- * Shown over a blocked app, or a settings screen that would undo uninstall protection. Every way out leads to the home
- * screen or this app, not back to what's covered.
+ * Shown over a blocked app, a settings screen that would undo uninstall protection, or the DNS settings in a browser.
+ * Every way out leads to the home screen or this app, not back to what's covered.
  */
 class AppBlockedActivity : ComponentActivity() {
     private var title by mutableStateOf("")
-    private var protectsThisApp by mutableStateOf(false)
+    private var canBeTurnedOff by mutableStateOf(false)
     private var message by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,7 +77,7 @@ class AppBlockedActivity : ComponentActivity() {
                             )
                             Spacer(Modifier.height(Spacing.xxl))
                             Button(onClick = ::goHome, modifier = Modifier.heightIn(min = 52.dp)) { Text("Go to home screen") }
-                            if (protectsThisApp) TextButton(onClick = ::openThisApp) { Text("Open ${AppConstants.APP_NAME}") }
+                            if (canBeTurnedOff) TextButton(onClick = ::openThisApp) { Text("Open ${AppConstants.APP_NAME}") }
                         }
                     }
                 }
@@ -90,14 +92,28 @@ class AppBlockedActivity : ComponentActivity() {
     }
 
     private fun show(intent: Intent) {
-        protectsThisApp = intent.getBooleanExtra(EXTRA_REMOVAL, false)
-        if (protectsThisApp) {
+        val isRemoval = intent.getBooleanExtra(EXTRA_REMOVAL, false)
+        val isBrowserDns = intent.getBooleanExtra(EXTRA_BROWSER_DNS, false)
+        canBeTurnedOff = isRemoval || isBrowserDns
+        if (isBrowserDns) {
+            title = "DNS settings are blocked"
+            message = "This screen could be used to get past the web filter. To use it, first open ${AppConstants.APP_NAME} and turn off Block browser DNS settings on the Web filter screen."
+            return
+        }
+        if (isRemoval) {
             title = "Uninstall protection is on"
             message = "This screen could be used to remove ${AppConstants.APP_NAME}. To use it, first open the app and turn off Uninstall protection on the Lock screen."
             return
         }
-        title = "${readAppName(intent)} is blocked"
-        message = AppPreferences(applicationContext).blockedAppMessage.ifBlank { "Blocked by ${AppConstants.APP_NAME}." }
+        val prefs = AppPreferences(applicationContext)
+        val hours = intent.getStringExtra(EXTRA_PACKAGE)?.let { prefs.blockHours[BlockHours.keyForApp(it)] }
+        val clockIsAutomatic = prefs.clockIsAutomatic
+        title = "${readAppName(intent)} is blocked" + hours?.takeIf { clockIsAutomatic }?.let { " until ${timeLabel(this, it.end)}" }.orEmpty()
+        message = listOfNotNull(
+            prefs.blockedAppMessage.ifBlank { "Blocked by ${AppConstants.APP_NAME}." },
+            "It's blocked all day while this phone's time or time zone is set by hand. Set both automatically in Android's settings to use its hours again."
+                .takeIf { hours != null && !clockIsAutomatic }
+        ).joinToString("\n\n")
     }
 
     private fun readAppName(intent: Intent): String {
@@ -119,11 +135,14 @@ class AppBlockedActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_PACKAGE = "package"
         private const val EXTRA_REMOVAL = "removal"
+        private const val EXTRA_BROWSER_DNS = "browserDns"
 
         fun intent(context: Context, pkg: String): Intent = intent(context).putExtra(EXTRA_PACKAGE, pkg)
 
         /** For a settings screen that would undo uninstall protection. */
         fun removalIntent(context: Context): Intent = intent(context).putExtra(EXTRA_REMOVAL, true)
+
+        fun browserDnsIntent(context: Context): Intent = intent(context).putExtra(EXTRA_BROWSER_DNS, true)
 
         private fun intent(context: Context) = Intent(context, AppBlockedActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)

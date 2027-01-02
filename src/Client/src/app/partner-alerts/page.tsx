@@ -66,7 +66,7 @@ function Message({ name, status }: { name: string; status: PartnerStatus }) {
       <p className="font-medium">Your address was added to get alerts about {name}&rsquo;s phone.</p>
       <p className="mt-3 text-mist">
         If you accept, we&rsquo;ll email you when protection on their phone stops working or is turned off, when an unlock code is
-        created, and when the app hasn&rsquo;t checked in for 24 hours. We won&rsquo;t share the sites they visit or the apps they use.
+        created, and when the app hasn&rsquo;t checked in for 24 hours. These alerts don&rsquo;t include the sites they visit or the apps they use.
         You can stop at any time.
       </p>
     </>

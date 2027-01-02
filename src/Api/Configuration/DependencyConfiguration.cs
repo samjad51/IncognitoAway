@@ -29,6 +29,7 @@ public static class DependencyConfiguration
             .AddHttpContextAccessor()
             .AddTransient<IRequestContext, RequestContext>()
             .AddTransient<AccessTokensService>()
+            .AddTransient<ActivityHistoryService>()
             .AddTransient<DevicesService>()
             .AddTransient<PartnerAlertsService>()
             .AddTransient<UninstalledDevicesService>()
@@ -46,6 +47,8 @@ public static class DependencyConfiguration
     public static IServiceCollection RegisterRepositories(this IServiceCollection services)
     {
         return services
+            .AddTransient<IActivityHistoriesRepository, ActivityHistoriesRepository>()
+            .AddTransient<IActivityEntriesRepository, ActivityEntriesRepository>()
             .AddTransient<IDevicesRepository, DevicesRepository>()
             .AddTransient<IPartnersRepository, PartnersRepository>()
             .AddTransient<IDeviceEventsRepository, DeviceEventsRepository>()
@@ -100,15 +103,17 @@ public static class DependencyConfiguration
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer()
-            .AddJwtBearer(AuthenticationSchemes.PartnerLink, _ => { });
+            .AddJwtBearer(AuthenticationSchemes.PartnerLink, _ => { })
+            .AddJwtBearer(AuthenticationSchemes.ActivityLink, _ => { });
 
         ConfigureJwtBearer(services, JwtBearerDefaults.AuthenticationScheme, TokenAudiences.Device);
         ConfigureJwtBearer(services, AuthenticationSchemes.PartnerLink, TokenAudiences.PartnerLink);
+        ConfigureJwtBearer(services, AuthenticationSchemes.ActivityLink, TokenAudiences.ActivityLink, requireExpiry: true);
 
         return services.AddAuthorization();
     }
 
-    private static void ConfigureJwtBearer(IServiceCollection services, string scheme, string audience)
+    private static void ConfigureJwtBearer(IServiceCollection services, string scheme, string audience, bool requireExpiry = false)
     {
         services
             .AddOptions<JwtBearerOptions>(scheme)
@@ -121,7 +126,7 @@ public static class DependencyConfiguration
                     ValidAudience = audience,
                     IssuerSigningKeys = tokenSigningOptions.Value.GetKeys(),
                     ValidAlgorithms = TokenSigningOptions.Algorithms,
-                    RequireExpirationTime = false
+                    RequireExpirationTime = requireExpiry
                 };
                 options.Events = new JwtBearerEvents
                 {

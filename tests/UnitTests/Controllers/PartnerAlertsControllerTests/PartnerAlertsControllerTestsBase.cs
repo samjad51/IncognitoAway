@@ -29,6 +29,7 @@ public abstract class PartnerAlertsControllerTestsBase
     protected readonly UninstalledDevicesService UninstalledDevicesService;
     protected readonly InMemoryDevicesRepository _devicesRepository = new();
     protected readonly InMemoryDeviceEventsRepository _deviceEventsRepository;
+    protected readonly InMemoryActivityHistoriesRepository _activityRepository;
     protected readonly IRateLimitsRepository _rateLimitsRepository = RateLimitsRepositoryFakes.Default;
     protected readonly ISilenceChecksRepository _silenceChecksRepository = Substitute.For<ISilenceChecksRepository>();
     protected readonly FakeMailProxy _mailProxy = new();
@@ -37,6 +38,7 @@ public abstract class PartnerAlertsControllerTestsBase
     protected PartnerAlertsControllerTestsBase()
     {
         _deviceEventsRepository = new InMemoryDeviceEventsRepository(_timeProvider);
+        _activityRepository = new InMemoryActivityHistoriesRepository(_timeProvider);
         var webClientOptions = Options.Create(new WebClientOptions { BaseUrl = "https://example.test" });
         var accessTokensService = new AccessTokensService(TokenSigningOptionsFixtures.Default(), _timeProvider);
         var service = new PartnerAlertsService(
@@ -50,7 +52,7 @@ public abstract class PartnerAlertsControllerTestsBase
         _controller = new PartnerAlertsController(_requestContext, service);
 
         UninstalledDevicesService = new UninstalledDevicesService(
-            _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, _silenceChecksRepository, service, accessTokensService, _mailProxy,
+            _devicesRepository, _deviceEventsRepository, _activityRepository, _rateLimitsRepository, _silenceChecksRepository, service, accessTokensService, _mailProxy,
             Options.Create(new PartnerAlertsOptions()), webClientOptions, _timeProvider, NullLogger<UninstalledDevicesService>.Instance);
 
         _device = new Device { Id = "device-1", LastSeenAt = _timeProvider.Now };

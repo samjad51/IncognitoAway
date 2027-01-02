@@ -12,13 +12,16 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.network.DnsRewrite
+import com.smajenterprise.incognitoaway.core.network.TcpReset
 import com.smajenterprise.incognitoaway.core.network.UpstreamDns
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
+import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockHours
 import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionProblem
 import com.smajenterprise.incognitoaway.feature.health.service.HealthAlerts
 import com.smajenterprise.incognitoaway.feature.health.service.HealthCheckWorker
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.AlwaysOnVpn
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.BlockedSites
+import com.smajenterprise.incognitoaway.feature.webfilter.domain.PublicDns
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.SafeSearch
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.WebFilterStatus
 import java.io.FileDescriptor
@@ -83,7 +86,8 @@ class ContentFilterVpnService : VpnService() {
             vpnInterface = Builder()
                 .setSession("Keep It Blocked web filter")
                 .addAddress(VPN_ADDRESS, 32)
-                .addRoute(VPN_DNS, 32) // only DNS packets enter the VPN
+                .addRoute(VPN_DNS, 32) // only DNS packets enter the VPN, and traffic to other DNS services
+                .apply { PublicDns.ADDRESSES.forEach { (address, prefix) -> addRoute(address, prefix) } }
                 .addDnsServer(VPN_DNS)
                 // Keep this app's own traffic out of the VPN, so it can reach the DNS filter (and resolve its hostname) directly.
                 .apply { runCatching { addDisallowedApplication(packageName) } }
@@ -158,7 +162,9 @@ class ContentFilterVpnService : VpnService() {
                 if (ipVersion != 4) continue // Only handle IPv4
 
                 val protocol = packet.get(9).toInt() and 0xFF
-                if (protocol != 17) { // Not UDP, skip
+                if (protocol != 17) { // Not UDP
+                    // Only other DNS services' addresses, and encrypted DNS to this one, get here
+                    TcpReset.refuse(packet.array(), length)?.let(outputStream::write)
                     continue
                 }
 
@@ -174,17 +180,26 @@ class ContentFilterVpnService : VpnService() {
 
                 val domain = extractDomainFromDns(dnsData)
                 val safeSearch = prefConfig.forceSafeSearch
-                if (domain != null && (BlockedSites.matches(domain, prefConfig.webFilterBlockedHosts) || safeSearch && SafeSearch.mustBlock(domain))) {
+                if (domain != null && PublicDns.matches(domain)) {
+                    AppLog.d(TAG, "Blocked DNS service: $domain")
+                    buildDnsResponsePacket(packet.array(), length, ipHeaderLength, DnsRewrite.nameNotFound(dnsData))?.let(outputStream::write)
+                } else if (domain != null && (BlockedSites.matches(domain, BlockHours.hostsNow(prefConfig)) || safeSearch && SafeSearch.mustBlock(domain))) {
                     AppLog.d(TAG, "Blocked: $domain")
                     val response = buildBlockedDnsResponse(packet.array(), length, ipHeaderLength, dnsData)
                     if (response != null) {
                         outputStream.write(response)
                     }
                 } else {
-                    val safeHost = if (domain != null && safeSearch) SafeSearch.safeHostFor(domain) else null
+                    val safeHost = domain?.let {
+                        (if (safeSearch) SafeSearch.safeHostFor(it) else null)
+                            ?: if (prefConfig.restrictYouTube) SafeSearch.restrictedYouTubeHostFor(it) else null
+                    }
                     // The DNS filter decides everything else, including adult sites
-                    val response = if (safeHost != null) DnsRewrite.answerAs(dnsData, safeHost, ::forwardDnsQuery)
+                    val answer = if (safeHost != null) DnsRewrite.answerAs(dnsData, safeHost, ::forwardDnsQuery)
                     else forwardDnsQuery(dnsData)
+                    // A site on the list only gets here outside its hours. A short answer makes them start on time.
+                    val response = if (answer != null && domain != null && BlockedSites.matches(domain, prefConfig.webFilterBlockedHosts))
+                        DnsRewrite.capTtl(answer, MAX_TTL_OUTSIDE_HOURS) else answer
                     if (response != null) {
                         val fullResponse = buildDnsResponsePacket(packet.array(), length, ipHeaderLength, response)
                         if (fullResponse != null) {
@@ -353,6 +368,7 @@ class ContentFilterVpnService : VpnService() {
         const val ACTION_STOP = "com.smajenterprise.incognitoaway.STOP_VPN"
         private const val VPN_ADDRESS = "10.0.0.2"
         private const val VPN_DNS = "10.0.0.1"
+        private const val MAX_TTL_OUTSIDE_HOURS = 30
         private const val MAX_PACKET_SIZE = 32767
 
         @Volatile

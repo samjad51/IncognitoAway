@@ -272,7 +272,7 @@ class OnboardingActivity : ScreenActivity() {
                 SwitchRow(
                     icon = Icons.Default.History,
                     title = "Record videos, music, downloads and incognito tabs on this phone",
-                    summary = "The list stays on this phone, under Activity.",
+                    summary = "The list stays on this phone, under Activity, unless you choose to view it on the web.",
                     checked = recordActivity,
                     onCheckedChange = onRecordActivity
                 )

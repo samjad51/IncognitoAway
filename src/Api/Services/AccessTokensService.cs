@@ -29,8 +29,21 @@ public class AccessTokensService
         return Create(partnerId, TokenAudiences.PartnerLink);
     }
 
-    private string Create(string subject, string audience)
+    /// <summary>Works for a year, or until the history has a new <paramref name="linkId"/>.</summary>
+    public string CreateActivityLinkToken(string deviceId, string linkId)
     {
+        return Create(deviceId, TokenAudiences.ActivityLink, linkId, _timeProvider.GetUtcNow().AddYears(1));
+    }
+
+    private string Create(string subject, string audience, string? id = null, DateTimeOffset? expires = null)
+    {
+        var claims = new Dictionary<string, object> { [JwtRegisteredClaimNames.Sub] = subject };
+
+        if (id != null)
+        {
+            claims[JwtRegisteredClaimNames.Jti] = id;
+        }
+
         var handler = new JsonWebTokenHandler { SetDefaultTimesOnTokenCreation = false };
 
         return handler.CreateToken(new SecurityTokenDescriptor
@@ -38,7 +51,8 @@ public class AccessTokensService
             Issuer = _options.Value.Issuer,
             Audience = audience,
             IssuedAt = _timeProvider.GetUtcNow().UtcDateTime,
-            Claims = new Dictionary<string, object> { [JwtRegisteredClaimNames.Sub] = subject },
+            Expires = expires?.UtcDateTime,
+            Claims = claims,
             SigningCredentials = _options.Value.GetSigningCredentials()
         });
     }

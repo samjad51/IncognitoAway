@@ -55,9 +55,6 @@ abstract class ProtectionPolicies(context: Context) {
     /** Returns false if the policy couldn't be applied. */
     open fun setChromeIncognitoAllowed(allowed: Boolean): Boolean = false
 
-    /** Re-sends Chrome's policy, e.g. after the blocked sites change. */
-    open fun refreshChromePolicy(): Boolean = false
-
     fun isInstalled(pkg: String): Boolean =
         runCatching { context.packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false)
 
@@ -78,8 +75,11 @@ abstract class ProtectionPolicies(context: Context) {
     protected open fun applyAppBlocking(packages: Collection<String>, blocked: Boolean): List<String> =
         if (blocked) packages.filter { AppBlocking.isEssential(context, it) } else emptyList()
 
-    /** Strict only: suspends every installed app on the blocked list. */
-    open fun enforceBlockedApps() {}
+    /**
+     * Strict only: makes the suspended apps and Chrome's blocked sites match what the block list blocks right now.
+     * Call it after the list or its hours change. Basic checks both as they're needed.
+     */
+    open fun enforceBlockList() {}
 
     /** Called when a package is installed or updated. */
     open fun onPackageInstalled(pkg: String) {}

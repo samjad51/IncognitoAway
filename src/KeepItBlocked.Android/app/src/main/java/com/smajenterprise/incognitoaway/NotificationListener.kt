@@ -13,6 +13,8 @@ import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.feature.activitylog.data.ActivityLogDatabase
 import com.smajenterprise.incognitoaway.feature.activitylog.domain.EventLog
 import com.smajenterprise.incognitoaway.feature.activitylog.domain.LogFactory
+import com.smajenterprise.incognitoaway.feature.activityweb.domain.ActivityWebView
+import com.smajenterprise.incognitoaway.feature.activityweb.service.ActivitySyncWorker
 import com.smajenterprise.incognitoaway.feature.health.service.HealthCheckWorker
 import com.smajenterprise.incognitoaway.feature.partneralerts.service.PartnerSyncWorker
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
@@ -43,7 +45,7 @@ class NotificationListener : NotificationListenerService() {
             addAction(Intent.ACTION_PACKAGE_REPLACED)
             addDataScheme("package")
         }, ContextCompat.RECEIVER_NOT_EXPORTED) // system broadcasts still arrive
-        Thread { DeviceOwnerManager(applicationContext).enforceBlockedApps() }.start()
+        Thread { DeviceOwnerManager(applicationContext).enforceBlockList() }.start()
         AppLog.d("APP_LOG", "Service Created - NotificationListener Service was CREATED.")
     }
 
@@ -52,6 +54,7 @@ class NotificationListener : NotificationListenerService() {
         // Also starts the regular check after an app update, without the user having to open the app.
         HealthCheckWorker.schedule(this)
         PartnerSyncWorker.schedule(this)
+        ActivitySyncWorker.schedule(this)
         HealthCheckWorker.runSoon(this)
     }
 
@@ -110,7 +113,7 @@ class NotificationListener : NotificationListenerService() {
                     EventLog.INCOGNITO_LOG_TYPE,
                     newNotification.timeStamp.toString()
                 )
-                database.insertLog(log)
+                ActivityWebView.record(this, database, log)
                 return
             }
         }
@@ -138,7 +141,7 @@ class NotificationListener : NotificationListenerService() {
                 newNotification.timeStamp.toString()
             )
 
-            database.insertLog(log)
+            ActivityWebView.record(this, database, log)
         }
     }
 

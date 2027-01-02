@@ -51,8 +51,10 @@ import com.smajenterprise.incognitoaway.core.ui.components.StatusHero
 import com.smajenterprise.incognitoaway.core.ui.components.StatusPill
 import com.smajenterprise.incognitoaway.core.ui.components.SwitchRow
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
+import com.smajenterprise.incognitoaway.core.ui.components.label
 import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
 import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
+import com.smajenterprise.incognitoaway.core.ui.components.timeLabel
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
 import com.smajenterprise.incognitoaway.feature.activitylog.ui.LogViewActivity
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking

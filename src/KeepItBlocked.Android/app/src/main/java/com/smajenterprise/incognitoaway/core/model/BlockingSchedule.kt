@@ -1,7 +1,9 @@
 package com.smajenterprise.incognitoaway.core.model
 
+import java.util.Calendar
+
 /**
- * Daily hours when tab blocking is active, in minutes since midnight. The end is exclusive, and an end
+ * Daily hours when something is blocked, in minutes since midnight. The end is exclusive, and an end
  * before the start means it runs overnight, e.g. 21:00 to 07:00.
  */
 data class BlockingSchedule(val start: Int, val end: Int) {
@@ -18,10 +20,14 @@ data class BlockingSchedule(val start: Int, val end: Int) {
     }
 
     companion object {
-        private const val MINUTES_PER_DAY = 24 * 60
+        const val MINUTES_PER_DAY = 24 * 60
         private val TIME = Regex("^([01]?\\d|2[0-3]):([0-5]\\d)$")
 
         val DEFAULT = BlockingSchedule(start = 21 * 60, end = 7 * 60)
+
+        /** The time now, in minutes since midnight. */
+        fun minuteNow(): Int =
+            Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
 
         /** Whether [new] leaves any minute unblocked that [old] covered. Null means blocking all day. */
         fun reducesHours(old: BlockingSchedule?, new: BlockingSchedule?): Boolean =

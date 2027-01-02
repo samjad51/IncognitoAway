@@ -18,6 +18,9 @@ export const LAUNCH_INTENT = `intent://LauncherActivity/#Intent;action=android.i
 
 export const DIAL_CODE = "*#*#20017#*#*";
 
+/** Must match ActivityLinkEmails.Subject in the API. */
+export const ACTIVITY_EMAIL_SUBJECT = "Your link to view phone activity";
+
 export const STRICT_EMAIL_URL = `mailto:${SITE.email}?subject=${encodeURIComponent("Keep It Blocked: Strict version")}`;
 
 export const NAV = [

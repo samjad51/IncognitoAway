@@ -3,15 +3,14 @@ package com.smajenterprise.incognitoaway.feature.tabblocking.domain
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
 import com.smajenterprise.incognitoaway.core.model.BlockingSchedule
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
-import java.util.Calendar
 
 /** Decides whether incognito tabs should be closed, and activity recorded, right now. */
 object MonitoringPolicy {
     fun shouldBlockIncognito(prefs: AppPreferences): Boolean =
-        shouldBlock(prefs.monitoringEnabled(), prefs.activeSchedule, minuteOfDay())
+        shouldBlock(prefs.monitoringEnabled(), prefs.activeSchedule, BlockingSchedule.minuteNow())
 
     fun shouldActivityLog(prefs: AppPreferences): Boolean =
-        shouldLog(prefs.activityLoggingMode, prefs.activeSchedule, minuteOfDay())
+        shouldLog(prefs.activityLoggingMode, prefs.activeSchedule, BlockingSchedule.minuteNow())
 
     /** Tab blocking is on, but it's outside the scheduled hours. */
     fun isPausedBySchedule(prefs: AppPreferences): Boolean =
@@ -26,7 +25,4 @@ object MonitoringPolicy {
         ActivityLoggingMode.SCHEDULED -> schedule?.contains(minuteOfDay) != false
         ActivityLoggingMode.OFF -> false
     }
-
-    private fun minuteOfDay(): Int =
-        Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
 }

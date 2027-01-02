@@ -1,6 +1,7 @@
 package com.smajenterprise.incognitoaway.feature.partneralerts.domain
 
 import android.content.Context
+import com.smajenterprise.incognitoaway.core.network.ApiClient
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionProblem
 import com.smajenterprise.incognitoaway.feature.health.service.HealthCheckWorker
@@ -104,7 +105,7 @@ object PartnerAlerts {
         val token = deviceToken(prefs)
         return try {
             savePartner(prefs, token, email, name)
-        } catch (e: PartnerAlertsApi.UnknownDevice) {
+        } catch (e: ApiClient.UnknownDevice) {
             forgetDeviceToken(prefs, token)
             savePartner(prefs, deviceToken(prefs), email, name)
         }
@@ -197,7 +198,7 @@ object PartnerAlerts {
         val status = try {
             // A partner the API doesn't have yet is invited when they're saved.
             if (isPartnerSaved(prefs)) PartnerAlertsApi.resendInvitation(token) else savePartner(prefs, token)
-        } catch (e: PartnerAlertsApi.UnknownDevice) {
+        } catch (e: ApiClient.UnknownDevice) {
             forgetDeviceToken(prefs, token)
             null
         }

@@ -65,6 +65,9 @@ public class SyncDeviceRequest
         AppBlockingOff,
         ActivityHistoryScheduled,
         ActivityHistoryOff,
-        UninstallProtection
+        UninstallProtection,
+        YouTubeRestrictedOff,
+        BrowserDnsUnblocked,
+        BlockHours
     }
 }

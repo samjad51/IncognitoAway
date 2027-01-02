@@ -355,6 +355,29 @@ class AppPreferences(private val context: Context) {
     fun stopWatching(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
         preferences.unregisterOnSharedPreferenceChangeListener(listener)
 
+    /** New activity is uploaded for the website. Use ActivityWebView to change it. */
+    var activityWebOn: Boolean
+        get() = preferences.getBoolean("activityWebOn", false)
+        set(value) { preferences.edit().putBoolean("activityWebOn", value).apply() }
+
+    /** The device token that the API last saved the web view under. Empty if it has none. */
+    var activityWebToken: String
+        get() = preferences.getString("activityWebToken", null).orEmpty()
+        set(value) { preferences.edit().putString("activityWebToken", value).apply() }
+
+    /** The partner's address that the API last saved. */
+    var activityWebSavedPartner: String
+        get() = preferences.getString("activityWebSavedPartner", null).orEmpty()
+        set(value) { preferences.edit().putString("activityWebSavedPartner", value).apply() }
+
+    /** The API has saved the current partner and emailed them a link to the activity. */
+    val activityWebLinkSent: Boolean get() = activityWebToken.isNotEmpty() && activityWebSavedPartner == accountabilityPartner
+
+    /** Web viewing was turned off, and the API hasn't been told yet. */
+    var activityWebDeletePending: Boolean
+        get() = preferences.getBoolean("activityWebDeletePending", false)
+        set(value) { preferences.edit().putBoolean("activityWebDeletePending", value).apply() }
+
     /** Who the app was set up for. Asked during onboarding, and can be changed in Settings. */
     var setupFor: SetupFor
         get() = SetupFor.fromName(preferences.getString("setupFor", null))
@@ -399,10 +422,20 @@ class AppPreferences(private val context: Context) {
             .mapNotNull { name -> MediaBlock.entries.firstOrNull { it.name == name } }.toSet()
         set(value) { preferences.edit().putStringSet("blockedMedia", value.map { it.name }.toSet()).apply() }
 
-    /** The web filter forces SafeSearch on search sites and Restricted Mode on YouTube (Basic only). */
+    /** The web filter forces SafeSearch on search sites (Basic only). Changing this leaves [restrictYouTube] as it was. */
     var forceSafeSearch: Boolean
         get() = preferences.getBoolean("forceSafeSearch", false)
-        set(value) { preferences.edit().putBoolean("forceSafeSearch", value).apply() }
+        set(value) { preferences.edit().putBoolean("restrictYouTube", restrictYouTube).putBoolean("forceSafeSearch", value).apply() }
+
+    /** The web filter forces Restricted Mode on YouTube (Basic only). Until it's saved, it matches [forceSafeSearch], which used to control both. */
+    var restrictYouTube: Boolean
+        get() = preferences.getBoolean("restrictYouTube", forceSafeSearch)
+        set(value) { preferences.edit().putBoolean("restrictYouTube", value).apply() }
+
+    /** The DNS settings in browsers are covered with a block screen (Basic only). Needs accessibility access. */
+    var blockBrowserDns: Boolean
+        get() = preferences.getBoolean("blockBrowserDns", false)
+        set(value) { preferences.edit().putBoolean("blockBrowserDns", value).apply() }
 
     /** Whether the notification shows while the web filter is on. The filter works the same without it. */
     var webFilterNotificationShown: Boolean
@@ -414,7 +447,7 @@ class AppPreferences(private val context: Context) {
         get() = preferences.getString("webFilterMessage", null).orEmpty()
         set(value) { preferences.edit().putString("webFilterMessage", value).apply() }
 
-    /** Every domain the web filter blocks on the phone: the user's sites, plus the hosts behind [blockedMedia]. */
+    /** Every domain the web filter blocks on the phone, at any time of day: the user's sites, plus the hosts behind [blockedMedia]. */
     val webFilterBlockedHosts: Set<String>
         get() = customBlockedSites + blockedMedia.flatMap { it.hosts }
 
@@ -432,6 +465,24 @@ class AppPreferences(private val context: Context) {
     var blockedApps: Set<String>
         get() = preferences.getStringSet("blockedApps", null)?.toSet() ?: emptySet()
         set(value) { preferences.edit().putStringSet("blockedApps", value.toSet()).apply() }
+
+    /** The hours when things on the block list are blocked, by BlockHours key. Anything that isn't here is blocked all day. */
+    var blockHours: Map<String, BlockingSchedule>
+        get() = preferences.getStringSet("blockHours", null).orEmpty().mapNotNull { entry ->
+            val times = entry.substringAfterLast('=')
+            BlockingSchedule.parse(times.substringBefore('-'), times.substringAfter('-'))?.let { entry.substringBeforeLast('=') to it }
+        }.toMap()
+        set(value) {
+            val entries = value.map { (key, hours) ->
+                "$key=${BlockingSchedule.formatTime(hours.start)}-${BlockingSchedule.formatTime(hours.end)}"
+            }
+            preferences.edit().putStringSet("blockHours", entries.toSet()).apply()
+        }
+
+    /** Whether the phone sets both its time and its time zone itself. Otherwise either could be changed to get around blocking hours. */
+    val clockIsAutomatic: Boolean
+        get() = listOf(Settings.Global.AUTO_TIME, Settings.Global.AUTO_TIME_ZONE)
+            .all { Settings.Global.getInt(context.contentResolver, it, 0) == 1 }
 
     /** The user's own text for the block screen, or blank for the standard text. */
     var blockedAppMessage: String

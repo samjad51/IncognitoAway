@@ -11,8 +11,10 @@ import androidx.annotation.WorkerThread
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
-import com.smajenterprise.incognitoaway.feature.webfilter.service.ContentFilterVpnService
+import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockHours
 import com.smajenterprise.incognitoaway.feature.protection.receiver.AdminReceiver
+import com.smajenterprise.incognitoaway.feature.protection.receiver.BlockHoursReceiver
+import com.smajenterprise.incognitoaway.feature.webfilter.service.ContentFilterVpnService
 
 /**
  * Applies, reports on and removes the Strict (Device Owner) protection policies.
@@ -59,7 +61,7 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
         runCatching { dpm.setUninstallBlocked(admin, context.packageName, true) }
             .onFailure { failed("This app can still be uninstalled.", "Uninstall block: ${it.message}") }
 
-        enforceBlockedApps()
+        enforceBlockList()
 
         details.forEach { AppLog.w(TAG, it) }
         return StrictResult(problems.isEmpty(), problems.toList(), details)
@@ -106,15 +108,7 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
         }
     }
 
-    /** Re-sends Chrome's policy, e.g. after the blocked sites change. */
-    override fun refreshChromePolicy(): Boolean {
-        if (!isDeviceOwner()) return false
-        return chromePackages().all { pkg ->
-            runCatching { dpm.setApplicationRestrictions(admin, pkg, chromePolicyBundle()) }.isSuccess
-        }
-    }
-
-    // ---- Blocked apps ----
+    // ---- Block list ----
 
     fun isSuspended(pkg: String): Boolean =
         isDeviceOwner() && runCatching { dpm.isPackageSuspended(admin, pkg) }.getOrDefault(false)
@@ -122,19 +116,32 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
     override fun applyAppBlocking(packages: Collection<String>, blocked: Boolean): List<String> =
         if (isDeviceOwner()) setSuspended(packages, blocked) else super.applyAppBlocking(packages, blocked)
 
-    /** Suspends every installed app on the blocked list. Cheap enough to call often (app open, new installs). */
-    override fun enforceBlockedApps() {
+    /** Also sets an alarm for when it next needs to run. Only changes what's out of date, so it can be called often. */
+    override fun enforceBlockList() {
         if (!isDeviceOwner()) return
-        val pending = AppPreferences(context).blockedApps.filter { isInstalled(it) && !isSuspended(it) }
-        if (pending.isNotEmpty()) {
-            setSuspended(pending, true)
-            AppLog.i(TAG, "Suspended blocked apps: $pending")
+        val prefs = AppPreferences(context)
+        val blockedNow = BlockHours.appsNow(prefs)
+        val (toSuspend, toRestore) = prefs.blockedApps
+            .filter { isInstalled(it) && isSuspended(it) != (it in blockedNow) }
+            .partition { it in blockedNow }
+        setSuspended(toSuspend, true)
+        setSuspended(toRestore, false)
+        if (toSuspend.isNotEmpty() || toRestore.isNotEmpty()) AppLog.i(TAG, "Suspended $toSuspend, restored $toRestore")
+
+        val sites = blockedSitesNow()
+        for (pkg in chromePackages()) {
+            runCatching {
+                if (!dpm.getApplicationRestrictions(admin, pkg).getStringArray(CHROME_BLOCKLIST_KEY).contentEquals(sites)) {
+                    dpm.setApplicationRestrictions(admin, pkg, chromePolicyBundle())
+                }
+            }.onFailure { AppLog.w(TAG, "Chrome blocked sites for $pkg: ${it.message}") }
         }
+        BlockHoursReceiver.scheduleNext(context, prefs)
     }
 
     /** Called when a package is installed or updated. */
     override fun onPackageInstalled(pkg: String) {
-        if (isDeviceOwner() && pkg in AppPreferences(context).blockedApps) {
+        if (isDeviceOwner() && pkg in BlockHours.appsNow(AppPreferences(context))) {
             setSuspended(listOf(pkg), true)
             AppLog.i(TAG, "Suspended newly installed blocked app $pkg")
         }
@@ -228,13 +235,16 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
         putBoolean(CHROME_SAFESEARCH_KEY, true)
         putInt("ForceYouTubeRestrict", 1) // 1 = moderate restricted mode
         // "reddit.com" blocks the site and all its subdomains, in normal and incognito tabs.
-        putStringArray("URLBlocklist", AppPreferences(context).customBlockedSites.sorted().toTypedArray())
+        putStringArray(CHROME_BLOCKLIST_KEY, blockedSitesNow())
     }
+
+    private fun blockedSitesNow(): Array<String> = BlockHours.sitesNow(AppPreferences(context)).sorted().toTypedArray()
 
     companion object {
         private const val TAG = "DeviceOwnerManager"
         private const val CHROME_INCOGNITO_KEY = "IncognitoModeAvailability"
         private const val CHROME_SAFESEARCH_KEY = "ForceGoogleSafeSearch"
+        private const val CHROME_BLOCKLIST_KEY = "URLBlocklist"
 
         /** What Android is told to lock, and what to tell the user if that fails. */
         private val STRICT_RESTRICTIONS = mapOf(

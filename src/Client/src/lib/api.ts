@@ -3,6 +3,9 @@
 export type PartnerStatus = "pending" | "confirmed" | "stopped";
 export type PartnerInvitation = { name: string; status: PartnerStatus };
 
+export type ActivityHistory = { deviceId: string; iterations: number };
+export type ActivityPage = { entries: { id: string; ciphertext: string }[]; nextAfter?: string };
+
 export class ApiError extends Error {
   constructor(readonly status: number) {
     super(`The API answered with status ${status}`);
@@ -34,7 +37,29 @@ export async function respondToInvitation(linkToken: string, answer: "confirmed"
   }
 }
 
-/** The API answers 401 to a token it didn't sign, and 404 to one for a partner who was changed or removed. */
+/** What's needed, with the app password, to decrypt a phone's activity. Undefined if the link no longer works. */
+export async function getActivityHistory(linkToken: string): Promise<ActivityHistory | undefined> {
+  try {
+    const response = await call("/activity-history", { token: linkToken });
+    return (await response.json()) as ActivityHistory;
+  } catch (error) {
+    if (isUnknownLink(error)) return undefined;
+    throw error;
+  }
+}
+
+/** A page of encrypted activity, or undefined if the link no longer works. */
+export async function getActivityEntries(linkToken: string, after?: string): Promise<ActivityPage | undefined> {
+  try {
+    const response = await call(`/activity-history/entries${after ? `?after=${after}` : ""}`, { token: linkToken });
+    return (await response.json()) as ActivityPage;
+  } catch (error) {
+    if (isUnknownLink(error)) return undefined;
+    throw error;
+  }
+}
+
+/** The API answers 401 to a token that it didn't sign or that has expired, and 404 to one for a partner who was changed or removed. */
 function isUnknownLink(error: unknown) {
   return error instanceof ApiError && (error.status === 401 || error.status === 404);
 }

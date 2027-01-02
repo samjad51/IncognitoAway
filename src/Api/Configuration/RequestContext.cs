@@ -14,8 +14,14 @@ public interface IRequestContext
     /// <exception cref="UnauthorizedException">The request has no partner link token.</exception>
     string PartnerId { get; }
 
+    /// <exception cref="UnauthorizedException">The request has no activity link token.</exception>
+    ActivityLink ActivityLink { get; }
+
     string IpAddress { get; }
 }
+
+/// <param name="LinkId">Matches the device's history until its links are replaced.</param>
+public record ActivityLink(string DeviceId, string LinkId);
 
 public class RequestContext : IRequestContext
 {
@@ -30,9 +36,18 @@ public class RequestContext : IRequestContext
 
     public string PartnerId => GetSubject(TokenAudiences.PartnerLink);
 
+    public ActivityLink ActivityLink => new(
+        GetClaim(TokenAudiences.ActivityLink, JwtRegisteredClaimNames.Sub),
+        GetClaim(TokenAudiences.ActivityLink, JwtRegisteredClaimNames.Jti));
+
     public string IpAddress => _httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
     private string GetSubject(string audience)
+    {
+        return GetClaim(audience, JwtRegisteredClaimNames.Sub);
+    }
+
+    private string GetClaim(string audience, string claim)
     {
         var user = _httpContextAccessor.HttpContext?.User;
 
@@ -41,6 +56,6 @@ public class RequestContext : IRequestContext
             throw new UnauthorizedException();
         }
 
-        return user.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? throw new UnauthorizedException();
+        return user.FindFirstValue(claim) ?? throw new UnauthorizedException();
     }
 }

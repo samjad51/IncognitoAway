@@ -126,10 +126,10 @@ export default function Home() {
 
       <section className="pb-24 sm:pb-32">
         <Container className="grid gap-10 md:grid-cols-2 md:gap-16">
-          <h2 className="headline-lg">Your activity stays on your phone.</h2>
+          <h2 className="headline-lg">Your activity stays yours.</h2>
           <div className="text-mist">
             <p>
-              There&rsquo;s no account to create. The activity record is kept on the phone, where you can see it and delete it.
+              There&rsquo;s no account to create. The activity record is kept on the phone, where you can see it and delete it. If you choose to view it on the web too, it&rsquo;s encrypted with your app password first.
               Only notifications from supported browsers are checked.
             </p>
             <p className="mt-4">

@@ -45,6 +45,7 @@ import com.smajenterprise.incognitoaway.app.navigation.TopLevelDestination
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ChangeMethod
 import com.smajenterprise.incognitoaway.core.model.SetupFor
+import com.smajenterprise.incognitoaway.core.network.ApiClient
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
@@ -64,6 +65,7 @@ import com.smajenterprise.incognitoaway.core.ui.components.SwitchRow
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
+import com.smajenterprise.incognitoaway.feature.activityweb.domain.ActivityWebView
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
@@ -71,7 +73,6 @@ import com.smajenterprise.incognitoaway.feature.changelock.ui.CreateTokenSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.EmailAlertsSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.PartnerPurpose
 import com.smajenterprise.incognitoaway.feature.changelock.ui.PartnerSheet
-import com.smajenterprise.incognitoaway.feature.partneralerts.data.PartnerAlertsApi
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerStatus
@@ -170,6 +171,7 @@ class LockActivity : ScreenActivity() {
         when (task) {
             null, TASK_CHOOSE_METHOD -> Unit
             TASK_PASSWORD -> startPasswordFlow()
+            TASK_PARTNER -> partnerSheet = PartnerPurpose.EDIT
             else -> onMethodChosen(ChangeMethod.fromName(task))
         }
         intent.removeExtra(EXTRA_TASK)
@@ -235,6 +237,7 @@ class LockActivity : ScreenActivity() {
     private fun removePassword() {
         PartnerAlerts.record(this, PartnerEvent.PASSWORD_REMOVED)
         prefConfig.appPassword = ""
+        ActivityWebView.turnOff(this) // it's encrypted with the password
         prefConfig.askPasswordOnOpen = true // the default for the next password
         passwordStep = PasswordStep.NONE
         refresh()
@@ -246,6 +249,7 @@ class LockActivity : ScreenActivity() {
         if (hasPassword) PartnerAlerts.record(this, PartnerEvent.PASSWORD_REMOVED)
         prefConfig.changeMethod = ChangeMethod.PASSWORD
         prefConfig.appPassword = ""
+        ActivityWebView.turnOff(this) // it's encrypted with the password
         prefConfig.askPasswordOnOpen = true // the default for the next password
         removingUnlockMethod = false
         refresh()
@@ -267,12 +271,18 @@ class LockActivity : ScreenActivity() {
 
     private fun savePartner(email: String) {
         val isFirst = partner.isEmpty() && email.isNotEmpty()
-        PartnerAlerts.setPartner(this, email)
+        changePartner(email)
         partnerSheet = null
         newPartner = null
         refresh()
         if (isFirst) offerEmailAlerts()
         else showMessage(if (email.isEmpty()) "${setupFor.contactTitle} removed" else if (partnerAlertsOn) "Saved. We'll email them to ask if they accept." else "Saved")
+    }
+
+    private fun changePartner(email: String) {
+        val changed = email != prefConfig.accountabilityPartner
+        PartnerAlerts.setPartner(this, email)
+        if (changed) ActivityWebView.partnerChanged(this)
     }
 
     private fun offerEmailAlerts() {
@@ -289,7 +299,7 @@ class LockActivity : ScreenActivity() {
             refresh()
             showMessage(
                 when {
-                    result.exceptionOrNull() is PartnerAlertsApi.TooManyRequests -> "We've emailed them several times today. Try again tomorrow."
+                    result.exceptionOrNull() is ApiClient.TooManyRequests -> "We've emailed them several times today. Try again tomorrow."
                     result.isFailure -> "Couldn't send it. Check your connection and try again."
                     partnerStatus == PartnerStatus.PENDING -> "Invitation sent again"
                     else -> "They've already answered"
@@ -301,7 +311,7 @@ class LockActivity : ScreenActivity() {
     private fun turnOnPartnerOnly(email: String) {
         PartnerAlerts.record(this, PartnerEvent.CHANGED_TO_PARTNER) // before the change, so a partner being replaced hears too
         val isFirst = partner.isEmpty()
-        PartnerAlerts.setPartner(this, email)
+        changePartner(email)
         prefConfig.changeMethod = ChangeMethod.PARTNER
         newOnlyPartner = null
         refresh()
@@ -338,7 +348,7 @@ class LockActivity : ScreenActivity() {
                 showMessage(if (partnerStatus == PartnerStatus.CONFIRMED) "Email alerts are on" else "We've emailed them to ask if they accept")
             } else {
                 emailAlertsError = when {
-                    failure is PartnerAlertsApi.TooManyRequests -> "We can't send any more invitations right now. Please try again later."
+                    failure is ApiClient.TooManyRequests -> "We can't send any more invitations right now. Please try again later."
                     !isOnline() -> "You're not connected to the internet. Connect, then try again."
                     else -> "We couldn't turn on email alerts. Please try again later."
                 }
@@ -582,6 +592,9 @@ class LockActivity : ScreenActivity() {
         else -> "Waiting for a connection to set up email alerts"
     }
 
+    private fun webViewWarning(): String =
+        if (prefConfig.activityWebOn) "\n\nYou won't be able to view activity on the web any more, and the copy there will be deleted." else ""
+
     @Composable
     private fun Dialogs() {
         when (passwordStep) {
@@ -602,8 +615,8 @@ class LockActivity : ScreenActivity() {
                 message = PartnerAlerts.withEmailWarning(
                     prefConfig,
                     "Anyone using this phone will be able to open ${AppConstants.APP_NAME} and see its settings and recorded activity.\n\n" +
-                            if (changeMethod.needsCode) "Turning off or unblocking anything will still need an unlock code."
-                            else "They'll also be able to turn off protection and unblock sites and apps."
+                            (if (changeMethod.needsCode) "Turning off or unblocking anything will still need an unlock code."
+                            else "They'll also be able to turn off protection and unblock sites and apps.") + webViewWarning()
                 ),
                 confirmLabel = "Turn off password",
                 destructive = true,
@@ -626,7 +639,7 @@ class LockActivity : ScreenActivity() {
             ApproveChangeSheet(
                 title = "Remove the unlock method?",
                 message = "Anyone using this phone will be able to turn off protection and unblock sites and apps straight away." +
-                        if (hasPassword) "\n\nYour app password will be removed too, so anyone can open ${AppConstants.APP_NAME} and see its settings and recorded activity." else "",
+                        if (hasPassword) "\n\nYour app password will be removed too, so anyone can open ${AppConstants.APP_NAME} and see its settings and recorded activity." + webViewWarning() else "",
                 confirmLabel = "Remove",
                 event = null, // removeUnlockMethod reports it
                 warnOfEmail = true,
@@ -709,7 +722,8 @@ class LockActivity : ScreenActivity() {
             ApproveChangeSheet(
                 title = "Remove your ${setupFor.contact}?",
                 message = (if (partnerAlertsOn) "$partner will be told, and won't get any more alerts." else "$partner will be removed from this phone.") +
-                        if (changeMethod.needsCode) " You'll only be able to use codes created 3 days earlier." else "",
+                        (if (changeMethod.needsCode) " You'll only be able to use codes created 3 days earlier." else "") +
+                        if (prefConfig.activityWebOn) " Their link to this phone's activity will stop working, and the copy on the web will be deleted." else "",
                 confirmLabel = "Remove",
                 event = null, // the API tells them
                 destructive = true,
@@ -721,7 +735,8 @@ class LockActivity : ScreenActivity() {
         newOnlyPartner?.let { email ->
             val title = "Only accept codes from your ${setupFor.contact}?"
             val message = "A code sent to $email will be the only way to turn off or unblock anything, including this setting. " +
-                    "Your password and 3-day codes won't work."
+                    "Your password and 3-day codes won't work." +
+                    if (prefConfig.activityWebOn && email != partner) "\n\nWe'll email them a link to view this phone's activity. The link we sent to $partner will stop working." else ""
             // Already a partner on the 3-day delay: this only takes a way out away, so it doesn't need approval.
             if (changeMethod == ChangeMethod.DELAY && email == partner) {
                 ConfirmSheet(title, PartnerAlerts.withEmailWarning(prefConfig, message), "Turn on", onConfirm = { turnOnPartnerOnly(email) }, onDismiss = { newOnlyPartner = null })
@@ -740,7 +755,8 @@ class LockActivity : ScreenActivity() {
                 title = if (partner.isEmpty()) "Add this ${setupFor.contact}?" else "Change your ${setupFor.contact}?",
                 message = "New address: $email" +
                         (if (!partnerAlertsOn) "" else "\n\nWe'll ask them to accept email alerts" + if (partner.isEmpty()) "." else ", and tell your current ${setupFor.contact} they've been replaced.") +
-                        if (changeMethod.needsCode) "\n\nUnlock codes sent here will work straight away on this phone." else "",
+                        (if (changeMethod.needsCode) "\n\nUnlock codes sent here will work straight away on this phone." else "") +
+                        if (prefConfig.activityWebOn) "\n\nWe'll email them a link to view this phone's activity. The link we sent to $partner will stop working." else "",
                 confirmLabel = if (partner.isEmpty()) "Add" else "Change",
                 event = null, // the API tells the old partner
                 offerPassword = false,
@@ -774,7 +790,7 @@ class LockActivity : ScreenActivity() {
         val exists = hasPassword
 
         fun save() {
-            error = Authentication.newPasswordError(password, confirm)
+            error = Authentication.newPasswordError(password, confirm, ActivityWebView.minPasswordLength(prefConfig))
             if (error == null) {
                 prefConfig.appPassword = password
                 if (switchingToPassword) {
@@ -800,6 +816,13 @@ class LockActivity : ScreenActivity() {
                         else "You'll need this to open the app, and to turn off or unblock anything. Keep it somewhere safe.",
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    if (prefConfig.activityWebOn) {
+                        Text(
+                            "It also encrypts your activity on the web, so it needs at least ${ActivityWebView.MIN_PASSWORD_LENGTH} characters. " +
+                                    "Activity that's already there keeps the old password. If someone else knows the old one, turn View on the web off and on again to delete it.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                     PasswordField(password, { password = it; error = null }, "New password", imeAction = ImeAction.Next)
                     PasswordField(confirm, { confirm = it; error = null }, "Confirm password", error = error, onImeAction = ::save)
                     if (exists) {
@@ -820,15 +843,19 @@ class LockActivity : ScreenActivity() {
     }
 
     companion object {
-        /** [TASK_PASSWORD], [TASK_CHOOSE_METHOD], or the name of the [ChangeMethod] to set up. */
+        /** [TASK_PASSWORD], [TASK_PARTNER], [TASK_CHOOSE_METHOD], or the name of the [ChangeMethod] to set up. */
         private const val EXTRA_TASK = "Task"
         private const val TASK_PASSWORD = "AppPassword"
+        private const val TASK_PARTNER = "Partner"
         private const val TASK_CHOOSE_METHOD = "ChooseMethod"
         /** Keeps the refresh indicator up long enough to be seen when there's nothing to wait for. */
         private const val MIN_REFRESH_MILLIS = 500L
 
         /** Opens the screen ready to set or change the app password. */
         fun setPasswordIntent(context: Context): Intent = taskIntent(context, TASK_PASSWORD)
+
+        /** Opens the screen ready to add or change the partner. */
+        fun editPartnerIntent(context: Context): Intent = taskIntent(context, TASK_PARTNER)
 
         fun chooseMethodIntent(context: Context): Intent = taskIntent(context, TASK_CHOOSE_METHOD)
 

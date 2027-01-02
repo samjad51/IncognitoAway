@@ -19,7 +19,7 @@ export default function Privacy() {
         </p>
         <p>
           <strong>
-            The app has no accounts, ads or analytics. It only sends us information if you turn on email alerts for an accountability partner.
+            The app has no accounts, ads or analytics. It only sends us information if you turn on email alerts for an accountability partner, or choose to view activity on the web.
           </strong>
         </p>
         <p>
@@ -32,9 +32,33 @@ export default function Privacy() {
           <li>Your settings, app password, blocked sites and blocked apps.</li>
           <li>
             If Activity is on: videos and music played, files downloaded and incognito tabs opened in supported browsers. You can
-            delete this record or turn it off.
+            delete this record or turn it off. It stays on your phone unless you turn on View on the web.
           </li>
         </ul>
+
+        <h2>Viewing activity on the web</h2>
+        <p>
+          This is off until you turn it on under Activity. While it&rsquo;s on, new activity is encrypted on the phone with a key
+          made from your app password, then sent to us. That covers videos and music played, files downloaded and incognito
+          tabs opened. It&rsquo;s decrypted in the browser where the password is entered. The password itself isn&rsquo;t sent to us.
+        </p>
+        <p>
+          The app also sends us your accountability partner&rsquo;s email address, and we email them a link to your activity. Anyone with
+          both the link and your app password can see it. Anyone with only the link can download the encrypted copy and try to guess the password. The link lasts a year, unless you turn this off or change your partner first.
+          You can send the email again from the app. Only add someone who has agreed to be your partner.
+        </p>
+        <p>
+          We store your partner&rsquo;s email address and the encrypted activity. We can
+          see how much activity there is and when it was sent. The protection depends on your password, so choose one that&rsquo;s hard
+          to guess.
+        </p>
+        <p>
+          The phone also checks in about every 6 hours, with an ID that identifies your copy of the app. The ID is part of the link to
+          your activity, and is combined with your password to make the key. To limit how many emails are sent, we keep a scrambled form of your partner&rsquo;s address for about a day. We delete each entry 30 days after it&rsquo;s sent, or when you delete it in the app. If you change your app password, activity that was already sent can still be opened with the old one until it&rsquo;s deleted. We delete everything
+          when you turn this off, or remove your app password or partner, or after the app hasn&rsquo;t checked in for 30 days. Deleting needs the
+          phone to have a connection. After you turn it off, we keep only the ID, for up to 30 days after the app last checked in, unless you also use partner alerts.
+          Emails already sent stay in your partner&rsquo;s inbox.
+        </p>
 
         <h2>What the web filter sends</h2>
         <p>
@@ -76,7 +100,7 @@ export default function Privacy() {
         <ul>
           <li><strong>Notification access</strong> finds incognito tabs. Only notifications from supported browsers are checked.</li>
           <li><strong>VPN</strong> runs the web filter on your phone. Your browsing isn&rsquo;t routed through our servers.</li>
-          <li><strong>Accessibility access</strong> shows which app was opened, and the title of the screen, so blocked apps can be covered. If you turn on uninstall protection, the settings screens that would turn it off are covered too. It can&rsquo;t see what you type, and none of this is stored or sent.</li>
+          <li><strong>Accessibility access</strong> shows which app was opened, and the title of the screen, so blocked apps can be covered. If you turn on uninstall protection, the settings screens that would turn it off are covered too. If you block browser DNS settings, it also sees what&rsquo;s tapped in a browser&rsquo;s settings, so that one can be covered. It can&rsquo;t see what you type, and none of this is stored or sent.</li>
           <li><strong>Device admin</strong> stops the app being uninstalled, if you turn on uninstall protection. It can&rsquo;t lock or erase your phone.</li>
         </ul>
 

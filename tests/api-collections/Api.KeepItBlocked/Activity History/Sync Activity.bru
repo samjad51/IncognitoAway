@@ -1,0 +1,37 @@
+meta {
+  name: Sync Activity
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{host}}/devices/activity-history/sync
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{deviceToken}}
+}
+
+body:json {
+  {
+    "entries": [
+      {
+        "id": "0b2f1c5e-3d4a-4f6b-8c7d-9e0f1a2b3c4d",
+        "ciphertext": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    ],
+    "deletedIds": []
+  }
+}
+
+tests {
+  test("Activity synced", function () {
+      expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Takes up to 100 entries and 100 deleted IDs. Configure Activity History has to be sent first.
+}

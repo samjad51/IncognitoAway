@@ -2,6 +2,11 @@
 <!-- Strict protection (Device Owner). Never add these to the main or play manifests: Google Play doesn't allow them. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- To suspend and restore blocked apps exactly when their hours start and end. Play restricts USE_EXACT_ALARM. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application>
         <activity
             android:name=".feature.protection.ui.ProtectionLevelActivity"
@@ -20,6 +25,17 @@
                 android:resource="@xml/device_admin" />
             <intent-filter>
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".feature.protection.receiver.BlockHoursReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
 

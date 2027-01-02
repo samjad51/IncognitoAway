@@ -14,6 +14,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.await
 import com.smajenterprise.incognitoaway.core.logging.AppLog
+import com.smajenterprise.incognitoaway.core.network.ApiClient
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.feature.partneralerts.data.PartnerAlertsApi
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
@@ -41,7 +42,7 @@ class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(con
         } catch (e: IOException) {
             AppLog.d(TAG, "Couldn't check in: ${e.message}")
             Result.retry()
-        } catch (e: PartnerAlertsApi.Refused) {
+        } catch (e: ApiClient.Refused) {
             AppLog.d(TAG, "Check-in refused: ${e.message}")
             Result.failure()
         }
@@ -51,7 +52,7 @@ class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(con
         val token = PartnerAlerts.deviceToken(prefs)
         val status = try {
             if (PartnerAlerts.isPartnerSaved(prefs)) sync(prefs, token) else PartnerAlerts.savePartner(prefs, token)
-        } catch (e: PartnerAlertsApi.UnknownDevice) {
+        } catch (e: ApiClient.UnknownDevice) {
             PartnerAlerts.forgetDeviceToken(prefs, token)
             throw e // tried again with a new token
         }
@@ -80,7 +81,7 @@ class PartnerSyncWorker(context: Context, params: WorkerParameters) : Worker(con
             try {
                 PartnerAlerts.sendEvents(prefs, token)
                 PartnerAlertsApi.removePartner(token)
-            } catch (e: PartnerAlertsApi.UnknownDevice) {
+            } catch (e: ApiClient.UnknownDevice) {
                 PartnerAlerts.forgetDeviceToken(prefs, token) // the API has nothing left to remove
             }
         }

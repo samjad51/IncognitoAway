@@ -16,7 +16,9 @@ const FEATURES = [
     points: [
       ["Choice of filter", "The recommended filter blocks adult, scam and malware sites. Others add ads, drugs, or VPN and proxy sites. You can also use your own NextDNS or Control D profile."],
       ["Your blocked sites", "Add any website. The whole site is blocked."],
-      ["SafeSearch", "Keep it on in Google, Bing, YouTube, DuckDuckGo, Brave Search and Yandex."],
+      ["SafeSearch", "Keep it on in Google, Bing, DuckDuckGo, Brave Search and Yandex."],
+      ["YouTube Restricted Mode", "Hide videos that may be mature. It also turns off comments on all YouTube videos."],
+      ["Harder to get around", "Well-known DNS services are blocked, and Chrome’s secure DNS setting can be covered with a block screen."],
       ["Pictures and videos", "Hide media on Reddit and X while posts and replies keep working."],
     ],
   },
@@ -36,6 +38,7 @@ const FEATURES = [
     intro: "Covers the apps you choose with a block screen when they’re opened.",
     points: [
       ["Popular apps first", "TikTok, Reddit, Instagram, Snapchat, Discord and others are one tap away. Block the app, its website, or both."],
+      ["Set the hours", "Block an app or website all day, or only at certain times, such as TikTok from 9 am to 5 pm."],
       ["Stays blocked", "Updating or reinstalling an app doesn’t unblock it."],
       ["Your own message", "Write what the block screen says, such as “Go for a walk instead”."],
     ],
@@ -46,7 +49,8 @@ const FEATURES = [
     intro: "A record of what was played, downloaded or opened privately in supported browsers.",
     points: [
       ["Separate from the browser", "Clearing the browser’s history doesn’t clear this."],
-      ["Kept on the phone", "It’s never sent anywhere. Record always, during scheduled hours, or never."],
+      ["Kept on the phone", "It stays there unless you choose to view it on the web. Record always, during scheduled hours, or never."],
+      ["View it on the web", "Turn this on and we’ll email your accountability partner a link. It opens in any browser with your app password, which encrypts the activity before it leaves the phone."],
     ],
   },
   {

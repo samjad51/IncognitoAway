@@ -83,11 +83,14 @@ import com.smajenterprise.incognitoaway.core.ui.components.StatusHero
 import com.smajenterprise.incognitoaway.core.ui.components.StatusMark
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.colors
+import com.smajenterprise.incognitoaway.core.ui.components.label
 import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
 import com.smajenterprise.incognitoaway.core.ui.components.openAppNotificationSettings
 import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
+import com.smajenterprise.incognitoaway.core.ui.components.timeLabel
 import com.smajenterprise.incognitoaway.core.ui.theme.IncognitoAwayTheme
 import com.smajenterprise.incognitoaway.feature.activitylog.ui.LogViewActivity
+import com.smajenterprise.incognitoaway.feature.activityweb.service.ActivitySyncWorker
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlockingStatus
 import com.smajenterprise.incognitoaway.feature.appblocking.service.AppBlockService
@@ -109,9 +112,7 @@ import com.smajenterprise.incognitoaway.feature.protection.ui.StrictFeature
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoCoverage
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.NotificationAccessSheet
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.TabBlockingActivity
-import com.smajenterprise.incognitoaway.feature.tabblocking.ui.label
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.openBrowserNotificationSettings
-import com.smajenterprise.incognitoaway.feature.tabblocking.ui.timeLabel
 import com.smajenterprise.incognitoaway.feature.uninstallprotection.domain.UninstallProtection
 import com.smajenterprise.incognitoaway.feature.uninstallprotection.domain.UninstallProtectionStatus
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.AlwaysOnVpn
@@ -182,6 +183,7 @@ class DashboardActivity : ScreenActivity() {
         prefConfig = AppPreferences(applicationContext)
         HealthCheckWorker.schedule(this)
         PartnerSyncWorker.schedule(this)
+        ActivitySyncWorker.schedule(this)
 
         setContent {
             IncognitoAwayTheme {
@@ -412,7 +414,7 @@ class DashboardActivity : ScreenActivity() {
         if (!manager.isDeviceOwner()) return
         Thread {
             // Catches blocked apps installed while the install watcher wasn't running.
-            manager.enforceBlockedApps()
+            manager.enforceBlockList()
             if (!manager.getStrictStatus().allApplied && manager.applyStrictPolicies().success) runOnUiThread { refresh() }
         }.start()
     }

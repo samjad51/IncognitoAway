@@ -1,0 +1,32 @@
+meta {
+  name: Configure Activity History
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{host}}/devices/activity-history
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{deviceToken}}
+}
+
+body:json {
+  {
+    "iterations": 600000,
+    "partnerEmail": "partner@example.com"
+  }
+}
+
+tests {
+  test("Activity history saved", function () {
+      expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Also emails the partner a link that lasts a year. Answers 429 and saves nothing if they've had 5 today. Changing `partnerEmail` stops earlier links working.
+}

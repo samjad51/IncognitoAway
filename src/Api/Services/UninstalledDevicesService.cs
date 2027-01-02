@@ -17,10 +17,12 @@ public class UninstalledDevicesService
     private static readonly TimeSpan LongestNormalGap = TimeSpan.FromHours(7);
     private static readonly TimeSpan ForgetAfter = TimeSpan.FromDays(30);
     private static readonly TimeSpan KeepEventsFor = TimeSpan.FromDays(90);
+    private static readonly TimeSpan KeepActivityFor = TimeSpan.FromDays(30);
     private static readonly TimeSpan LongestRateLimitWindow = TimeSpan.FromDays(1);
 
     private readonly IDevicesRepository _devicesRepository;
     private readonly IDeviceEventsRepository _deviceEventsRepository;
+    private readonly IActivityEntriesRepository _activityEntriesRepository;
     private readonly IRateLimitsRepository _rateLimitsRepository;
     private readonly ISilenceChecksRepository _silenceChecksRepository;
     private readonly PartnerAlertsService _partnerAlertsService;
@@ -34,6 +36,7 @@ public class UninstalledDevicesService
     public UninstalledDevicesService(
         IDevicesRepository devicesRepository,
         IDeviceEventsRepository deviceEventsRepository,
+        IActivityEntriesRepository activityEntriesRepository,
         IRateLimitsRepository rateLimitsRepository,
         ISilenceChecksRepository silenceChecksRepository,
         PartnerAlertsService partnerAlertsService,
@@ -46,6 +49,7 @@ public class UninstalledDevicesService
     {
         _devicesRepository = devicesRepository;
         _deviceEventsRepository = deviceEventsRepository;
+        _activityEntriesRepository = activityEntriesRepository;
         _rateLimitsRepository = rateLimitsRepository;
         _silenceChecksRepository = silenceChecksRepository;
         _partnerAlertsService = partnerAlertsService;
@@ -69,6 +73,7 @@ public class UninstalledDevicesService
 
         await _rateLimitsRepository.DeleteOlderThan(now - LongestRateLimitWindow);
         await _deviceEventsRepository.DeleteOlderThan(now - KeepEventsFor);
+        await _activityEntriesRepository.DeleteOlderThan(now - KeepActivityFor);
 
         await SendUnsentEvents();
 

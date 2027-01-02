@@ -12,7 +12,7 @@ enum class ChangeMethod {
 
     fun summary(setupFor: SetupFor): String = when (this) {
         PASSWORD -> "Instant, for anyone who knows it"
-        DELAY -> "Create an unlock code, save it, then use it 3 days later. Or get an instant code from ${setupFor.aContact}."
+        DELAY -> "Don't give in to impulse. You have to wait 3 days to turn off protection. In a genuine hurry? You can get an instant code from ${setupFor.aContact}."
         PARTNER -> "Only a code sent to ${setupFor.aContact} works. Your password and 3-day codes won't."
     }
 

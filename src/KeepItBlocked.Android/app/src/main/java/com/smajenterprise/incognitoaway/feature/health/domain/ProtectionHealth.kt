@@ -64,6 +64,11 @@ object ProtectionHealth {
                         ProtectionProblem.Kind.APP_BLOCKING_STOPPED, "App blocking has stopped",
                         "Accessibility access was turned off, so your blocked apps can be opened.", Tone.CRITICAL
                     ))
+                } else if (prefs.blockBrowserDns && prefs.contentFilterEnabled && prefs.appBlockingWasOn && !AppBlocking.hasAccess(context)) {
+                    add(ProtectionProblem(
+                        ProtectionProblem.Kind.APP_BLOCKING_STOPPED, "Browser DNS settings aren't blocked",
+                        "Accessibility access was turned off, so a browser can be set to skip the web filter.", Tone.CRITICAL
+                    ))
                 }
             }
             if (UninstallProtection.status(context, prefs) == UninstallProtectionStatus.STOPPED) {

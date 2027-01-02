@@ -11,7 +11,7 @@ public class EmailTests
 {
     private static readonly PartnerRecipient Recipient = new("a@example.com", "O'Neil", "https://example.test/partner-alerts?a=1&token=x");
 
-    public static TheoryData<string> Names => ["confirmation", "events", "silence", "removed", "code"];
+    public static TheoryData<string> Names => ["confirmation", "events", "silence", "removed", "code", "activity"];
 
     [Theory]
     [MemberData(nameof(Names))]
@@ -44,6 +44,7 @@ public class EmailTests
             "events" => PartnerAlertEmails.Events(Recipient, [new PartnerNotification("The web filter stopped.", DateTimeOffset.UnixEpoch)]),
             "silence" => PartnerAlertEmails.Silence(Recipient, 24),
             "removed" => PartnerAlertEmails.Removed(Recipient.To, Recipient.Name),
+            "activity" => ActivityLinkEmails.Link(Recipient.To, Recipient.Name, Recipient.Link),
             _ => UnlockCodeEmails.UnlockCode(Recipient.To, "eyJ.code.x")
         };
     }

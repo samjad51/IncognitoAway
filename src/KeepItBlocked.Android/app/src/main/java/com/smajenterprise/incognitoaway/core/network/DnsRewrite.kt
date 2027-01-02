@@ -4,11 +4,12 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.nio.ByteBuffer
 
-/** Answers a DNS query for one name with the addresses of another. */
+/** Answers DNS queries on the phone: with the addresses of another name, or by saying the name doesn't exist. */
 object DnsRewrite {
     const val TYPE_A = 1
     const val TYPE_AAAA = 28
     private const val HEADER = 12
+    private const val NAME_NOT_FOUND = 3
     /** Short, so turning the setting on or off takes effect within a few minutes. */
     private const val MAX_TTL = 300L
 
@@ -28,6 +29,22 @@ object DnsRewrite {
         val records = addresses(response, type)
         return reply(query, questionEnd, type, rcode, records.map { it.second }, records.minOfOrNull { it.first } ?: 0)
     }
+
+    /** [response] with every answer kept for at most [seconds], so that a change to what's blocked soon takes effect. */
+    fun capTtl(response: ByteArray, seconds: Int): ByteArray {
+        val capped = ByteBuffer.wrap(response.copyOf())
+        var pos = HEADER
+        repeat(capped.getShort(4).toInt() and 0xFFFF) { pos = skipName(response, pos) + 4 }
+        repeat(capped.getShort(6).toInt() and 0xFFFF) {
+            pos = skipName(response, pos)
+            if ((capped.getInt(pos + 4).toLong() and 0xFFFFFFFFL) > seconds) capped.putInt(pos + 4, seconds)
+            pos += 10 + (capped.getShort(pos + 8).toInt() and 0xFFFF)
+        }
+        return capped.array()
+    }
+
+    /** The reply to [query] that says its name doesn't exist. */
+    fun nameNotFound(query: ByteArray): ByteArray = reply(query, questionEnd(query), 0, NAME_NOT_FOUND, emptyList(), 0)
 
     /** The (TTL, address) of every record of [type] in [response]. */
     private fun addresses(response: ByteArray, type: Int): List<Pair<Long, ByteArray>> {

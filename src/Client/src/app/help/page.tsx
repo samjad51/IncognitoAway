@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ButtonLink, Container, PageHeader } from "@/components/ui";
-import { DIAL_CODE, RECOVER_URL, SITE } from "@/content/site";
+import { ACTIVITY_EMAIL_SUBJECT, DIAL_CODE, RECOVER_URL, SITE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Help",
@@ -128,6 +128,23 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
         <p>
           If they were told your phone stopped checking in but the app is still installed, the phone was probably off, offline or
           saving battery.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "activity-link",
+    title: "I can’t find my link to view activity",
+    body: (
+      <>
+        <ul>
+          <li>Search your email for <strong>&ldquo;{ACTIVITY_EMAIL_SUBJECT}&rdquo;</strong>. Check your spam folder too.</li>
+          <li>It&rsquo;s sent to the address saved in the app, under Accountability partner or Parent or guardian in Lock.</li>
+          <li>To send it again, open Activity in the app on the phone, tap View on the web, then Send again.</li>
+        </ul>
+        <p>
+          The link lasts a year. It stops working sooner if web viewing is turned off or the address is changed in the app. You also
+          need the phone&rsquo;s app password, not a temporary one.
         </p>
       </>
     ),

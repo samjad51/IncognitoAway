@@ -1,0 +1,25 @@
+meta {
+  name: Send Activity Link
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{host}}/devices/activity-history/send-link
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{deviceToken}}
+}
+
+tests {
+  test("Activity link sent", function () {
+      expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Emails the partner the link again. Up to 5 are sent to an address each day, including the one from Configure Activity History.
+}

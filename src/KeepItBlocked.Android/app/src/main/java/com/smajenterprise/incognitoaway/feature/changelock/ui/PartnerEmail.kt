@@ -184,7 +184,7 @@ fun EmailAlertsSheet(
             (if (justAdded) "$partner is saved, and can give you unlock codes.\n\n" else "") +
                     "We'll ask ${if (justAdded) "them" else partner} to accept. After that, we'll email them when protection is turned off, reduced or stops working, " +
                     "and if the app stops checking in, such as when it's uninstalled.\n\n" +
-                    "They won't see which sites are visited or which apps are used.",
+                    "These emails don't say which sites are visited or which apps are used.",
             style = MaterialTheme.typography.bodyMedium
         )
         error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }

@@ -111,6 +111,20 @@ public class SilentDevicesTests : PartnerAlertsControllerTestsBase
     }
 
     [Fact]
+    public async Task Check_WhenActivityWasReceivedOver30DaysAgo_DeletesIt()
+    {
+        await _activityRepository.Create([new ActivityEntry { DeviceId = _device.Id!, Id = Guid.NewGuid().ToString(), Ciphertext = "" }]);
+
+        _timeProvider.Now += TimeSpan.FromDays(30);
+        await UninstalledDevicesService.Check();
+        _activityRepository.Entries.Should().ContainSingle();
+
+        _timeProvider.Now += TimeSpan.FromMinutes(1);
+        await UninstalledDevicesService.Check();
+        _activityRepository.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Check_WhenDeviceIsSilentFor30Days_ForgetsIt()
     {
         await SetUpConfirmedPartner();

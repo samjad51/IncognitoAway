@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -63,26 +65,33 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.lifecycleScope
 import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
 import com.smajenterprise.incognitoaway.app.navigation.TopLevelDestination
+import com.smajenterprise.incognitoaway.core.model.BlockingSchedule
 import com.smajenterprise.incognitoaway.core.model.MediaBlock
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.GroupDivider
+import com.smajenterprise.incognitoaway.core.ui.components.HoursChoice
+import com.smajenterprise.incognitoaway.core.ui.components.HoursFields
 import com.smajenterprise.incognitoaway.core.ui.components.IconBadge
 import com.smajenterprise.incognitoaway.core.ui.components.InfoBanner
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
 import com.smajenterprise.incognitoaway.core.ui.components.SheetCheck
+import com.smajenterprise.incognitoaway.core.ui.components.SheetOption
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.StatusMark
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.colors
+import com.smajenterprise.incognitoaway.core.ui.components.label
 import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
 import com.smajenterprise.incognitoaway.core.ui.components.openAppInfo
 import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
@@ -92,6 +101,7 @@ import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlockingSt
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.BlockableApp
 import com.smajenterprise.incognitoaway.feature.appblocking.service.AppBlockService
 import com.smajenterprise.incognitoaway.feature.appblocking.ui.AccessibilityAccessSheet
+import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockHours
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockList
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockListItem
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.Blocks
@@ -125,7 +135,10 @@ class BlockListActivity : ScreenActivity() {
     /** An app on this phone that isn't one of the popular services. */
     private data class AppEntry(val packageName: String, val title: String, val installed: Boolean, val icon: ImageBitmap?)
 
-    /** A change that takes something off the list, waiting for approval. */
+    /** A website or app being added to the list, or opened to change its hours. */
+    private class Editing(val item: BlockListItem, val title: String)
+
+    /** A change that takes something off the list or blocks it for fewer hours, waiting for approval. */
     private class Unblock(val title: String, val message: String, val confirmLabel: String, val events: List<PartnerEvent>, val action: () -> Unit)
 
     private lateinit var prefConfig: AppPreferences
@@ -147,6 +160,8 @@ class BlockListActivity : ScreenActivity() {
     private var sites by mutableStateOf(emptySet<String>())
     private var blockedApps by mutableStateOf(emptySet<String>())
     private var blockedMedia by mutableStateOf(emptySet<MediaBlock>())
+    private var hours by mutableStateOf(emptyMap<String, BlockingSchedule>())
+    private var clockIsAutomatic by mutableStateOf(true)
     private var blockMessage by mutableStateOf("")
 
     /** The popular services with an app on this phone, and its icon. */
@@ -156,6 +171,7 @@ class BlockListActivity : ScreenActivity() {
     private var browsingApps by mutableStateOf(false)
     private var editingMessage by mutableStateOf(false)
     private var openService by mutableStateOf<BlockableApp?>(null)
+    private var editing by mutableStateOf<Editing?>(null)
     private var pending by mutableStateOf<Unblock?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -188,6 +204,8 @@ class BlockListActivity : ScreenActivity() {
         super.onResume()
         refresh()
         loadApps()
+        // Brings the hours back at Strict if the clock has just been set to automatic.
+        Thread { dom.enforceBlockList() }.start()
     }
 
     private fun refresh() {
@@ -208,6 +226,8 @@ class BlockListActivity : ScreenActivity() {
         sites = prefConfig.customBlockedSites
         blockedApps = prefConfig.blockedApps
         blockedMedia = prefConfig.blockedMedia
+        hours = prefConfig.blockHours
+        clockIsAutomatic = prefConfig.clockIsAutomatic
         blockMessage = prefConfig.blockedAppMessage
     }
 
@@ -264,67 +284,125 @@ class BlockListActivity : ScreenActivity() {
 
     // ---- Changes ----
 
-    private fun changeService(service: BlockableApp, to: Blocks) {
+    /** [newHours] is null for all day. */
+    private fun changeService(service: BlockableApp, to: Blocks, newHours: BlockingSchedule?) {
         openService = null
-        val removed = blocksFor(service) - to
-        if (!removed.any) return saveService(service, to)
+        val before = blocksFor(service)
+        val removed = before - to
+        val fewerHours = before.any && to.any && BlockingSchedule.reducesHours(hours[BlockHours.key(service)], newHours)
+        if (!removed.any && !fewerHours) return saveService(service, to, newHours)
         pending = Unblock(
-            title = if (to.any) "Change what's blocked on ${service.title}?" else "Unblock ${service.title}?",
+            title = if (!removed.any) fewerHoursTitle(service.title) else if (to.any) "Change what's blocked on ${service.title}?" else "Unblock ${service.title}?",
             message = listOfNotNull(
                 "You'll be able to open ${service.site} again.".takeIf { removed.site },
                 "The ${service.title} app can be opened again.".takeIf { removed.app },
-                "Pictures and videos on ${service.title} will load again.".takeIf { removed.media && !to.site }
+                "Pictures and videos on ${service.title} will load again.".takeIf { removed.media && !to.site },
+                newHours?.takeIf { fewerHours }?.let { fewerHoursMessage(service.title, it) }
             ).joinToString("\n\n"),
             confirmLabel = if (to.any) "Change" else "Unblock",
             events = listOfNotNull(
                 PartnerEvent.SITE_UNBLOCKED.takeIf { removed.site },
                 PartnerEvent.APP_UNBLOCKED.takeIf { removed.app },
-                service.media?.takeIf { removed.media }?.let(PartnerEvent::mediaShown)
+                service.media?.takeIf { removed.media }?.let(PartnerEvent::mediaShown),
+                PartnerEvent.BLOCK_HOURS_REDUCED.takeIf { fewerHours }
             )
-        ) { saveService(service, to) }
+        ) { saveService(service, to, newHours) }
     }
 
-    private fun saveService(service: BlockableApp, to: Blocks) {
+    private fun fewerHoursTitle(name: String) = "Block $name for fewer hours?"
+
+    private fun fewerHoursMessage(name: String, newHours: BlockingSchedule) = "$name will only be blocked from ${newHours.label(this)}."
+
+    private fun saveService(service: BlockableApp, to: Blocks, newHours: BlockingSchedule?) {
         val before = blocksFor(service)
-        service.site?.let { if (to.site != before.site) saveSites(if (to.site) sites + it else sites - it) }
+        service.site?.let { if (to.site != before.site) prefConfig.customBlockedSites = if (to.site) sites + it else sites - it }
         service.media?.let { if (to.media != before.media) prefConfig.blockedMedia = if (to.media) blockedMedia + it else blockedMedia - it }
         val failed = if (to.app != before.app) dom.setAppsBlocked(service.packages, to.app) else emptyList()
-        refresh()
+        saveHours(BlockHours.key(service), newHours.takeIf { to.any })
         val added = to - before
         when {
             failed.isNotEmpty() -> showMessage("The ${service.title} app can't be blocked, because the phone needs it")
             !added.any -> showMessage(if (to.any) "${service.title} updated" else "${service.title} unblocked")
-            else -> startBlocking(added, service.title)
+            else -> startBlocking(added, service.title, newHours)
         }
     }
 
-    private fun addSite(site: String) {
-        saveSites(sites + site)
-        closeSearch()
-        refresh()
-        startBlocking(Blocks(site = true), site)
+    private fun isListed(item: BlockListItem) = when (item) {
+        is BlockListItem.Service -> blocksFor(item.service).any
+        is BlockListItem.Site -> item.site in sites
+        is BlockListItem.App -> item.packageName in blockedApps
+    }
+
+    /** Adds a website or app to the list, or changes its hours if it's there. [newHours] is null for all day. */
+    private fun saveItem(target: Editing, newHours: BlockingSchedule?) {
+        editing = null
+        val key = BlockHours.key(target.item)
+        if (!isListed(target.item)) return addItem(target, newHours)
+        fun save() {
+            saveHours(key, newHours)
+            showMessage("Hours saved")
+        }
+        if (newHours == null || !BlockingSchedule.reducesHours(hours[key], newHours)) return save()
+        pending = Unblock(
+            fewerHoursTitle(target.title), fewerHoursMessage(target.title, newHours), "Change", listOf(PartnerEvent.BLOCK_HOURS_REDUCED), ::save
+        )
+    }
+
+    private fun addItem(target: Editing, newHours: BlockingSchedule?) {
+        when (val item = target.item) {
+            is BlockListItem.App -> addApp(item.packageName, target.title, newHours)
+            is BlockListItem.Site -> {
+                prefConfig.customBlockedSites = sites + item.site
+                saveHours(BlockHours.key(item), newHours)
+                closeSearch()
+                startBlocking(item.blocks, target.title, newHours)
+            }
+            is BlockListItem.Service -> Unit // these have their own sheet
+        }
+    }
+
+    private fun addApp(packageName: String, title: String, newHours: BlockingSchedule?) {
+        val first = blockedApps.isEmpty()
+        val failed = dom.setAppsBlocked(listOf(packageName), true)
+        if (failed.isEmpty()) saveHours(BlockHours.keyForApp(packageName), newHours)
+        // The app is listed either way, so make sure people know that it isn't blocked without access.
+        if (first && failed.isEmpty() && !working.app) {
+            showAccessDialog = true
+            return
+        }
+        showMessage(
+            when {
+                failed.isNotEmpty() -> "$title can't be blocked, because the phone needs it"
+                !working.app -> "$title added. Turn on app blocking to block it."
+                else -> "$title is blocked ${hoursText(newHours)}"
+            }
+        )
     }
 
     /** Asks for whatever [added] needs before it can work. */
-    private fun startBlocking(added: Blocks, name: String) {
+    private fun startBlocking(added: Blocks, name: String, newHours: BlockingSchedule?) {
         val missing = added - working
         when {
             missing.app -> showAccessDialog = true
             missing.any -> webFilter.turnOn()
-            else -> showMessage("$name is blocked")
+            else -> showMessage("$name is blocked ${hoursText(newHours)}")
         }
     }
 
-    /** The VPN reads the list live; Chrome's policy needs re-sending at Strict. */
-    private fun saveSites(sites: Set<String>) {
-        prefConfig.customBlockedSites = sites
-        if (strict) dom.refreshChromePolicy()
+    /** Saves the hours for a [BlockHours] key, where null is all day, and applies the list. Call it after any change to the list. */
+    private fun saveHours(key: String, newHours: BlockingSchedule?) {
+        prefConfig.blockHours = if (newHours == null) prefConfig.blockHours - key else prefConfig.blockHours + (key to newHours)
+        dom.enforceBlockList()
+        refresh()
     }
+
+    /** "all day", or "from 21:00 to 07:00". Always "all day" while the clock is set by hand. */
+    private fun hoursText(hours: BlockingSchedule?) = hours?.takeIf { clockIsAutomatic }?.let { "from ${it.label(this)}" } ?: "all day"
 
     private fun removeSite(site: String) {
         pending = Unblock("Unblock $site?", "You'll be able to open $site again.", "Unblock", listOf(PartnerEvent.SITE_UNBLOCKED)) {
-            saveSites(sites - site)
-            refresh()
+            prefConfig.customBlockedSites = sites - site
+            saveHours(BlockHours.keyForSite(site), null)
             showMessage("$site unblocked")
         }
     }
@@ -332,28 +410,13 @@ class BlockListActivity : ScreenActivity() {
     private fun removeApp(packageName: String, title: String) {
         pending = Unblock("Unblock $title?", "$title can be opened again.", "Unblock", listOf(PartnerEvent.APP_UNBLOCKED)) {
             dom.setAppsBlocked(listOf(packageName), false)
-            refresh()
+            saveHours(BlockHours.keyForApp(packageName), null)
             showMessage("$title unblocked")
         }
     }
 
     private fun toggleApp(entry: AppEntry, block: Boolean) {
-        if (!block) return removeApp(entry.packageName, entry.title)
-        val first = blockedApps.isEmpty()
-        val failed = dom.setAppsBlocked(listOf(entry.packageName), true)
-        refresh()
-        // The switch turns on either way, so make sure people know that it does nothing without access.
-        if (first && failed.isEmpty() && !working.app) {
-            showAccessDialog = true
-            return
-        }
-        showMessage(
-            when {
-                failed.isNotEmpty() -> "${entry.title} can't be blocked, because the phone needs it"
-                !working.app -> "${entry.title} added. Turn on app blocking to block it."
-                else -> "${entry.title} is blocked"
-            }
-        )
+        if (block) editing = Editing(BlockListItem.App(entry.packageName), entry.title) else removeApp(entry.packageName, entry.title)
     }
 
     /** Accepts that app blocking has stopped, so it's no longer reported as a problem. Keeps the list of apps. */
@@ -413,6 +476,18 @@ class BlockListActivity : ScreenActivity() {
     /** What's stopping the list from working, with the fix. */
     @Composable
     private fun Problems(items: List<BlockListItem>) {
+        if (!clockIsAutomatic && items.any { BlockHours.key(it) in hours }) {
+            Gap {
+                InfoBanner(
+                    icon = Icons.Default.Schedule,
+                    title = "Your blocking hours aren't being used",
+                    message = "This phone's time or time zone is set by hand, so everything on your list is blocked all day. To use your hours again, set both automatically.",
+                    tone = Tone.WARNING,
+                    actionLabel = "Open settings",
+                    onAction = { runCatching { startActivity(Intent(Settings.ACTION_DATE_SETTINGS)) } }
+                )
+            }
+        }
         if (strict) {
             if (!hasNotificationAccess) {
                 Gap {
@@ -510,20 +585,29 @@ class BlockListActivity : ScreenActivity() {
 
     @Composable
     private fun ItemRow(item: BlockListItem) {
-        val status = BlockList.status(item.blocks, working)
+        val status = status(item)
         val statusTone = if ((item.blocks - working).any) Tone.WARNING else null
         when (item) {
             is BlockListItem.Service -> ServiceRow(item.service, status, statusTone)
-            is BlockListItem.Site -> ListRow(item.site, status, statusTone, icon = { IconBadge(Icons.Default.Public) }) {
+            is BlockListItem.Site -> ListRow(
+                item.site, status, statusTone, icon = { IconBadge(Icons.Default.Public) }, onClick = { editing = Editing(item, item.site) }
+            ) {
                 RemoveButton(item.site) { removeSite(item.site) }
             }
             is BlockListItem.App -> {
                 val entry = apps?.find { it.packageName == item.packageName }
                 val title = entry?.title ?: item.packageName
                 val text = if (entry?.installed == false) "Not installed. Blocked if installed." else status
-                ListRow(title, text, statusTone, icon = { AppIcon(entry?.icon) }) { RemoveButton(title) { removeApp(item.packageName, title) } }
+                ListRow(title, text, statusTone, icon = { AppIcon(entry?.icon) }, onClick = { editing = Editing(item, title) }) { RemoveButton(title) { removeApp(item.packageName, title) } }
             }
         }
+    }
+
+    /** What's blocked and when, or what isn't working. */
+    private fun status(item: BlockListItem): String {
+        val status = BlockList.status(item.blocks, working)
+        if (!item.blocks.any || (item.blocks - working).any) return status
+        return "$status · ${hours[BlockHours.key(item)]?.takeIf { clockIsAutomatic }?.label(this) ?: "All day"}"
     }
 
     @Composable
@@ -632,17 +716,20 @@ class BlockListActivity : ScreenActivity() {
                     services.forEachIndexed { i, service ->
                         if (i > 0) GroupDivider(inset = 72.dp)
                         val blocks = blocksFor(service)
-                        ServiceRow(service, BlockList.status(blocks, working), Tone.WARNING.takeIf { (blocks - working).any })
+                        ServiceRow(service, status(BlockListItem.Service(service, blocks)), Tone.WARNING.takeIf { (blocks - working).any })
                     }
                     if (site != null && offerSite) {
                         if (services.isNotEmpty()) GroupDivider(inset = 72.dp)
-                        if (site in sites) ListRow(site, "Already on your list", null, icon = { IconBadge(Icons.Default.Public) }) { }
+                        if (site in sites) ListRow(
+                            site, "Already on your list", null, icon = { IconBadge(Icons.Default.Public) },
+                            onClick = { editing = Editing(BlockListItem.Site(site), site) }
+                        ) { }
                         else SettingsRow(
                             icon = Icons.Default.Add,
                             title = "Block $site",
                             summary = if (working.site) "The whole website" else "The whole website. This turns on the web filter too.",
                             iconTint = MaterialTheme.colorScheme.primary,
-                            onClick = { addSite(site) }
+                            onClick = { editing = Editing(BlockListItem.Site(site), site) }
                         )
                     }
                 }
@@ -695,7 +782,7 @@ class BlockListActivity : ScreenActivity() {
                 Text(
                     when {
                         checked && !working.app -> "Not blocked yet. App blocking is off."
-                        checked && entry.installed -> "Blocked"
+                        checked && entry.installed -> "Blocked ${hoursText(hours[BlockHours.keyForApp(entry.packageName)])}"
                         checked -> "Not installed. Blocked if installed."
                         else -> "Allowed"
                     },
@@ -719,6 +806,7 @@ class BlockListActivity : ScreenActivity() {
         webFilter.Dialogs()
         gate.Dialog()
         openService?.let { ServiceSheet(it) }
+        editing?.let { ItemSheet(it) }
         if (editingMessage) BlockMessageSheet()
         if (showAccessDialog) {
             AccessibilityAccessSheet(
@@ -748,13 +836,15 @@ class BlockListActivity : ScreenActivity() {
     private fun ServiceSheet(service: BlockableApp) {
         val current = blocksFor(service)
         var chosen by remember(service) { mutableStateOf(if (current.any) current else Blocks(site = service.site != null, app = true)) }
+        val currentHours = hours[BlockHours.key(service)]
+        val hoursChoice = remember(service) { HoursChoice(currentHours) }
         val missing = chosen - current - working
         AppSheet(
             title = if (current.any) service.title else "Block ${service.title}",
             confirmLabel = if (!current.any) "Block ${service.title}" else if (chosen.any) "Save" else "Unblock",
-            onConfirm = { changeService(service, chosen) },
+            onConfirm = { changeService(service, chosen, hoursChoice.hours) },
             onDismiss = { openService = null },
-            confirmEnabled = chosen != current,
+            confirmEnabled = (chosen != current || (chosen.any && hoursChoice.hours != currentHours)) && (!chosen.any || hoursChoice.isValid),
             destructive = current.any && !chosen.any
         ) {
             Column {
@@ -771,6 +861,7 @@ class BlockListActivity : ScreenActivity() {
                     }
                 }
             }
+            if (chosen.any) WhenToBlock(hoursChoice)
             val note = when {
                 missing.app && (missing.site || missing.media) -> "This needs accessibility access and the web filter. We'll help you turn them on."
                 missing.app -> "Blocking apps needs accessibility access. We'll ask for it next."
@@ -778,6 +869,49 @@ class BlockListActivity : ScreenActivity() {
                 else -> null
             }
             note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+
+    /** Adds a website or app that isn't a popular service, or changes its hours. */
+    @Composable
+    private fun ItemSheet(target: Editing) {
+        val listed = isListed(target.item)
+        val currentHours = hours[BlockHours.key(target.item)]
+        val hoursChoice = remember(target) { HoursChoice(currentHours) }
+        val missing = target.item.blocks - working
+        AppSheet(
+            title = if (listed) target.title else "Block ${target.title}",
+            confirmLabel = if (listed) "Save" else "Block ${target.title}",
+            onConfirm = { saveItem(target, hoursChoice.hours) },
+            onDismiss = { editing = null },
+            confirmEnabled = hoursChoice.isValid && (!listed || hoursChoice.hours != currentHours)
+        ) {
+            WhenToBlock(hoursChoice)
+            val note = when {
+                listed -> null
+                missing.app -> "Blocking apps needs accessibility access."
+                missing.any -> "This needs the web filter. We'll help you turn it on next."
+                else -> null
+            }
+            note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+
+    @Composable
+    private fun WhenToBlock(choice: HoursChoice) {
+        Column {
+            Text("When to block", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            SheetOption("All the time", selected = !choice.limited) { choice.limited = false }
+            SheetOption("Only at certain times", selected = choice.limited) { choice.limited = true }
+        }
+        if (choice.limited) {
+            HoursFields(choice)
+            if (!clockIsAutomatic) {
+                Text(
+                    "This phone's time or time zone is set by hand, so it will be blocked all day until both are set automatically.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
     }
 

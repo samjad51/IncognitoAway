@@ -66,6 +66,9 @@ public class DeviceEvent
         AppBlockingOff,
         ActivityHistoryScheduled,
         ActivityHistoryOff,
-        UninstallProtection
+        UninstallProtection,
+        YouTubeRestrictedOff,
+        BrowserDnsUnblocked,
+        BlockHours
     }
 }

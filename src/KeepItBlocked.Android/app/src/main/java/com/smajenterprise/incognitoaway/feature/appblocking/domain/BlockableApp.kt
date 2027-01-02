@@ -4,6 +4,7 @@ import com.smajenterprise.incognitoaway.core.model.MediaBlock
 
 /**
  * Popular services offered as one-tap choices on the Block list screen. One entry can cover several package names.
+ * Names are saved in preferences, so don't rename them.
  *
  * @param site the service's website, or null if only its app can be chosen.
  * @param media set if the website's pictures and videos can be blocked without blocking the website.

@@ -1,13 +1,13 @@
 package com.smajenterprise.incognitoaway.feature.webfilter.domain
 
 /**
- * Forces SafeSearch by answering lookups for a search site with the address of its "safe" server. Each company
- * runs one for this purpose, and it ignores the visitor's own SafeSearch setting. The browser still sees the normal
+ * Forces SafeSearch, and Restricted Mode on YouTube, by answering lookups for a site with the address of its "safe"
+ * server. Each company runs one for this purpose, and it ignores the visitor's own setting. The browser still sees the normal
  * site name, so certificates keep working.
  */
 object SafeSearch {
     /** For showing to the user. */
-    const val SITES = "Google, Bing, YouTube, DuckDuckGo, Brave Search and Yandex"
+    const val SITES = "Google, Bing, DuckDuckGo, Brave Search and Yandex"
 
     private const val GOOGLE = "forcesafesearch.google.com"
     private const val BING = "strict.bing.com"
@@ -20,16 +20,19 @@ object SafeSearch {
     /** Exact names only: other subdomains serve things like images, which the safe servers don't have. */
     private val HOSTS = mapOf(
         "www.bing.com" to BING,
-        "www.youtube.com" to YOUTUBE,
-        "m.youtube.com" to YOUTUBE,
-        "youtubei.googleapis.com" to YOUTUBE, // the YouTube app
-        "youtube.googleapis.com" to YOUTUBE,
-        "www.youtube-nocookie.com" to YOUTUBE,
         "duckduckgo.com" to DUCKDUCKGO,
         "www.duckduckgo.com" to DUCKDUCKGO,
         "html.duckduckgo.com" to DUCKDUCKGO,
         "lite.duckduckgo.com" to DUCKDUCKGO,
         "search.brave.com" to BRAVE
+    )
+
+    private val YOUTUBE_HOSTS = setOf(
+        "www.youtube.com",
+        "m.youtube.com",
+        "youtubei.googleapis.com", // the YouTube app
+        "youtube.googleapis.com",
+        "www.youtube-nocookie.com"
     )
 
     /** www.google.com and the country versions, such as www.google.de, www.google.co.uk and www.google.com.au. */
@@ -46,11 +49,16 @@ object SafeSearch {
 
     /** The safe server to use instead of [domain], or null if it isn't a search site. */
     fun safeHostFor(domain: String): String? {
-        val d = domain.lowercase().trimEnd('.')
+        val d = normalise(domain)
         return HOSTS[d] ?: when {
             GOOGLE_SEARCH.matches(d) -> GOOGLE
             YANDEX_SEARCH.matches(d) -> YANDEX
             else -> null
         }
     }
+
+    /** The Restricted Mode server to use instead of [domain], or null if it isn't YouTube. */
+    fun restrictedYouTubeHostFor(domain: String): String? = YOUTUBE.takeIf { normalise(domain) in YOUTUBE_HOSTS }
+
+    private fun normalise(domain: String) = domain.lowercase().trimEnd('.')
 }

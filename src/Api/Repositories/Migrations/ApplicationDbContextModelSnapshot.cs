@@ -22,6 +22,59 @@ namespace KeepItBlocked.Api.Repositories.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("KeepItBlocked.Api.Models.ActivityEntry", b =>
+                {
+                    b.Property<string>("DeviceId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Id")
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)");
+
+                    b.Property<string>("Ciphertext")
+                        .IsRequired()
+                        .HasMaxLength(8192)
+                        .HasColumnType("character varying(8192)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("DeviceId", "Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("ActivityEntries", (string)null);
+                });
+
+            modelBuilder.Entity("KeepItBlocked.Api.Models.ActivityHistory", b =>
+                {
+                    b.Property<string>("DeviceId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Iterations")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LinkId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)");
+
+                    b.Property<string>("PartnerEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("DeviceId");
+
+                    b.ToTable("ActivityHistories", (string)null);
+                });
+
             modelBuilder.Entity("KeepItBlocked.Api.Models.Device", b =>
                 {
                     b.Property<string>("Id")
@@ -306,6 +359,28 @@ namespace KeepItBlocked.Api.Repositories.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("KeepItBlocked.Api.Models.ActivityEntry", b =>
+                {
+                    b.HasOne("KeepItBlocked.Api.Models.ActivityHistory", "ActivityHistory")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ActivityHistory");
+                });
+
+            modelBuilder.Entity("KeepItBlocked.Api.Models.ActivityHistory", b =>
+                {
+                    b.HasOne("KeepItBlocked.Api.Models.Device", "Device")
+                        .WithOne()
+                        .HasForeignKey("KeepItBlocked.Api.Models.ActivityHistory", "DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
                 });
 
             modelBuilder.Entity("KeepItBlocked.Api.Models.DeviceEvent", b =>

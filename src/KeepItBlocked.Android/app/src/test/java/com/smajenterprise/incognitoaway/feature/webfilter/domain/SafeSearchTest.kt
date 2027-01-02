@@ -20,7 +20,13 @@ class SafeSearchTest {
         untouched("mail.google.com", "accounts.google.com", "play.google.com", "www.googleapis.com", "www.google.com.example.org", "www.google.evil.com")
 
     @Test fun bing() = safe("strict.bing.com", "www.bing.com")
-    @Test fun youtube() = safe("restrict.youtube.com", "www.youtube.com", "m.youtube.com", "youtubei.googleapis.com", "www.youtube-nocookie.com")
+    @Test fun youtubeIsSeparate() {
+        val hosts = arrayOf("www.youtube.com", "WWW.YouTube.com.", "m.youtube.com", "youtubei.googleapis.com", "youtube.googleapis.com", "www.youtube-nocookie.com")
+        hosts.forEach { assertEquals(it, "restrict.youtube.com", SafeSearch.restrictedYouTubeHostFor(it)) }
+        untouched(*hosts)
+    }
+    @Test fun onlyYoutubeIsRestricted() =
+        listOf("www.google.com", "www.bing.com", "i.ytimg.com", "restrict.youtube.com").forEach { assertNull(it, SafeSearch.restrictedYouTubeHostFor(it)) }
     @Test fun duckDuckGo() = safe("safe.duckduckgo.com", "duckduckgo.com", "www.duckduckgo.com", "html.duckduckgo.com", "lite.duckduckgo.com")
     @Test fun brave() = safe("forcesafe.search.brave.com", "search.brave.com")
     @Test fun yandex() = safe("familysearch.yandex.ru", "yandex.com", "www.yandex.com", "yandex.ru", "yandex.kz", "yandex.com.tr", "ya.ru")

@@ -1,0 +1,25 @@
+meta {
+  name: Get Activity Entries
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{host}}/activity-history/entries
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{activityLinkToken}}
+}
+
+tests {
+  test("Activity entries found", function () {
+      expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  Returns up to 500 entries. For the next page, add `?after=` with `nextAfter` from the response.
+}

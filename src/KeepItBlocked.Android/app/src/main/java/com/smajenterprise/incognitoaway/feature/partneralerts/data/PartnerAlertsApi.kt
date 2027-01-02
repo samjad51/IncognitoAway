@@ -1,13 +1,12 @@
 package com.smajenterprise.incognitoaway.feature.partneralerts.data
 
-import com.smajenterprise.incognitoaway.BuildConfig
+import com.smajenterprise.incognitoaway.core.network.ApiClient.send
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerStatus
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.QueuedEvent
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -16,14 +15,6 @@ import kotlin.math.abs
 
 /** The API's endpoints for this phone and its partner. All of them block, so call them off the main thread. */
 object PartnerAlertsApi {
-    /** The API doesn't know the token, so this phone has to register again. */
-    class UnknownDevice : IOException("HTTP ${HttpURLConnection.HTTP_UNAUTHORIZED}")
-
-    class TooManyRequests : IOException("HTTP $HTTP_TOO_MANY_REQUESTS")
-
-    /** The API refused the request, so sending the same thing again won't help. */
-    class Refused(code: Int) : Exception("HTTP $code")
-
     /** Registers this phone and returns its token. */
     fun register(): String = parseToken(send("POST", "/devices"))
 
@@ -63,40 +54,6 @@ object PartnerAlertsApi {
      */
     fun resendInvitation(token: String): PartnerStatus? = parseStatus(send("POST", "/partner-alerts/resend-partner-invitation", token))
 
-    private fun send(
-        method: String,
-        path: String,
-        token: String? = null,
-        body: JSONObject? = JSONObject(),
-        success: Int = HttpURLConnection.HTTP_OK
-    ): String {
-        val connection = URL("${BuildConfig.API_BASE_URL}$path").openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = method
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
-            connection.instanceFollowRedirects = false
-            connection.setRequestProperty("X-API-Key", BuildConfig.API_KEY)
-            if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
-            if (body != null) {
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
-                connection.outputStream.use { it.write(body.toString().toByteArray()) }
-            }
-            val code = connection.responseCode
-            when (code) {
-                success -> Unit
-                HttpURLConnection.HTTP_BAD_REQUEST -> throw Refused(code)
-                HttpURLConnection.HTTP_UNAUTHORIZED -> throw UnknownDevice()
-                HTTP_TOO_MANY_REQUESTS -> throw TooManyRequests()
-                else -> throw IOException("HTTP $code")
-            }
-            return connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
-        }
-    }
-
     fun eventsJson(events: List<QueuedEvent>, timeZone: TimeZone): JSONArray = JSONArray().apply {
         events.forEach {
             put(JSONObject().put("id", it.id).put("category", it.category).put("detail", it.detail).put("at", isoTime(it.at, timeZone)))
@@ -129,6 +86,4 @@ object PartnerAlertsApi {
     private val JWT = Regex("""[\w-]+\.[\w-]+\.[\w-]+""")
     /** The start of 2100. */
     private const val LATEST_TIME = 4_102_444_800_000L
-    private const val HTTP_TOO_MANY_REQUESTS = 429
-    private const val TIMEOUT_MS = 15_000
 }

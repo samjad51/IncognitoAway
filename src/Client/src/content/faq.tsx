@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BROWSERS, DIAL_CODE, RECOVER_URL, SITE } from "./site";
+import { ACTIVITY_EMAIL_SUBJECT, BROWSERS, DIAL_CODE, RECOVER_URL, SITE } from "./site";
 
 export type FaqItem = { id: string; question: string; answer: ReactNode };
 export type FaqGroup = { id: string; title: string; items: FaqItem[] };
@@ -104,6 +104,24 @@ export const FAQ: FaqGroup[] = [
         ),
       },
       {
+        id: "block-hours",
+        question: "Can I block an app or website only at certain times?",
+        answer: (
+          <>
+            <p>
+              Yes. When you block it, choose <strong>Only at certain times</strong> and set when blocking starts and stops, for
+              example TikTok from 9 am to 5 pm. The hours are the same every day. To change them later, tap it in your Block
+              list. Adding hours is instant, but blocking for fewer hours needs approval, just like unblocking. If a website is already open
+              when its hours start, it may keep working for a short while.
+            </p>
+            <p>
+              The hours only apply while your phone sets its time and time zone automatically. If either is set by hand,
+              everything on your list is blocked all day, so changing the clock can&apos;t get around the hours.
+            </p>
+          </>
+        ),
+      },
+      {
         id: "block-media",
         question: "Can I use Reddit or X without the pictures and videos?",
         answer: (
@@ -119,8 +137,30 @@ export const FAQ: FaqGroup[] = [
         question: "Can it keep SafeSearch on?",
         answer: (
           <p>
-            Yes, on Google, Bing, YouTube, DuckDuckGo, Brave Search and Yandex. Yahoo Search is blocked instead, because it
-            has no safe version we can use. YouTube uses Restricted Mode, which also hides comments and some ordinary videos.
+            Yes, on Google, Bing, DuckDuckGo, Brave Search and Yandex. Yahoo Search is blocked instead, because it has no
+            safe version we can use.
+          </p>
+        ),
+      },
+      {
+        id: "youtube-restricted-mode",
+        question: "Can it restrict YouTube?",
+        answer: (
+          <p>
+            Yes. YouTube Restricted Mode has its own switch on the Web filter screen, separate from SafeSearch. It hides
+            videos that may be mature, and some ordinary ones. It also turns off comments on all YouTube videos.
+          </p>
+        ),
+      },
+      {
+        id: "browser-dns",
+        question: "Can a browser’s own DNS setting get around the filter?",
+        answer: (
+          <p>
+            The web filter blocks well-known DNS services, so most won&rsquo;t work. You can also turn on{" "}
+            <strong>Block browser DNS settings</strong>, which covers Chrome&rsquo;s secure DNS setting with a block screen. This
+            makes it much harder, but a private DNS server that was already set up can still get through. Strict protection turns
+            the setting off in Chrome. If pages won&rsquo;t load in a browser, turn off Use secure DNS in its settings.
           </p>
         ),
       },
@@ -163,8 +203,9 @@ export const FAQ: FaqGroup[] = [
           <>
             <p>
               It&rsquo;s how the app knows a blocked app has been opened, so it can cover it with a block screen. If you turn
-              on uninstall protection, it also covers the settings screens that would turn it off. It only sees which app is opened
-              and the title of the screen. It can&rsquo;t see what you type, and it never stores or sends which apps you open.
+              on uninstall protection, it also covers the settings screens that would turn it off. If you block browser DNS
+              settings, it also sees what you tap in a browser&rsquo;s settings, so it can cover that one. Otherwise, it only sees
+              which app is opened and the title of the screen. It can&rsquo;t see what you type, and it never stores or sends which apps you open.
             </p>
             <p>
               If Android says <strong>Restricted setting</strong> when you turn it on, open Settings › Apps › Keep It Blocked,
@@ -179,14 +220,19 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              Your activity history, app password and blocked sites and apps stay on your phone. If you turn on the web filter, the
+              Your app password and blocked sites and apps stay on your phone, and so does your activity history unless you turn on View on the web. If you turn on the web filter, the
               addresses of the websites and services your phone uses are checked by the filter service you choose, so it can
               block adult sites. The service doesn&rsquo;t see the pages you view or anything you type.
             </p>
             <p>
               If you turn on email alerts for your accountability partner, the app sends us their email, the name of the person who uses the phone, and when protection stops or is
               turned off, so we can email them. Alerts are off unless you turn them on in Lock. We&rsquo;re told which setting was changed, such
-              as SafeSearch, the filter type, or pictures and videos on Reddit, but never names the sites or apps you&rsquo;ve chosen to block. We keep a record of this for 90 days. The app never sends the sites you visit or the apps you use.
+              as SafeSearch, the filter type, or pictures and videos on Reddit, but never names the sites or apps you&rsquo;ve chosen to block. We keep a record of this for 90 days. It never includes the sites you visit or the apps you use.
+            </p>
+            <p>
+              If you turn on View on the web under Activity, new activity is encrypted with your app password and sent to us. We email
+              a link to your accountability partner, who can see the activity in a browser if they have the app password. We store their email
+              address, and can see how much activity there is and when it was sent. We delete each entry after 30 days, or when you delete it in the app. Changing your app password doesn&rsquo;t change what was already sent, which still opens with the old one.
             </p>
             <p>The <Link href="/privacy">privacy policy</Link> has the details.</p>
           </>
@@ -200,6 +246,39 @@ export const FAQ: FaqGroup[] = [
             Android doesn&rsquo;t let apps read your browser history, so Keep It Blocked can&rsquo;t list every page. It can
             record videos and music played, files downloaded and incognito tabs opened in supported browsers. You can turn this
             off under Activity.
+          </p>
+        ),
+      },
+      {
+        id: "activity-web",
+        question: "Can I see activity from another device?",
+        answer: (
+          <>
+            <p>
+              Yes. In the app, open Activity, tap View on the web and turn it on. We&rsquo;ll email a link to the accountability partner
+              saved in Lock (called Parent or guardian if the app is set up for someone else). They open it in any browser and enter the
+              app password, which needs at least 12 characters.
+            </p>
+            <p>
+              It shows activity recorded after you turned it on, for 30 days. The link lasts a year. If you change the app password,
+              the link still works. New activity opens with the new password, and older activity still needs the old one. To delete
+              the older activity from the web, turn View on the web off and on again.
+            </p>
+            <p>
+              The app password opens the app too. Unless you use unlock codes, it can also turn off protection, so only share it with
+              someone you trust.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: "activity-link",
+        question: "I can’t find the email with the link to view activity",
+        answer: (
+          <p>
+            Search your email, including spam, for &ldquo;{ACTIVITY_EMAIL_SUBJECT}&rdquo;. If it isn&rsquo;t there, open Activity in
+            the app on the phone, tap View on the web, then Send again. Earlier links keep working for a year, unless web viewing is turned off or
+            the partner is changed.
           </p>
         ),
       },
@@ -232,7 +311,7 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              Nothing, unless you turn on email alerts. Adding someone in Lock under Accountability partner (called Parent or
+              Nothing, unless you turn on email alerts or View on the web. Adding someone in Lock under Accountability partner (called Parent or
               guardian if the app is set up for someone else) only lets them give you unlock codes.
             </p>
             <p>To tell them about problems too, turn on Email them alerts. If they accept, we email them when:</p>
@@ -250,7 +329,8 @@ export const FAQ: FaqGroup[] = [
               The email says which setting was changed, such as SafeSearch, the filter type, or pictures and videos on Reddit. If you
               unblock a site or app from your own list, it doesn&rsquo;t say which one.
             </p>
-            <p>They aren&rsquo;t told which sites you visit or which apps you use, and can stop the emails at any time. You can also turn them off in Lock.</p>
+            <p>Alerts don&rsquo;t say which sites you visit or which apps you use. They can stop the alerts at any time, and you can turn them off in Lock.</p>
+            <p>If you turn on View on the web under Activity, we also email them a link to your activity. They need your app password to see it.</p>
           </>
         ),
       },

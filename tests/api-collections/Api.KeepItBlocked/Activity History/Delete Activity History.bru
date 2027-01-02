@@ -1,0 +1,25 @@
+meta {
+  name: Delete Activity History
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{host}}/devices/activity-history
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{deviceToken}}
+}
+
+tests {
+  test("Activity history deleted", function () {
+      expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Also deletes the device's entries.
+}
