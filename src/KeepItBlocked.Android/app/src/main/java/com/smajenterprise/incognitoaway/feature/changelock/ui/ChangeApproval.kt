@@ -32,6 +32,7 @@ import com.smajenterprise.incognitoaway.core.model.SetupFor
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
+import com.smajenterprise.incognitoaway.core.ui.components.EmailWarning
 import com.smajenterprise.incognitoaway.core.ui.components.Links
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.openDateSettings
@@ -73,19 +74,21 @@ fun ApproveChangeSheet(
         onApproved()
     }
     val prefs = AppPreferences(context.applicationContext)
-    val fullMessage = if (warnOfEmail) PartnerAlerts.withEmailWarning(prefs, message) else message
+    val emailWarning = if (warnOfEmail) PartnerAlerts.emailWarning(prefs) else null
     when {
-        prefs.changeMethod.needsCode -> UnlockCodePrompt(title, fullMessage, confirmLabel, destructive, approved, onDismiss)
+        prefs.changeMethod.needsCode -> UnlockCodePrompt(title, message, emailWarning, confirmLabel, destructive, approved, onDismiss)
         prefs.hasAppPassword -> PasswordPromptSheet(
             title = title,
-            message = fullMessage,
+            message = message,
             confirmLabel = confirmLabel,
             destructive = destructive,
+            emailWarning = emailWarning,
             onCorrect = { approved() },
             onDismiss = onDismiss
         )
         else -> AppSheet(title, confirmLabel, onConfirm = approved, onDismiss = onDismiss, destructive = destructive) {
-            Text(fullMessage, style = MaterialTheme.typography.bodyMedium)
+            Text(message, style = MaterialTheme.typography.bodyMedium)
+            emailWarning?.let { EmailWarning(it) }
             if (offerPassword) {
                 Text("Anyone using this phone can do this. An app password stops that.", style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { onDismiss(); context.startActivity(LockActivity.setPasswordIntent(context)) }) { Text("Set an app password") }
@@ -123,6 +126,7 @@ class ChangeGate {
 private fun UnlockCodePrompt(
     title: String,
     message: String,
+    emailWarning: String?,
     confirmLabel: String,
     destructive: Boolean,
     onApproved: () -> Unit,
@@ -164,6 +168,7 @@ private fun UnlockCodePrompt(
     }
     AppSheet(title, if (checking) "Checking…" else confirmLabel, ::submit, onDismiss, confirmEnabled = token.isNotBlank() && !checking, destructive = destructive) {
         Text(message, style = MaterialTheme.typography.bodyMedium)
+        emailWarning?.let { EmailWarning(it) }
         Text(
             when {
                 partnerOnly -> "Paste a code from your $contact."
@@ -221,13 +226,14 @@ fun CreateTokenSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     var confirmed by rememberSaveable {
         val prefs = AppPreferences(context.applicationContext)
-        val emailed = PartnerAlerts.emailWarning(prefs.alertsPartner, PartnerAlerts.status(prefs)) != null
+        val emailed = PartnerAlerts.emailWarning(prefs) != null
         mutableStateOf(!emailed || !DelayTokens(context.applicationContext).clockIsAutomatic)
     }
     if (!confirmed) {
         ConfirmSheet(
             title = "Create an unlock code?",
-            message = PartnerAlerts.withEmailWarning(AppPreferences(context.applicationContext), "It will work in 3 days, for 24 hours."),
+            message = "It will work in 3 days, for 24 hours.",
+            emailWarning = PartnerAlerts.emailWarning(AppPreferences(context.applicationContext)),
             confirmLabel = "Create code",
             onConfirm = { confirmed = true },
             onDismiss = onDismiss

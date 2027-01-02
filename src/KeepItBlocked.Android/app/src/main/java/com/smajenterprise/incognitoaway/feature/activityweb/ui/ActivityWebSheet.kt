@@ -15,12 +15,14 @@ import com.smajenterprise.incognitoaway.feature.activityweb.domain.ActivityWebVi
  * Explains viewing activity on the web before it's turned on, and asks for whatever is missing first.
  *
  * @param partner who will be emailed the link. Empty if there's no partner yet.
+ * @param recording whether activity history is on. If not, turning this on turns it on too.
  */
 @Composable
 fun TurnOnActivityWebSheet(
     partner: String,
     setupFor: SetupFor,
     passwordLongEnough: Boolean,
+    recording: Boolean,
     onTurnOn: () -> Unit,
     onAddPartner: () -> Unit,
     onSetPassword: () -> Unit,
@@ -47,6 +49,9 @@ fun TurnOnActivityWebSheet(
                     "It's kept for 30 days, or until you delete it here.",
             style = MaterialTheme.typography.bodyMedium
         )
+        if (!recording) {
+            Text("Activity history is off, so this turns it on too. It records videos, music, downloads and incognito tabs.", style = MaterialTheme.typography.bodyMedium)
+        }
         if (partner.isEmpty()) {
             Text("First, add ${setupFor.aContact} on the Lock screen.", style = MaterialTheme.typography.bodyMedium)
         } else if (!passwordLongEnough) {
@@ -58,13 +63,17 @@ fun TurnOnActivityWebSheet(
     }
 }
 
-/** @param message what happened when the link was last sent from here. */
+/**
+ * @param message what happened when the link was last sent from here.
+ * @param showActions whether to offer sending the link again and turning it off.
+ */
 @Composable
 fun ActivityWebSheet(
     partner: String,
     linkSent: Boolean,
     sending: Boolean,
     message: String?,
+    showActions: Boolean,
     onSend: () -> Unit,
     onTurnOff: () -> Unit,
     onDismiss: () -> Unit
@@ -77,7 +86,7 @@ fun ActivityWebSheet(
             style = MaterialTheme.typography.bodyMedium
         )
         message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        if (showActions) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             TextButton(onClick = onSend, enabled = !sending) { Text(if (sending) "Sending…" else if (linkSent) "Send again" else "Send now") }
             TextButton(onClick = onTurnOff) { Text("Turn off", color = MaterialTheme.colorScheme.error) }
         }

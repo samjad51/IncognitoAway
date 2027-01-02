@@ -41,8 +41,8 @@ public static class DependencyConfiguration
         if (!environment.IsAws())
         {
             services
-                .AddHostedService<BlockingStatusNotifierBackgroundService>()
-                .AddHostedService<PartnerEventsNotifierBackgroundService>();
+                .AddHostedService<UninstallNotifierBackgroundService>()
+                .AddHostedService<ProtectionEventsNotifierBackgroundService>();
         }
 
         return services;

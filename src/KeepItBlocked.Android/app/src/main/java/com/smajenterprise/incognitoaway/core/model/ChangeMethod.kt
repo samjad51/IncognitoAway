@@ -5,7 +5,7 @@ enum class ChangeMethod {
     PASSWORD, DELAY, PARTNER;
 
     fun title(setupFor: SetupFor): String = when (this) {
-        PASSWORD -> "Password"
+        PASSWORD -> "App Password"
         DELAY -> "3-day delay"
         PARTNER -> "${setupFor.contactTitle} only"
     }

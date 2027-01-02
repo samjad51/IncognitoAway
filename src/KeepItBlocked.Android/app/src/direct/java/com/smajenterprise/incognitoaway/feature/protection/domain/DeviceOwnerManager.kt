@@ -11,9 +11,11 @@ import androidx.annotation.WorkerThread
 import com.smajenterprise.incognitoaway.core.logging.AppLog
 import com.smajenterprise.incognitoaway.core.model.Browsers
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
+import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockHours
 import com.smajenterprise.incognitoaway.feature.protection.receiver.AdminReceiver
 import com.smajenterprise.incognitoaway.feature.protection.receiver.BlockHoursReceiver
+import com.smajenterprise.incognitoaway.feature.tabblocking.domain.BrowserChecks
 import com.smajenterprise.incognitoaway.feature.webfilter.service.ContentFilterVpnService
 
 /**
@@ -121,8 +123,8 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
     override fun enforceBlockList() {
         if (!isDeviceOwner()) return
         val prefs = AppPreferences(context)
-        val blockedNow = BlockHours.appsNow(prefs)
-        val (toSuspend, toRestore) = prefs.blockedApps
+        val blockedNow = BlockHours.appsNow(prefs) + AppBlocking.blockedBrowsers(context, prefs)
+        val (toSuspend, toRestore) = (prefs.blockedApps + unsupportedBrowsers())
             .filter { isInstalled(it) && isSuspended(it) != (it in blockedNow) }
             .partition { it in blockedNow }
         setSuspended(toSuspend, true)
@@ -142,11 +144,15 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
 
     /** Called when a package is installed or updated. */
     override fun onPackageInstalled(pkg: String) {
-        if (isDeviceOwner() && pkg in BlockHours.appsNow(AppPreferences(context))) {
+        if (!isDeviceOwner()) return
+        val prefs = AppPreferences(context)
+        if (pkg in BlockHours.appsNow(prefs) || AppBlocking.isBlockedBrowser(context, prefs, pkg)) {
             setSuspended(listOf(pkg), true)
             AppLog.i(TAG, "Suspended newly installed blocked app $pkg")
         }
     }
+
+    private fun unsupportedBrowsers(): List<String> = BrowserChecks.unsupported(context).map { it.packageName }
 
     @SuppressLint("NewApi")
     private fun setSuspended(packages: Collection<String>, suspended: Boolean): List<String> {
@@ -204,7 +210,7 @@ class DeviceOwnerManager(context: Context) : ProtectionPolicies(context) {
         if (!isDeviceOwner()) return true
         AppPreferences(context).allowChromeIncognito = false
         // Un-suspend blocked apps before giving up the ability to do so. The list is kept for next time.
-        setSuspended(AppPreferences(context).blockedApps, false)
+        setSuspended(AppPreferences(context).blockedApps + unsupportedBrowsers(), false)
         runCatching { dpm.setUninstallBlocked(admin, context.packageName, false) }
         for (pkg in Browsers.CHROME) {
             runCatching { dpm.setApplicationRestrictions(admin, pkg, Bundle()) }

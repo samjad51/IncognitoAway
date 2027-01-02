@@ -53,8 +53,11 @@ class AppPreferences(private val context: Context) {
         get() = savedChangeMethod.let { if (it == ChangeMethod.PARTNER && accountabilityPartner.isEmpty()) ChangeMethod.DELAY else it }
         set(value) { savedChangeMethod = value }
 
-    /** Play flavour only. Stays on if Android's side of it is taken away, so that can be reported. */
+    /** Play flavour only. It has been set up. Stays on if Android's side of it is taken away, so that can be reported. */
     var uninstallProtectionEnabled by preferences.boolean()
+
+    /** The user switched it off. Otherwise it's on, and waiting for access until [uninstallProtectionEnabled]. */
+    var uninstallProtectionDeclined by preferences.boolean()
 
     private var savedProtectionLevel by preferences.enum(ProtectionLevel.BASIC)
 
@@ -252,13 +255,13 @@ class AppPreferences(private val context: Context) {
     val webFilterBlockedHosts: Set<String> get() = customBlockedSites + blockedMedia.flatMap { it.hosts }
 
     /** The web filter forces SafeSearch on search sites (Basic only). */
-    var forceSafeSearch by preferences.boolean()
+    var forceSafeSearch by preferences.boolean(default = true)
 
     /** The web filter forces Restricted Mode on YouTube (Basic only). */
     var restrictYouTube by preferences.boolean()
 
     /** The DNS settings in browsers are covered with a block screen (Basic only). Needs accessibility access. */
-    var blockBrowserDns by preferences.boolean()
+    var blockBrowserDns by preferences.boolean(default = true)
 
     /** Whether the notification shows while the web filter is on. The filter works the same without it. */
     var webFilterNotificationShown by preferences.boolean()
@@ -270,6 +273,9 @@ class AppPreferences(private val context: Context) {
 
     /** Package names to block: suspended at Strict, covered by the accessibility service at Basic. */
     var blockedApps by preferences.stringSet()
+
+    /** Browsers whose incognito tabs can't be closed are blocked all day, as well as [blockedApps]. */
+    var blockUnsupportedBrowsers by preferences.boolean(default = true)
 
     /** Accessibility access has been on at some point, so if it's off now, app blocking has stopped. */
     var appBlockingWasOn by preferences.boolean()

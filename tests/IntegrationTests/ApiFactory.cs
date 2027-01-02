@@ -60,7 +60,7 @@ public class ApiFactory : WebApplicationFactory<KeepItBlocked.Api.Controllers.Pa
         builder.ConfigureTestServices(services =>
         {
             // It would take messages meant for an API that's running locally.
-            services.Remove(services.Single(x => x.ImplementationType == typeof(PartnerEventsNotifierBackgroundService)));
+            services.Remove(services.Single(x => x.ImplementationType == typeof(ProtectionEventsNotifierBackgroundService)));
             services
                 .AddSingleton<IMailProxy>(Mail)
                 .AddSingleton<IPartnerEventsQueueProxy>(EventsQueue)

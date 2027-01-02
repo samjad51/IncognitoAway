@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.icu.text.ListFormatter
 import android.net.Uri
 import android.os.Build
 import com.smajenterprise.incognitoaway.core.model.Browsers
@@ -69,15 +70,30 @@ object BrowserChecks {
     /** Installed browsers whose private tabs can't be closed, such as Samsung Internet and Firefox. */
     fun unsupported(context: Context): List<UnsupportedBrowser> {
         val pm = context.packageManager
-        // With no address, only apps that open every website match, not ones that open links to their own site.
-        val anyWebsite = Intent(Intent.ACTION_VIEW, Uri.fromParts("http", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
-        return pm.queryIntentActivities(anyWebsite, PackageManager.MATCH_ALL)
+        return pm.queryIntentActivities(anyWebsite(), PackageManager.MATCH_ALL)
             .map { it.activityInfo.applicationInfo }
             .distinctBy { it.packageName }
             .filter { it.packageName !in Browsers.SUPPORTED && it.packageName != context.packageName }
             .map { UnsupportedBrowser(it.packageName, pm.getApplicationLabel(it).toString()) }
             .sortedBy { it.name.lowercase() }
     }
+
+    /** Why [browsers], the unsupported ones on this phone, are blocked. */
+    fun unsupportedSummary(browsers: List<UnsupportedBrowser>): String {
+        val names = browsers.map { it.name }
+        return when {
+            names.isEmpty() -> "Such as Samsung Internet and Firefox, where we can't close incognito tabs. None are on this phone yet."
+            names.size > 3 -> "We can't close incognito tabs in ${names.take(2).joinToString()} and ${names.size - 2} others."
+            else -> "We can't close incognito tabs in ${ListFormatter.getInstance().format(names)}."
+        }
+    }
+
+    fun isUnsupported(context: Context, pkg: String): Boolean =
+        pkg !in Browsers.SUPPORTED && pkg != context.packageName &&
+                context.packageManager.queryIntentActivities(anyWebsite().setPackage(pkg), PackageManager.MATCH_ALL).isNotEmpty()
+
+    /** With no address, only apps that open every website match, not ones that open links to their own site. */
+    private fun anyWebsite() = Intent(Intent.ACTION_VIEW, Uri.fromParts("http", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
 
     /** Whether the browser may send notifications at all. Can't be read below Android 13, so assumed true there. */
     fun notificationsAllowed(context: Context, pkg: String): Boolean =

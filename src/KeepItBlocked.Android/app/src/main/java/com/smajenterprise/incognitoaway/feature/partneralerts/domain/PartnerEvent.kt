@@ -41,6 +41,7 @@ enum class PartnerEvent(val category: String, val detail: String) {
     CHROME_INCOGNITO_ALLOWED("protectionReduced", "chromeIncognitoAllowed"),
 
     APP_UNBLOCKED("protectionReduced", "appUnblocked"),
+    BROWSERS_UNBLOCKED("protectionReduced", "browsersUnblocked"),
     APP_BLOCKING_LEFT_OFF("protectionReduced", "appBlockingOff"),
     BLOCK_HOURS_REDUCED("protectionReduced", "blockHours"),
 

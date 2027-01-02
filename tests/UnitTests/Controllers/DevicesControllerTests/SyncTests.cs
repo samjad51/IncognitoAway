@@ -155,6 +155,7 @@ public class SyncTests : PartnerAlertsControllerTestsBase
     [InlineData(SyncDeviceRequest.EventDetail.SafeSearchOff, "SafeSearch is no longer locked on.")]
     [InlineData(SyncDeviceRequest.EventDetail.YouTubeRestrictedOff, "YouTube's Restricted Mode is no longer locked on.")]
     [InlineData(SyncDeviceRequest.EventDetail.BrowserDnsUnblocked, "DNS settings in browsers are no longer blocked, so a browser can be set to skip the web filter.")]
+    [InlineData(SyncDeviceRequest.EventDetail.BrowsersUnblocked, "Unsupported browsers are no longer blocked, so incognito tabs in them stay open.")]
     [InlineData(SyncDeviceRequest.EventDetail.BlockHours, "A blocked app or website was set to be blocked for fewer hours.")]
     [InlineData(SyncDeviceRequest.EventDetail.UninstallProtection, "Uninstall protection was turned off in the app, so it can be uninstalled.")]
     [InlineData(SyncDeviceRequest.EventDetail.TabBlocking, "Tab blocking was turned off or reduced in the app.")]

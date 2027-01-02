@@ -15,7 +15,7 @@ const COMPARISON = [
   ["Incognito in Chrome", "Tabs are closed when they open", "Removed from Chrome’s menu"],
   ["Incognito in other supported browsers", "Tabs are closed when they open", "Tabs are closed when they open"],
   ["Blocked apps", "Covered by a block screen", "Can’t be opened at all"],
-  ["SafeSearch", "Optional, on five search sites", "Always on for Google in Chrome"],
+  ["SafeSearch", "On by default, on six search sites", "Always on for Google in Chrome"],
   ["YouTube Restricted Mode", "Optional, in every app and browser", "Always on in Chrome"],
   ["Hide pictures and videos on Reddit and X", "Yes", "No"],
   ["Uninstalling", "Optional protection that makes it much harder", "Blocked"],

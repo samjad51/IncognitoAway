@@ -12,6 +12,7 @@ import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.GuideStep
 import com.smajenterprise.incognitoaway.core.ui.components.openAppInfo
+import com.smajenterprise.incognitoaway.core.ui.components.showSettingsHint
 import com.smajenterprise.incognitoaway.core.util.DeviceState
 
 /** Settings.ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL, which isn't in the SDK. Opens one app's battery page. */
@@ -23,7 +24,15 @@ private val hasAppBatteryPage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 fun openBatterySettings(activity: Activity) {
     val intent = if (hasAppBatteryPage) Intent(ACTION_APP_BATTERY_USAGE, Uri.fromParts("package", activity.packageName, null))
     else Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    runCatching { activity.startActivity(intent) }.onFailure { openAppInfo(activity) }
+    runCatching { activity.startActivity(intent) }
+        .onSuccess {
+            showSettingsHint(
+                activity,
+                if (hasAppBatteryPage) "Tap Allow background usage, then choose Unrestricted"
+                else "Choose All apps, tap ${AppConstants.APP_NAME}, then Don't optimise"
+            )
+        }
+        .onFailure { openAppInfo(activity, "Tap Battery, then choose Unrestricted") }
 }
 
 /**

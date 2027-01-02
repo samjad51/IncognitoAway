@@ -8,16 +8,17 @@ import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Tune
@@ -53,10 +54,13 @@ import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.SwitchRow
+import com.smajenterprise.incognitoaway.core.ui.components.TileButton
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
+import com.smajenterprise.incognitoaway.core.ui.components.showSettingsHint
 import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
 import com.smajenterprise.incognitoaway.feature.activityweb.domain.ActivityWebView
+import com.smajenterprise.incognitoaway.feature.activityweb.ui.ActivityWebSwitch
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.changelock.domain.AppPassword
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
@@ -94,6 +98,7 @@ class LockActivity : ScreenActivity() {
     /** Going back to the app password is approved, and takes effect once a password has been created. */
     private var switchingToPassword by mutableStateOf(false)
     private val gate = ChangeGate()
+    private val activityWeb = ActivityWebSwitch(this, onSetPassword = ::startPasswordFlow) { refresh() }
     private var setupFor by mutableStateOf(SetupFor.SELF)
     private var changeMethod by mutableStateOf(ChangeMethod.PASSWORD)
     private var removingUnlockMethod by mutableStateOf(false)
@@ -116,7 +121,10 @@ class LockActivity : ScreenActivity() {
     private var turningOnAlerts by mutableStateOf(false)
     private var emailAlertsError by mutableStateOf<String?>(null)
     private var pullRefreshing by mutableStateOf(false)
+    private var showInvitation by mutableStateOf(false)
     private var resending by mutableStateOf(false)
+    /** What happened when the invitation was last sent from the sheet. */
+    private var invitationMessage by mutableStateOf<String?>(null)
     private var creatingToken by mutableStateOf(false)
     private var askOnOpen by mutableStateOf(true)
     private var confirmOpenWithoutPassword by mutableStateOf(false)
@@ -165,7 +173,7 @@ class LockActivity : ScreenActivity() {
             null, TASK_CHOOSE_METHOD -> Unit
             TASK_PASSWORD -> startPasswordFlow()
             TASK_PARTNER -> partnerSheet = PartnerPurpose.EDIT
-            else -> ChangeMethod.entries.find { it.name == task }?.let(::onMethodChosen)
+            TASK_UNINSTALL_PROTECTION -> explainUninstallProtection = true
         }
         intent.removeExtra(EXTRA_TASK)
     }
@@ -195,6 +203,7 @@ class LockActivity : ScreenActivity() {
         partner = prefs.accountabilityPartner
         partnerAlertsOn = prefs.partnerAlertsEnabled
         partnerStatus = PartnerAlerts.status(prefs)
+        activityWeb.refresh()
         strictActive = DeviceOwnerManager(applicationContext).isDeviceOwner()
         uninstallProtection = UninstallProtection.status(this, prefs)
     }
@@ -281,18 +290,17 @@ class LockActivity : ScreenActivity() {
 
     private fun resendInvitation() {
         resending = true
+        invitationMessage = null
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { PartnerAlerts.resendInvitation(applicationContext) } }
             resending = false
             refresh()
-            showMessage(
-                when {
-                    result.exceptionOrNull() is ApiClient.TooManyRequests -> "We've emailed them several times today. Try again tomorrow."
-                    result.isFailure -> "Couldn't send it. Check your connection and try again."
-                    partnerStatus == PartnerStatus.PENDING -> "Invitation sent again"
-                    else -> "They've already answered"
-                }
-            )
+            invitationMessage = when {
+                result.exceptionOrNull() is ApiClient.TooManyRequests -> "We've emailed them several times today. Try again tomorrow."
+                result.isFailure -> "Couldn't send it. Check your connection and try again."
+                partnerStatus == PartnerStatus.PENDING -> "Invitation sent again"
+                else -> "They've already answered"
+            }
         }
     }
 
@@ -356,19 +364,28 @@ class LockActivity : ScreenActivity() {
         explainUninstallProtection = false
         if (UninstallProtection.isAdminActive(this)) onAdminActivated()
         else runCatching { adminLauncher.launch(UninstallProtection.requestAdminIntent(this)) }
+            .onSuccess { showSettingsHint(this, UninstallProtection.ADMIN_HINT) }
             .onFailure { showMessage("This phone doesn't support uninstall protection") }
     }
 
     private fun onAdminActivated() {
-        prefs.uninstallProtectionEnabled = true
+        UninstallProtection.turnOn(prefs)
         refresh()
         if (AppBlocking.hasAccess(this)) showMessage("Uninstall protection is on") else openAccessibilitySettings(this)
     }
 
+    private fun onUninstallProtectionSwitched(on: Boolean) = when {
+        on -> explainUninstallProtection = true
+        uninstallProtection == UninstallProtectionStatus.NEEDS_ACCESS -> turnOffUninstallProtection() // it isn't protecting anything yet
+        else -> confirmUninstallProtectionOff()
+    }
+
     private fun confirmUninstallProtectionOff() = gate.weaken(
         "Turn off uninstall protection?", "Anyone using this phone will be able to uninstall ${AppConstants.APP_NAME}.",
-        "Turn off", PartnerEvent.UNINSTALL_PROTECTION_TURNED_OFF
-    ) {
+        "Turn off", PartnerEvent.UNINSTALL_PROTECTION_TURNED_OFF, ::turnOffUninstallProtection
+    )
+
+    private fun turnOffUninstallProtection() {
         UninstallProtection.turnOff(this, prefs)
         refresh()
         showMessage("Uninstall protection is off")
@@ -492,16 +509,22 @@ class LockActivity : ScreenActivity() {
                     checked = partnerAlertsOn,
                     onCheckedChange = ::updatePartnerAlerts
                 )
-            }
-            if (partner.isNotEmpty() && partnerStatus == PartnerStatus.PENDING) {
+                if (partnerAlertsOn && partnerStatus == PartnerStatus.PENDING) {
+                    TileButton("Resend invitation") { invitationMessage = null; showInvitation = true }
+                }
                 GroupDivider()
-                SettingsRow(
-                    icon = Icons.Default.Email,
-                    title = "Resend invitation",
-                    summary = "If they can't find our email. Ask them to check their spam folder too.",
-                    enabled = !resending,
-                    onClick = ::resendInvitation
+                SwitchRow(
+                    icon = Icons.Default.Language,
+                    title = "Let them view activity on the web",
+                    summary = if (activityWeb.isOn || activityWeb.turningOn) activityWeb.summary
+                    else "Off. Turn on to email them a link to this phone's activity history.",
+                    checked = activityWeb.isOn,
+                    enabled = !activityWeb.turningOn,
+                    onCheckedChange = { on -> if (on) activityWeb.open() else activityWeb.confirmTurnOff() }
                 )
+                if (activityWeb.isOn) {
+                    TileButton(if (activityWeb.linkSent) "Resend link" else "Send link", activityWeb::open)
+                }
             }
         }
     }
@@ -544,15 +567,20 @@ class LockActivity : ScreenActivity() {
                     UninstallProtectionStatus.ON ->
                         if (changeMethod.needsCode || hasPassword) "The app can't be uninstalled until this is turned off."
                         else "On, but anyone can turn it off here. Set up an unlock method above to prevent that."
-                    UninstallProtectionStatus.STOPPED -> "Stopped, because some of its access was turned off. Turn it back on."
+                    UninstallProtectionStatus.NEEDS_ACCESS -> "Not working yet, so the app can be uninstalled. It needs device admin and accessibility access."
+                    UninstallProtectionStatus.STOPPED -> "Stopped, because some of its access was turned off. The app can be uninstalled."
                     UninstallProtectionStatus.OFF -> "Stop ${AppConstants.APP_NAME} being uninstalled."
                 },
-                checked = uninstallProtection == UninstallProtectionStatus.ON,
-                onCheckedChange = { on -> if (on) explainUninstallProtection = true else confirmUninstallProtectionOff() }
+                checked = uninstallProtection == UninstallProtectionStatus.ON || uninstallProtection == UninstallProtectionStatus.NEEDS_ACCESS,
+                onCheckedChange = ::onUninstallProtectionSwitched
             )
-            if (uninstallProtection == UninstallProtectionStatus.STOPPED) {
-                GroupDivider()
-                SettingsRow(Icons.Default.Close, "Leave it off", "Stop being told about it", onClick = ::confirmUninstallProtectionOff)
+            if (uninstallProtection == UninstallProtectionStatus.NEEDS_ACCESS || uninstallProtection == UninstallProtectionStatus.STOPPED) {
+                Row {
+                    TileButton("Fix it") { explainUninstallProtection = true }
+                    if (uninstallProtection == UninstallProtectionStatus.STOPPED) {
+                        TextButton(onClick = ::confirmUninstallProtectionOff) { Text("Leave it off") }
+                    }
+                }
             }
         }
     }
@@ -590,12 +618,10 @@ class LockActivity : ScreenActivity() {
             PasswordStep.SET_NEW -> NewPasswordSheet()
             PasswordStep.CONFIRM_REMOVE -> ConfirmSheet(
                 title = "Turn off the password?",
-                message = PartnerAlerts.withEmailWarning(
-                    prefs,
-                    "Anyone using this phone will be able to open ${AppConstants.APP_NAME} and see its settings and recorded activity.\n\n" +
-                            (if (changeMethod.needsCode) "Turning off or unblocking anything will still need an unlock code."
-                            else "They'll also be able to turn off protection and unblock sites and apps.") + webViewWarning()
-                ),
+                message = "Anyone using this phone will be able to open ${AppConstants.APP_NAME} and see its settings and recorded activity.\n\n" +
+                        (if (changeMethod.needsCode) "Turning off or unblocking anything will still need an unlock code."
+                        else "They'll also be able to turn off protection and unblock sites and apps.") + webViewWarning(),
+                emailWarning = PartnerAlerts.emailWarning(prefs),
                 confirmLabel = "Turn off password",
                 destructive = true,
                 onConfirm = ::removePassword,
@@ -605,6 +631,7 @@ class LockActivity : ScreenActivity() {
         }
 
         gate.Dialog()
+        activityWeb.Dialogs()
         if (explainUninstallProtection) {
             UninstallProtectionSheet(
                 needsAccessibility = !AppBlocking.hasAccess(this),
@@ -680,6 +707,23 @@ class LockActivity : ScreenActivity() {
                 onDismiss = { partnerSheet = null }
             )
         }
+        if (showInvitation) {
+            AppSheet(
+                "Email alerts invitation", "Done",
+                onConfirm = { showInvitation = false }, onDismiss = { showInvitation = false }, dismissLabel = null
+            ) {
+                Text(
+                    if (partnerStatus == PartnerStatus.PENDING) "We've emailed $partner to ask if they accept alerts. They won't get any until they do.\n\n" +
+                            "If they can't find our email, ask them to check their spam folder."
+                    else partnerAlertsSummary(),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                invitationMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
+                if (partnerStatus == PartnerStatus.PENDING) {
+                    TextButton(onClick = ::resendInvitation, enabled = !resending) { Text(if (resending) "Sending…" else "Send again") }
+                }
+            }
+        }
         if (confirmEmailAlerts) {
             EmailAlertsSheet(
                 partner = partner,
@@ -717,7 +761,7 @@ class LockActivity : ScreenActivity() {
                     if (prefs.activityWebOn && email != partner) "\n\nWe'll email them a link to view this phone's activity. The link we sent to $partner will stop working." else ""
             // Already a partner on the 3-day delay: this only takes a way out away, so it doesn't need approval.
             if (changeMethod == ChangeMethod.DELAY && email == partner) {
-                ConfirmSheet(title, PartnerAlerts.withEmailWarning(prefs, message), "Turn on", onConfirm = { turnOnPartnerOnly(email) }, onDismiss = { newOnlyPartner = null })
+                ConfirmSheet(title, message, "Turn on", emailWarning = PartnerAlerts.emailWarning(prefs), onConfirm = { turnOnPartnerOnly(email) }, onDismiss = { newOnlyPartner = null })
             } else {
                 ApproveChangeSheet(
                     title = title, message = message, confirmLabel = "Turn on", event = null, offerPassword = false, // turnOnPartnerOnly reports it
@@ -808,11 +852,12 @@ class LockActivity : ScreenActivity() {
     }
 
     companion object {
-        /** [TASK_PASSWORD], [TASK_PARTNER], [TASK_CHOOSE_METHOD], or the name of the [ChangeMethod] to set up. */
+        /** [TASK_PASSWORD], [TASK_PARTNER], [TASK_CHOOSE_METHOD] or [TASK_UNINSTALL_PROTECTION]. */
         private const val EXTRA_TASK = "Task"
         private const val TASK_PASSWORD = "AppPassword"
         private const val TASK_PARTNER = "Partner"
         private const val TASK_CHOOSE_METHOD = "ChooseMethod"
+        private const val TASK_UNINSTALL_PROTECTION = "UninstallProtection"
         /** Keeps the refresh indicator up long enough to be seen when there's nothing to wait for. */
         private const val MIN_REFRESH_MILLIS = 500L
 
@@ -824,8 +869,8 @@ class LockActivity : ScreenActivity() {
 
         fun chooseMethodIntent(context: Context): Intent = taskIntent(context, TASK_CHOOSE_METHOD)
 
-        /** Starts the steps to set up [method]. */
-        fun setUpIntent(context: Context, method: ChangeMethod): Intent = taskIntent(context, method.name)
+        /** Opens the screen ready to turn on uninstall protection. */
+        fun uninstallProtectionIntent(context: Context): Intent = taskIntent(context, TASK_UNINSTALL_PROTECTION)
 
         private fun taskIntent(context: Context, task: String): Intent = Intent(context, LockActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)

@@ -44,9 +44,15 @@ class UninstallProtectionTest {
     }
 
     @Test fun stoppedIfAnyAccessIsMissing() {
-        assertEquals(UninstallProtectionStatus.ON, UninstallProtectionStatus.of(enabled = true, adminActive = true, accessOn = true))
-        assertEquals(UninstallProtectionStatus.STOPPED, UninstallProtectionStatus.of(enabled = true, adminActive = false, accessOn = true))
-        assertEquals(UninstallProtectionStatus.STOPPED, UninstallProtectionStatus.of(enabled = true, adminActive = true, accessOn = false))
-        assertEquals(UninstallProtectionStatus.OFF, UninstallProtectionStatus.of(enabled = false, adminActive = true, accessOn = true))
+        assertEquals(UninstallProtectionStatus.ON, UninstallProtectionStatus.of(enabled = true, declined = false, adminActive = true, accessOn = true))
+        assertEquals(UninstallProtectionStatus.STOPPED, UninstallProtectionStatus.of(enabled = true, declined = false, adminActive = false, accessOn = true))
+        assertEquals(UninstallProtectionStatus.STOPPED, UninstallProtectionStatus.of(enabled = true, declined = false, adminActive = true, accessOn = false))
+        assertEquals(UninstallProtectionStatus.OFF, UninstallProtectionStatus.of(enabled = false, declined = true, adminActive = true, accessOn = true))
+    }
+
+    @Test fun waitsForAccessUntilItIsSetUpOrSwitchedOff() {
+        assertEquals(UninstallProtectionStatus.NEEDS_ACCESS, UninstallProtectionStatus.of(enabled = false, declined = false, adminActive = false, accessOn = false))
+        assertEquals(UninstallProtectionStatus.NEEDS_ACCESS, UninstallProtectionStatus.of(enabled = false, declined = false, adminActive = false, accessOn = true))
+        assertEquals(UninstallProtectionStatus.OFF, UninstallProtectionStatus.of(enabled = false, declined = true, adminActive = false, accessOn = false))
     }
 }

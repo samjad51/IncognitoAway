@@ -16,9 +16,9 @@ const FEATURES = [
     points: [
       ["Choice of filter", "The recommended filter blocks adult, scam and malware sites. Others add ads, drugs, or VPN and proxy sites. You can also use your own NextDNS or Control D profile."],
       ["Your blocked sites", "Add any website. The whole site is blocked."],
-      ["SafeSearch", "Keep it on in Google, Bing, DuckDuckGo, Brave Search and Yandex."],
+      ["SafeSearch", "On from the start in Google, Bing, DuckDuckGo, Brave Search, Startpage and Yandex."],
       ["YouTube Restricted Mode", "Hide videos that may be mature. It also turns off comments on all YouTube videos."],
-      ["Harder to get around", "Well-known DNS services are blocked, and Chrome’s secure DNS setting can be covered with a block screen."],
+      ["Harder to get around", "Well-known DNS services are blocked, and Chrome’s secure DNS setting is covered with a block screen."],
       ["Pictures and videos", "Hide media on Reddit and X while posts and replies keep working."],
     ],
   },
@@ -39,6 +39,7 @@ const FEATURES = [
     points: [
       ["Popular apps first", "TikTok, Reddit, Instagram, Snapchat, Discord and others are one tap away. Block the app, its website, or both."],
       ["Set the hours", "Block an app or website all day, or only at certain times, such as TikTok from 9 am to 5 pm."],
+      ["Unsupported browsers", "Browsers whose incognito tabs can’t be closed, such as Samsung Internet and Firefox, are blocked unless you turn this off."],
       ["Stays blocked", "Updating or reinstalling an app doesn’t unblock it."],
       ["Your own message", "Write what the block screen says, such as “Go for a walk instead”."],
     ],

@@ -45,6 +45,7 @@ public static class DeviceEventExtensions
             [(EventCategory.ProtectionReduced, EventDetail.TabBlockingHours)] = "Tab blocking was set to fewer hours.",
             [(EventCategory.ProtectionReduced, EventDetail.ChromeIncognitoAllowed)] = "Incognito tabs were allowed in Chrome.",
             [(EventCategory.ProtectionReduced, EventDetail.AppUnblocked)] = "An app was unblocked.",
+            [(EventCategory.ProtectionReduced, EventDetail.BrowsersUnblocked)] = "Unsupported browsers are no longer blocked, so incognito tabs in them stay open.",
             [(EventCategory.ProtectionReduced, EventDetail.AppBlockingOff)] = "App blocking had stopped, and was left off in the app.",
             [(EventCategory.ProtectionReduced, EventDetail.BlockHours)] = "A blocked app or website was set to be blocked for fewer hours.",
             [(EventCategory.ProtectionReduced, EventDetail.ActivityHistoryScheduled)] = "Activity history was set to record only during scheduled hours.",

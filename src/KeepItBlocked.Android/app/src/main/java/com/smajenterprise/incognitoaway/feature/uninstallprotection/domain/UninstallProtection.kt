@@ -14,13 +14,15 @@ import com.smajenterprise.incognitoaway.feature.uninstallprotection.receiver.Uni
 
 enum class UninstallProtectionStatus {
     OFF,
+    /** It's on by default, but the user hasn't allowed device admin and accessibility access yet. */
+    NEEDS_ACCESS,
     ON,
     /** It was turned on, but device admin or accessibility access has been taken away. */
     STOPPED;
 
     companion object {
-        fun of(enabled: Boolean, adminActive: Boolean, accessOn: Boolean): UninstallProtectionStatus = when {
-            !enabled -> OFF
+        fun of(enabled: Boolean, declined: Boolean, adminActive: Boolean, accessOn: Boolean): UninstallProtectionStatus = when {
+            !enabled -> if (declined) OFF else NEEDS_ACCESS
             adminActive && accessOn -> ON
             else -> STOPPED
         }
@@ -38,9 +40,14 @@ object UninstallProtection {
 
     fun status(context: Context, prefs: AppPreferences): UninstallProtectionStatus = UninstallProtectionStatus.of(
         enabled = prefs.uninstallProtectionEnabled,
+        declined = prefs.uninstallProtectionDeclined,
         adminActive = isAdminActive(context),
         accessOn = AppBlocking.hasAccess(context)
     )
+
+    /** Accessibility access is on, and uninstall protection too where it's supported. */
+    fun isGuarded(context: Context, prefs: AppPreferences): Boolean =
+        if (isSupported(context)) status(context, prefs) == UninstallProtectionStatus.ON else AppBlocking.hasAccess(context)
 
     /** Whether to cover the screens that would undo it. False while it's being set up, which needs the same screens. */
     fun shouldCover(context: Context, prefs: AppPreferences): Boolean =
@@ -49,12 +56,22 @@ object UninstallProtection {
     fun isAdminActive(context: Context): Boolean =
         context.getSystemService(DevicePolicyManager::class.java)?.isAdminActive(admin(context)) == true
 
+    /** What to do on the screen that [requestAdminIntent] opens. */
+    const val ADMIN_HINT = "Tap Activate, which may be at the bottom"
+
     /** Opens Android's screen that asks the user to make this app a device admin. */
     fun requestAdminIntent(context: Context): Intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
         .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin(context))
         .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, context.getString(R.string.uninstall_protection_description))
 
+    /** Call this once the user has made the app a device admin. */
+    fun turnOn(prefs: AppPreferences) {
+        prefs.uninstallProtectionEnabled = true
+        prefs.uninstallProtectionDeclined = false
+    }
+
     fun turnOff(context: Context, prefs: AppPreferences) {
+        prefs.uninstallProtectionDeclined = true
         prefs.uninstallProtectionEnabled = false // first, so it isn't reported as a problem
         if (isAdminActive(context)) context.getSystemService(DevicePolicyManager::class.java)?.removeActiveAdmin(admin(context))
     }

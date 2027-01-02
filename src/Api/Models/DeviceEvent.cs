@@ -69,6 +69,7 @@ public class DeviceEvent
         UninstallProtection,
         YouTubeRestrictedOff,
         BrowserDnsUnblocked,
-        BlockHours
+        BlockHours,
+        BrowsersUnblocked
     }
 }

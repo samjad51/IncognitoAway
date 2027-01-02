@@ -46,7 +46,7 @@ class DnsFilterPicker(
         val prefs = AppPreferences(activity.applicationContext)
         if (host == prefs.dnsFilterHost) return
         val needsSheet = prefs.hasAppPassword || prefs.changeMethod.needsCode ||
-                PartnerAlerts.emailWarning(prefs.alertsPartner, PartnerAlerts.status(prefs)) != null
+                PartnerAlerts.emailWarning(prefs) != null
         if (needsSheet) pendingHost = host else apply(host)
     }
 

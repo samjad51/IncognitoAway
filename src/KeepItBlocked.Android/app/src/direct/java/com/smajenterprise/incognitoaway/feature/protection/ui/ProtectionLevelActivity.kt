@@ -459,7 +459,7 @@ class ProtectionLevelActivity : ScreenActivity() {
                 add("• Incognito tabs are still closed in other supported browsers" +
                         if (coverage?.hasNotificationAccess == false) ", once you allow notification access" else "")
                 add("• SafeSearch and YouTube Restricted Mode are always on in Chrome" +
-                        if (prefs.forceSafeSearch || prefs.restrictYouTube) ", but no longer in other browsers and apps" else "")
+                        if (prefs.contentFilterEnabled && (prefs.forceSafeSearch || prefs.restrictYouTube)) ", but no longer in other browsers and apps" else "")
                 add("• Blocked apps can't be opened at all")
                 add("• Other VPNs can't be set up, and ${AppConstants.APP_NAME} can't be uninstalled")
             }

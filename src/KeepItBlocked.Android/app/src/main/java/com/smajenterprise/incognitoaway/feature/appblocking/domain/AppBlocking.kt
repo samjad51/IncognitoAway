@@ -10,6 +10,7 @@ import android.telecom.TelecomManager
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
+import com.smajenterprise.incognitoaway.feature.tabblocking.domain.BrowserChecks
 
 /** App blocking at Basic, which uses an accessibility service. Strict suspends apps: see [DeviceOwnerManager]. */
 object AppBlocking {
@@ -34,8 +35,15 @@ object AppBlocking {
     fun status(context: Context, prefs: AppPreferences): AppBlockingStatus = AppBlockingStatus.of(
         accessOn = hasAccess(context),
         wasOn = prefs.appBlockingWasOn,
-        hasBlockedApps = prefs.blockedApps.isNotEmpty()
+        hasBlockedApps = prefs.blockedApps.isNotEmpty() || blockedBrowsers(context, prefs).isNotEmpty()
     )
+
+    /** The installed browsers that are blocked because they're unsupported, by package name. */
+    fun blockedBrowsers(context: Context, prefs: AppPreferences): Set<String> =
+        if (prefs.blockUnsupportedBrowsers) BrowserChecks.unsupported(context).map { it.packageName }.toSet() else emptySet()
+
+    fun isBlockedBrowser(context: Context, prefs: AppPreferences, pkg: String): Boolean =
+        prefs.blockUnsupportedBrowsers && BrowserChecks.isUnsupported(context, pkg)
 
     /** Apps the phone can't be used safely without: home screen, phone, settings, keyboards and this app. */
     fun isEssential(context: Context, pkg: String): Boolean {

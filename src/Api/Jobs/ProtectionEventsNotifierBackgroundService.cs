@@ -16,20 +16,20 @@ namespace KeepItBlocked.Api.Jobs;
 /// Emails partners about events when messages arrive from PartnerEventsQueueProxy. A message that fails is left in the queue,
 /// which sends it again.
 /// </summary>
-public class PartnerEventsNotifierBackgroundService : BackgroundService
+public class ProtectionEventsNotifierBackgroundService : BackgroundService
 {
     private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(10);
 
     private readonly IAmazonSQS _sqsClient;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IOptions<PartnerAlertsOptions> _options;
-    private readonly ILogger<PartnerEventsNotifierBackgroundService> _logger;
+    private readonly ILogger<ProtectionEventsNotifierBackgroundService> _logger;
 
-    public PartnerEventsNotifierBackgroundService(
+    public ProtectionEventsNotifierBackgroundService(
         IAmazonSQS sqsClient,
         IServiceScopeFactory scopeFactory,
         IOptions<PartnerAlertsOptions> options,
-        ILogger<PartnerEventsNotifierBackgroundService> logger)
+        ILogger<ProtectionEventsNotifierBackgroundService> logger)
     {
         _sqsClient = sqsClient;
         _scopeFactory = scopeFactory;

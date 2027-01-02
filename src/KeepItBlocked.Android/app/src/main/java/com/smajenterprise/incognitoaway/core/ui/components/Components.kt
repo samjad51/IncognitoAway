@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
@@ -69,12 +70,16 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -130,6 +135,22 @@ fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
 // Status
 // ---------------------------------------------------------------------------------------------
 
+/** The outline of the logo's shield, filling [bounds]. */
+fun shieldPath(bounds: Rect): Path {
+    fun x(v: Float) = bounds.left + v * bounds.width
+    fun y(v: Float) = bounds.top + v * bounds.height
+    return Path().apply {
+        moveTo(x(0.5f), y(0f))
+        cubicTo(x(0.42f), y(0.06f), x(0.22f), y(0.08f), x(0.04f), y(0.046f))
+        cubicTo(x(-0.011f), y(0.22f), x(-0.006f), y(0.387f), x(0.035f), y(0.521f))
+        cubicTo(x(0.13f), y(0.79f), x(0.31f), y(0.948f), x(0.5f), y(1f))
+        cubicTo(x(0.69f), y(0.948f), x(0.87f), y(0.79f), x(0.965f), y(0.521f))
+        cubicTo(x(1.006f), y(0.387f), x(1.011f), y(0.22f), x(0.96f), y(0.046f))
+        cubicTo(x(0.78f), y(0.08f), x(0.58f), y(0.06f), x(0.5f), y(0f))
+        close()
+    }
+}
+
 /** The logo's shield, with [edge] as its outline. [content] is centred inside. */
 @Composable
 fun Shield(edge: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit = {}) {
@@ -141,20 +162,7 @@ fun Shield(edge: Color, modifier: Modifier = Modifier, content: @Composable () -
                 // Inset by half the stroke (more at the points, where the outline reaches further).
                 val left = stroke * 0.6f
                 val top = stroke * 0.8f
-                val w = size.width - left * 2
-                val h = size.height - top * 2
-                fun x(v: Float) = left + v * w
-                fun y(v: Float) = top + v * h
-                val path = Path().apply {
-                    moveTo(x(0.5f), y(0f))
-                    cubicTo(x(0.42f), y(0.06f), x(0.22f), y(0.08f), x(0.04f), y(0.046f))
-                    cubicTo(x(-0.011f), y(0.22f), x(-0.006f), y(0.387f), x(0.035f), y(0.521f))
-                    cubicTo(x(0.13f), y(0.79f), x(0.31f), y(0.948f), x(0.5f), y(1f))
-                    cubicTo(x(0.69f), y(0.948f), x(0.87f), y(0.79f), x(0.965f), y(0.521f))
-                    cubicTo(x(1.006f), y(0.387f), x(1.011f), y(0.22f), x(0.96f), y(0.046f))
-                    cubicTo(x(0.78f), y(0.08f), x(0.58f), y(0.06f), x(0.5f), y(0f))
-                    close()
-                }
+                val path = shieldPath(Rect(left, top, size.width - left, size.height - top))
                 onDrawBehind {
                     drawPath(path, edge.copy(alpha = 0.14f))
                     drawPath(path, edge, style = Stroke(stroke, join = StrokeJoin.Round))
@@ -164,7 +172,11 @@ fun Shield(edge: Color, modifier: Modifier = Modifier, content: @Composable () -
     ) { content() }
 }
 
-/** Status panel at the top of a screen. The shield's edge shows the state: cyan when protected, amber or red when not. */
+/**
+ * Status panel at the top of a screen. The shield's edge shows the state: cyan when protected, amber or red when not.
+ *
+ * @param count shown in the shield instead of [icon].
+ */
 @Composable
 fun StatusHero(
     icon: ImageVector,
@@ -173,6 +185,7 @@ fun StatusHero(
     description: String,
     tone: Tone,
     modifier: Modifier = Modifier,
+    count: Int? = null,
     action: (@Composable RowScope.() -> Unit)? = null
 ) {
     val container by animateColorAsState(tone.colors().hero, tween(400), label = "hero")
@@ -190,7 +203,8 @@ fun StatusHero(
                     )
                 }
                 Shield(edge, Modifier.width(76.dp)) {
-                    Icon(icon, contentDescription = null, modifier = Modifier.size(32.dp))
+                    if (count != null) Text("$count", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.clearAndSetSemantics {})
+                    else Icon(icon, contentDescription = null, modifier = Modifier.size(32.dp))
                 }
             }
             Spacer(Modifier.height(Spacing.md))
@@ -429,6 +443,12 @@ fun SwitchRow(
     trailing = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) }
 )
 
+/** A button under a [SwitchRow], lined up with its text. */
+@Composable
+fun TileButton(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.padding(start = 44.dp, bottom = Spacing.sm)) { Text(label) }
+}
+
 /** One choice in a [SettingsGroup] where only one can be picked. */
 @Composable
 fun RadioRow(title: String, summary: String, selected: Boolean, onClick: () -> Unit) = RowLayout(
@@ -451,7 +471,7 @@ fun Footnote(text: String, modifier: Modifier = Modifier) {
 
 /** Plain switch row without an icon, used inside dialogs. */
 @Composable
-fun SheetSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+fun SheetSwitch(label: String, checked: Boolean, summary: String? = null, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -459,7 +479,10 @@ fun SheetSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> U
             .padding(vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f).padding(end = Spacing.lg)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Switch(checked = checked, onCheckedChange = null)
     }
 }
@@ -503,6 +526,7 @@ fun PasswordField(
     onImeAction: () -> Unit = {}
 ) {
     var visible by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -512,7 +536,7 @@ fun PasswordField(
         supportingText = error?.let { { Text(it) } },
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
-        keyboardActions = KeyboardActions(onDone = { onImeAction() }, onNext = { onImeAction() }),
+        keyboardActions = KeyboardActions(onDone = { onImeAction() }, onNext = { focus.moveFocus(FocusDirection.Down) }), // past the button in this field
         trailingIcon = {
             IconButton(onClick = { visible = !visible }) {
                 Icon(
@@ -530,6 +554,7 @@ fun PasswordField(
  * content scrolls if it's tall, and the buttons stay in view above the keyboard.
  *
  * @param dismissLabel null leaves out the second button.
+ * @param removeLabel a button that takes the sheet's subject away, shown in place of the second button.
  * @param dismissible false means only the buttons close it, for things that can't be shown again.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -543,6 +568,8 @@ fun AppSheet(
     confirmEnabled: Boolean = true,
     destructive: Boolean = false,
     dismissible: Boolean = true,
+    removeLabel: String? = null,
+    onRemove: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(
@@ -575,7 +602,13 @@ fun AppSheet(
                     else ButtonDefaults.buttonColors(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                 ) { Text(confirmLabel) }
-                if (dismissLabel != null) {
+                if (removeLabel != null) {
+                    TextButton(
+                        onClick = onRemove,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text(removeLabel) }
+                } else if (dismissLabel != null) {
                     TextButton(
                         onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
                         modifier = Modifier.fillMaxWidth()
@@ -624,11 +657,25 @@ fun ConfirmSheet(
     confirmLabel: String,
     destructive: Boolean = false,
     dismissLabel: String = "Cancel",
+    emailWarning: String? = null,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AppSheet(title, confirmLabel, onConfirm, onDismiss, dismissLabel = dismissLabel, destructive = destructive) {
         Text(message, style = MaterialTheme.typography.bodyMedium)
+        emailWarning?.let { EmailWarning(it) }
+    }
+}
+
+/** Stands out in a sheet, to say that someone will be emailed if the change goes ahead. */
+@Composable
+fun EmailWarning(text: String) {
+    val colors = Tone.WARNING.colors()
+    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.container, contentColor = colors.onContainer) {
+        Row(modifier = Modifier.padding(Spacing.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Icon(Icons.Default.Email, contentDescription = null, tint = colors.accent, modifier = Modifier.size(24.dp))
+            Text(text, style = MaterialTheme.typography.titleSmall)
+        }
     }
 }
 

@@ -29,19 +29,24 @@ class SafeSearchTest {
         listOf("www.google.com", "www.bing.com", "i.ytimg.com", "restrict.youtube.com").forEach { assertNull(it, SafeSearch.restrictedYouTubeHostFor(it)) }
     @Test fun duckDuckGo() = safe("safe.duckduckgo.com", "duckduckgo.com", "www.duckduckgo.com", "html.duckduckgo.com", "lite.duckduckgo.com")
     @Test fun brave() = safe("forcesafe.search.brave.com", "search.brave.com")
+    @Test fun startpage() = safe("safe.startpage.com", "startpage.com", "www.startpage.com", "app.startpage.com")
     @Test fun yandex() = safe("familysearch.yandex.ru", "yandex.com", "www.yandex.com", "yandex.ru", "yandex.kz", "yandex.com.tr", "ya.ru")
     @Test fun otherYandexServicesWork() = untouched("mail.yandex.com", "familysearch.yandex.ru", "yandex.example.com", "maya.ru")
 
     @Test fun yahooSearchIsBlocked() =
         listOf("search.yahoo.com", "au.search.yahoo.com", "images.search.yahoo.com", "search.yahoo.co.jp").forEach { assertTrue(it, SafeSearch.mustBlock(it)) }
+    @Test fun searchSitesWithoutASafeServerAreBlocked() =
+        listOf("kagi.com", "www.kagi.com", "xprivo.com", "www.xprivo.com", "fynd.bot", "www.fynd.bot").forEach { assertTrue(it, SafeSearch.mustBlock(it)) }
+    @Test fun waysAroundSafeStartpageAreBlocked() =
+        listOf("eu.startpage.com", "us.startpage.com", "us-browse.startpage.com").forEach { assertTrue(it, SafeSearch.mustBlock(it)) }
     @Test fun nothingElseIsBlocked() =
-        listOf("www.yahoo.com", "mail.yahoo.com", "www.google.com", "yandex.com").forEach { assertFalse(it, SafeSearch.mustBlock(it)) }
+        listOf("www.startpage.com", "safe.startpage.com", "cdn.startpage.com", "www.yahoo.com", "mail.yahoo.com", "www.google.com", "yandex.com").forEach { assertFalse(it, SafeSearch.mustBlock(it)) }
 
     /** The safe servers don't serve these, so they'd break. */
     @Test fun imagesAndScriptsWork() =
-        untouched("i.ytimg.com", "imgs.search.brave.com", "cdn.search.brave.com", "external-content.duckduckgo.com", "example.com")
+        untouched("i.ytimg.com", "imgs.search.brave.com", "cdn.search.brave.com", "external-content.duckduckgo.com", "cdn.startpage.com", "example.com")
 
     /** Brave sends people on to this one. */
     @Test fun safeServersThemselvesWork() =
-        untouched("safe.search.brave.com", "forcesafe.search.brave.com", "safe.duckduckgo.com", "strict.bing.com", "restrict.youtube.com")
+        untouched("safe.search.brave.com", "forcesafe.search.brave.com", "safe.duckduckgo.com", "strict.bing.com", "safe.startpage.com", "restrict.youtube.com")
 }

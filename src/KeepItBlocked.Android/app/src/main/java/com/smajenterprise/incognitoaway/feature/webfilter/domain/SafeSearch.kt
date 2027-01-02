@@ -7,7 +7,8 @@ package com.smajenterprise.incognitoaway.feature.webfilter.domain
  */
 object SafeSearch {
     /** For showing to the user. */
-    const val SITES = "Google, Bing, DuckDuckGo, Brave Search and Yandex"
+    const val SITES = "Google, Bing, DuckDuckGo, Brave Search, Startpage and Yandex"
+    const val BLOCKED_SITES = "Yahoo Search, Kagi, xPrivo and Fynd"
 
     private const val GOOGLE = "forcesafesearch.google.com"
     private const val BING = "strict.bing.com"
@@ -15,6 +16,7 @@ object SafeSearch {
     private const val YOUTUBE = "restrict.youtube.com"
     private const val DUCKDUCKGO = "safe.duckduckgo.com"
     private const val BRAVE = "forcesafe.search.brave.com"
+    private const val STARTPAGE = "safe.startpage.com"
     private const val YANDEX = "familysearch.yandex.ru"
 
     /** Exact names only: other subdomains serve things like images, which the safe servers don't have. */
@@ -24,7 +26,10 @@ object SafeSearch {
         "www.duckduckgo.com" to DUCKDUCKGO,
         "html.duckduckgo.com" to DUCKDUCKGO,
         "lite.duckduckgo.com" to DUCKDUCKGO,
-        "search.brave.com" to BRAVE
+        "search.brave.com" to BRAVE,
+        "startpage.com" to STARTPAGE,
+        "www.startpage.com" to STARTPAGE,
+        "app.startpage.com" to STARTPAGE
     )
 
     private val YOUTUBE_HOSTS = setOf(
@@ -41,8 +46,15 @@ object SafeSearch {
     /** Yandex search in each country, such as yandex.com, yandex.ru and yandex.com.tr, and its short name ya.ru. */
     private val YANDEX_SEARCH = Regex("^(www\\.)?(yandex\\.(com|[a-z]{2}|com\\.[a-z]{2})|ya\\.ru)$")
 
-    /** Yahoo has no safe server, so its search is blocked instead. Mail, News and the rest of Yahoo still work. */
-    private val BLOCKED = setOf("search.yahoo.com", "search.yahoo.co.jp")
+    /**
+     * Search sites with no safe server. Mail, News and the rest of Yahoo still work. Startpage's safe server doesn't
+     * answer for its regional sites, or for the one that shows other websites through it.
+     */
+    private val BLOCKED = setOf(
+        "search.yahoo.com", "search.yahoo.co.jp",
+        "kagi.com", "xprivo.com", "fynd.bot",
+        "eu.startpage.com", "us.startpage.com", "us-browse.startpage.com"
+    )
 
     /** True for a search site that can't be made safe, including its country and image versions. */
     fun mustBlock(domain: String): Boolean = BlockedSites.matches(domain, BLOCKED)

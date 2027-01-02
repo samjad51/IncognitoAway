@@ -31,8 +31,8 @@ export const FAQ: FaqGroup[] = [
             <p>Closing incognito tabs works in:</p>
             <ul>{BROWSERS.map((b) => <li key={b}>{b}</li>)}</ul>
             <p>
-              Incognito tabs in other browsers, such as Firefox or Samsung Internet, aren&rsquo;t closed. You can block those
-              browsers in the Block list.
+              Incognito tabs in other browsers, such as Firefox or Samsung Internet, aren&rsquo;t closed. Instead,
+              those browsers are blocked, once the app has accessibility access. You can turn this off on the Web filter screen.
             </p>
           </>
         ),
@@ -43,8 +43,8 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <p>
             We&rsquo;d like to add more. The app can only close incognito tabs in browsers that show a notification it can
-            recognise, and other browsers don&rsquo;t do that yet. Until then, you can block those browsers in the Block list,
-            so only supported ones can be used.
+            recognise, and other browsers don&rsquo;t do that yet. Until then, those browsers are blocked unless you turn
+            that off in the Block list, so only supported ones can be used.
           </p>
         ),
       },
@@ -86,7 +86,7 @@ export const FAQ: FaqGroup[] = [
         question: "How do I block a specific website?",
         answer: (
           <p>
-            Open Block list and type its address, for example reddit.com. The whole site is
+            Open Block list, tap Add a site or app and type its address, for example reddit.com. The whole site is
             blocked in every app and browser while the web filter is on.
           </p>
         ),
@@ -96,7 +96,7 @@ export const FAQ: FaqGroup[] = [
         question: "How do I block an app?",
         answer: (
           <p>
-            Open Block list and search for the app, or choose it from the apps on your phone. It stays installed, but a block screen covers it when it&rsquo;s opened. It stays
+            Open Block list, tap Add a site or app and search for the app, or choose it from the apps on your phone. It stays installed, but a block screen covers it when it&rsquo;s opened. It stays
             blocked if it&rsquo;s updated or reinstalled.
           </p>
         ),
@@ -124,7 +124,7 @@ export const FAQ: FaqGroup[] = [
         question: "Can I use Reddit or X without the pictures and videos?",
         answer: (
           <p>
-            Yes. Open Block list, pick Reddit or X, and choose <strong>Only pictures and videos</strong>. The web filter needs
+            Yes. Open Block list, tap Add a site or app, pick Reddit or X, and choose <strong>Only pictures and videos</strong>. The web filter needs
             to be on. Posts and replies still work. Profile pictures are hidden too, but pictures from other sites may still
             show.
           </p>
@@ -135,8 +135,9 @@ export const FAQ: FaqGroup[] = [
         question: "Can it keep SafeSearch on?",
         answer: (
           <p>
-            Yes, on Google, Bing, DuckDuckGo, Brave Search and Yandex. Yahoo Search is blocked instead, because it has no
-            safe version we can use.
+            Yes. It&rsquo;s on from the start with the web filter, and you can turn it off. It covers Google, Bing,
+            DuckDuckGo, Brave Search, Startpage and Yandex. Yahoo Search, Kagi, xPrivo and Fynd are
+            blocked instead, because they have no safe version we can use.
           </p>
         ),
       },
@@ -145,7 +146,7 @@ export const FAQ: FaqGroup[] = [
         question: "Can it restrict YouTube?",
         answer: (
           <p>
-            Yes. YouTube Restricted Mode has its own switch on the Web filter screen, separate from SafeSearch. It hides
+            Yes. YouTube Restricted Mode has its own switch, separate from SafeSearch. Find it on the Web filter screen, or by picking YouTube in the Block list. It hides
             videos that may be mature, and some ordinary ones. It also turns off comments on all YouTube videos.
           </p>
         ),
@@ -155,10 +156,11 @@ export const FAQ: FaqGroup[] = [
         question: "Can a browser’s own DNS setting get around the filter?",
         answer: (
           <p>
-            The web filter blocks well-known DNS services, so most won&rsquo;t work. You can also turn on{" "}
-            <strong>Block browser DNS settings</strong>, which covers Chrome&rsquo;s secure DNS setting with a block screen. This
-            makes it much harder, but a private DNS server that was already set up can still get through. Strict protection turns
-            the setting off in Chrome. If pages won&rsquo;t load in a browser, turn off Use secure DNS in its settings.
+            The web filter blocks well-known DNS services, so most won&rsquo;t work.{" "}
+            <strong>Block browser DNS settings</strong> also covers Chrome&rsquo;s secure DNS setting with a block screen. It&rsquo;s
+            on from the start, and needs accessibility access. This makes it much harder, but a private DNS server that was already set up can still get through. Strict protection turns
+            the setting off in Chrome. If pages won&rsquo;t load in a browser, turn off Block browser DNS settings for a moment, then turn
+            off Use secure DNS in the browser&rsquo;s settings.
           </p>
         ),
       },
@@ -200,9 +202,10 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              It&rsquo;s how the app knows a blocked app has been opened, so it can cover it with a block screen. If you turn
-              on uninstall protection, it also covers the settings screens that would turn it off. If you block browser DNS
-              settings, it also sees what you tap in a browser&rsquo;s settings, so it can cover that one. Otherwise, it only sees
+              It&rsquo;s how the app knows a blocked app has been opened, so it can cover it with a block screen. For
+              uninstall protection, it also covers the settings screens that would turn it off. While the web
+              filter is on, it also sees what you tap in a browser&rsquo;s settings, so it can cover the DNS setting that skips the
+              filter. You can turn this off. Otherwise, it only sees
               which app is opened and the title of the screen. It can&rsquo;t see what you type, and it never stores or sends which apps you open.
             </p>
             <p>
@@ -253,7 +256,7 @@ export const FAQ: FaqGroup[] = [
         answer: (
           <>
             <p>
-              Yes. In the app, open Activity, tap View on the web and turn it on. We&rsquo;ll email a link to the accountability partner
+              Yes. In the app, open Activity, tap View on the web and turn it on. You can also turn it on in Lock, under your accountability partner. We&rsquo;ll email a link to the accountability partner
               saved in Lock (called Parent or guardian if the app is set up for someone else). They open it in any browser and enter the
               app password, which needs at least 12 characters.
             </p>
@@ -293,7 +296,7 @@ export const FAQ: FaqGroup[] = [
           <>
             <ul>
               <li>Open Lock and choose Password, so nobody else can change your protection.</li>
-              <li>Turn on Uninstall protection in Lock, so the app can&rsquo;t be uninstalled.</li>
+              <li>Tap Fix it under Uninstall protection in Lock, so the app can&rsquo;t be uninstalled. It&rsquo;s on by default, but needs device admin and accessibility access.</li>
               <li>Turn on Always-on VPN if you use the web filter.</li>
               <li>Leave Alerts on this phone on in Settings, so you&rsquo;re told if something stops working.</li>
             </ul>

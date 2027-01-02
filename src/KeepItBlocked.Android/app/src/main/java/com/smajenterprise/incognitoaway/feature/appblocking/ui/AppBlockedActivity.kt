@@ -41,6 +41,7 @@ import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.timeLabel
 import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
 import com.smajenterprise.incognitoaway.core.util.leaveToHomeScreen
+import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
 import com.smajenterprise.incognitoaway.feature.blocklist.domain.BlockHours
 
 /**
@@ -107,11 +108,16 @@ class AppBlockedActivity : ComponentActivity() {
             return
         }
         val prefs = AppPreferences(applicationContext)
-        val hours = intent.getStringExtra(EXTRA_PACKAGE)?.let { prefs.blockHours[BlockHours.keyForApp(it)] }
+        val pkg = intent.getStringExtra(EXTRA_PACKAGE)
+        val isBrowser = pkg != null && AppBlocking.isBlockedBrowser(this, prefs, pkg)
+        canBeTurnedOff = isBrowser
+        val hours = pkg?.takeUnless { isBrowser }?.let { prefs.blockHours[BlockHours.keyForApp(it)] }
         val clockIsAutomatic = prefs.clockIsAutomatic
         title = "${readAppName(intent)} is blocked" + hours?.takeIf { clockIsAutomatic }?.let { " until ${timeLabel(this, it.end)}" }.orEmpty()
         message = listOfNotNull(
             prefs.blockedAppMessage.ifBlank { "Blocked by ${AppConstants.APP_NAME}." },
+            "Incognito tabs can't be closed in this browser. Use a supported one, such as Chrome, Edge or Brave, or turn off Block unsupported browsers on the Web filter screen."
+                .takeIf { isBrowser },
             "It's blocked all day while this phone's time or time zone is set by hand. Set both automatically in Android's settings to use its hours again."
                 .takeIf { hours != null && !clockIsAutomatic }
         ).joinToString("\n\n")

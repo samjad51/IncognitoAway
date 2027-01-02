@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,9 +12,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.Browsers
+import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
+import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 import com.smajenterprise.incognitoaway.core.ui.components.openAppNotificationSettings
 import com.smajenterprise.incognitoaway.core.ui.components.openNotificationAccessSettings
+import com.smajenterprise.incognitoaway.core.ui.components.showSettingsHint
+import com.smajenterprise.incognitoaway.feature.tabblocking.domain.BrowserCheck
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.BrowserChecks
 import com.smajenterprise.incognitoaway.feature.tabblocking.domain.IncognitoCoverage
 
@@ -28,9 +33,21 @@ fun openBrowserNotificationSettings(activity: Activity, packageName: String) {
         val category = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             .putExtra(Settings.EXTRA_CHANNEL_ID, "incognito")
-        if (runCatching { activity.startActivity(category) }.isSuccess) return
+        if (runCatching { activity.startActivity(category) }.isSuccess) {
+            return showSettingsHint(activity, "Turn on Incognito notifications, then come back")
+        }
     }
     openAppNotificationSettings(activity, packageName)
+}
+
+/** Opens [browser] so the user can open an incognito tab, to check that it gets closed. */
+fun startIncognitoTest(screen: ScreenActivity, browser: BrowserCheck) {
+    val open = screen.packageManager.getLaunchIntentForPackage(browser.packageName)
+        ?: return screen.showMessage("Couldn't open ${browser.name}")
+    AppPreferences(screen.applicationContext).incognitoTestBrowser = browser.packageName
+    screen.startActivity(open)
+    // A toast stays visible over the browser, unlike a snackbar.
+    Toast.makeText(screen.applicationContext, "Open an incognito tab, then come back to ${AppConstants.APP_NAME}", Toast.LENGTH_LONG).show()
 }
 
 /** Explains why notification access is needed, then opens the setting for it. Show [Dialog] in the screen's content. */

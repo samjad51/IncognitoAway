@@ -13,9 +13,9 @@ namespace KeepItBlocked.Api.Jobs;
 /// Emails partners about events as its own Lambda function, started by messages from PartnerEventsQueueProxy. It uses the
 /// same image as the API, with the LambdaJob environment variable set. SQS sends a message again if this throws.
 /// </summary>
-public static class PartnerEventsNotifierLambda
+public static class ProtectionEventsNotifierLambda
 {
-    public const string JobName = "PartnerEventsNotifier";
+    public const string JobName = "ProtectionEventsNotifier";
 
     public static bool IsRequested(IConfiguration configuration)
     {

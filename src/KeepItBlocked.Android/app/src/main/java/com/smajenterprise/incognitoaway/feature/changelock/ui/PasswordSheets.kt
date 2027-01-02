@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
+import com.smajenterprise.incognitoaway.core.ui.components.EmailWarning
 import com.smajenterprise.incognitoaway.core.ui.components.Links
 import com.smajenterprise.incognitoaway.core.ui.components.PasswordField
 import com.smajenterprise.incognitoaway.feature.activityweb.domain.ActivityWebView
@@ -38,6 +39,7 @@ fun PasswordPromptSheet(
     message: String,
     confirmLabel: String,
     destructive: Boolean = false,
+    emailWarning: String? = null,
     onCorrect: (password: String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -64,6 +66,7 @@ fun PasswordPromptSheet(
     }
     AppSheet(title, confirmLabel, ::submit, onDismiss, confirmEnabled = password.isNotEmpty() && !checking, destructive = destructive) {
         Text(message, style = MaterialTheme.typography.bodyMedium)
+        emailWarning?.let { EmailWarning(it) }
         PasswordField(
             value = password,
             onValueChange = { password = it; error = null },

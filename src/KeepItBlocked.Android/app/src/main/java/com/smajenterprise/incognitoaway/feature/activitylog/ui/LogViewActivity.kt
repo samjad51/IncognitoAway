@@ -49,10 +49,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import androidx.lifecycle.lifecycleScope
 import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
-import com.smajenterprise.incognitoaway.core.network.ApiClient
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 import com.smajenterprise.incognitoaway.core.ui.components.EmptyState
@@ -69,13 +67,10 @@ import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
 import com.smajenterprise.incognitoaway.core.util.DeviceState
 import com.smajenterprise.incognitoaway.feature.activitylog.data.ActivityLogDatabase
 import com.smajenterprise.incognitoaway.feature.activitylog.domain.EventLog
-import com.smajenterprise.incognitoaway.feature.activityweb.domain.ActivityWebView
 import com.smajenterprise.incognitoaway.feature.activityweb.service.ActivitySyncWorker
-import com.smajenterprise.incognitoaway.feature.activityweb.ui.ActivityWebSheet
-import com.smajenterprise.incognitoaway.feature.activityweb.ui.TurnOnActivityWebSheet
+import com.smajenterprise.incognitoaway.feature.activityweb.ui.ActivityWebSwitch
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
 import com.smajenterprise.incognitoaway.feature.changelock.ui.PasswordPromptSheet
-import com.smajenterprise.incognitoaway.feature.lock.ui.LockActivity
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.ActivityLoggingSheet
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.NotificationAccessPrompt
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.activityHistorySummary
@@ -83,9 +78,6 @@ import com.smajenterprise.incognitoaway.feature.tabblocking.ui.changeActivityHis
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class LogViewActivity : ScreenActivity() {
     private val db by lazy { ActivityLogDatabase(applicationContext) }
@@ -110,14 +102,7 @@ class LogViewActivity : ScreenActivity() {
     private var choosingLogging by mutableStateOf(false)
     private var confirmClear by mutableStateOf(false)
     private val notificationAccess = NotificationAccessPrompt(this)
-    private var webOn by mutableStateOf(false)
-    private var partner by mutableStateOf("")
-    private var webLinkSent by mutableStateOf(false)
-    private var sendingWebLink by mutableStateOf(false)
-    private var webLinkMessage by mutableStateOf<String?>(null)
-    private var showWebSheet by mutableStateOf(false)
-    private var confirmWebPassword by mutableStateOf(false)
-    private var turningOnWeb by mutableStateOf(false)
+    private val activityWeb = ActivityWebSwitch(this) { refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -157,9 +142,7 @@ class LogViewActivity : ScreenActivity() {
         hasNotificationAccess = DeviceState.hasNotificationAccess(this)
         loggingAllowed = prefs.activityLoggingMode != ActivityLoggingMode.OFF
         loggingSummary = activityHistorySummary(prefs)
-        webOn = prefs.activityWebOn
-        partner = prefs.accountabilityPartner
-        webLinkSent = prefs.activityWebLinkSent
+        activityWeb.refresh()
         showLimitations = !prefs.activityLimitsDismissed
         logs = runCatching { db.logs(filter.type) }.getOrDefault(emptyList())
     }
@@ -191,62 +174,6 @@ class LogViewActivity : ScreenActivity() {
     /** Deletes from the website what was deleted here. */
     private fun syncWeb() {
         if (prefs.activityWebOn) ActivitySyncWorker.runSoon(this)
-    }
-
-    private fun turnOnWeb(password: String) {
-        turningOnWeb = true
-        lifecycleScope.launch {
-            val failure = withContext(Dispatchers.IO) { runCatching { ActivityWebView.turnOn(applicationContext, password) } }.exceptionOrNull()
-            turningOnWeb = false
-            refresh()
-            when (failure) {
-                null -> openWebSheet()
-                is ApiClient.TooManyRequests -> showMessage("Not turned on. We've emailed $partner several times today. Try again tomorrow.")
-                else -> showMessage("Not turned on. Check your connection and try again.")
-            }
-        }
-    }
-
-    private fun openWebSheet() {
-        webLinkMessage = null
-        showWebSheet = true
-    }
-
-    private fun sendWebLink() {
-        sendingWebLink = true
-        webLinkMessage = null
-        lifecycleScope.launch {
-            val failure = withContext(Dispatchers.IO) { runCatching { ActivityWebView.resendLink(applicationContext) } }.exceptionOrNull()
-            if (failure != null) ActivitySyncWorker.runSoon(applicationContext) // repairs whatever the API was missing
-            sendingWebLink = false
-            refresh()
-            webLinkMessage = when (failure) {
-                null -> "Email sent"
-                is ApiClient.TooManyRequests -> "We've emailed them several times today. Try again tomorrow."
-                else -> "Couldn't send it. Check your connection and try again."
-            }
-        }
-    }
-
-    private fun confirmTurnOffWeb() {
-        showWebSheet = false
-        gate.weaken(
-            "Stop viewing activity on the web?",
-            "The link we emailed to $partner will stop working, and the encrypted copy will be deleted. Activity on this phone is kept.",
-            "Turn off",
-            event = null
-        ) {
-            ActivityWebView.turnOff(this)
-            refresh()
-            showMessage("Viewing on the web is off")
-        }
-    }
-
-    private fun webSummary(): String = when {
-        turningOnWeb -> "Setting up…"
-        !webOn -> "Off"
-        !webLinkSent -> "On. The link hasn't been emailed yet."
-        else -> "On. Link sent to $partner"
     }
 
     private fun openUrl(url: String) {
@@ -314,7 +241,7 @@ class LogViewActivity : ScreenActivity() {
                 SettingsGroup {
                     SettingsRow(Icons.AutoMirrored.Filled.Assignment, "Activity history", loggingSummary, onClick = { choosingLogging = true })
                     GroupDivider()
-                    SettingsRow(Icons.Default.Language, "View on the web", webSummary(), enabled = !turningOnWeb, onClick = { refresh(); openWebSheet() })
+                    SettingsRow(Icons.Default.Language, "View on the web", activityWeb.summary, enabled = !activityWeb.turningOn, onClick = activityWeb::open)
                 }
             }
 
@@ -412,33 +339,7 @@ class LogViewActivity : ScreenActivity() {
             )
         }
         gate.Dialog()
-        if (showWebSheet) {
-            if (webOn) {
-                ActivityWebSheet(
-                    partner, webLinkSent, sendingWebLink, webLinkMessage,
-                    onSend = ::sendWebLink, onTurnOff = ::confirmTurnOffWeb, onDismiss = { showWebSheet = false }
-                )
-            } else {
-                TurnOnActivityWebSheet(
-                    partner = partner,
-                    setupFor = prefs.setupFor,
-                    passwordLongEnough = prefs.activityWebPasswordSuitable,
-                    onTurnOn = { showWebSheet = false; confirmWebPassword = true },
-                    onAddPartner = { showWebSheet = false; startActivity(LockActivity.editPartnerIntent(this)) },
-                    onSetPassword = { showWebSheet = false; startActivity(LockActivity.setPasswordIntent(this)) },
-                    onDismiss = { showWebSheet = false }
-                )
-            }
-        }
-        if (confirmWebPassword) {
-            PasswordPromptSheet(
-                title = "View activity on the web",
-                message = "Enter your app password. Activity is encrypted with it.",
-                confirmLabel = "Turn on",
-                onCorrect = { confirmWebPassword = false; turnOnWeb(it) },
-                onDismiss = { confirmWebPassword = false }
-            )
-        }
+        activityWeb.Dialogs()
         pendingDelete?.let { delete ->
             PasswordPromptSheet(
                 title = "Delete activity?",

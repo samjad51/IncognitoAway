@@ -1,9 +1,18 @@
 package com.smajenterprise.incognitoaway.feature.dashboard.domain
 
-/** The steps Home shows until setup is finished. */
-data class SetupSteps(val webFilter: Boolean, val incognito: Boolean, val lock: Boolean) {
-    val remaining: Int get() = listOf(webFilter, incognito, lock).count { !it }
+/**
+ * The steps of setting up, and which are done. Onboarding goes through them, and Home shows them until they're finished.
+ *
+ * @param guard accessibility access is on, and uninstall protection too if this version has it.
+ * @param lock an unlock method has been chosen. This isn't a step of setting up.
+ */
+data class SetupSteps(val webFilter: Boolean, val incognito: Boolean, val guard: Boolean, val lock: Boolean) {
+    val remaining: Int get() = listOf(webFilter, incognito, guard).count { !it }
     val complete: Boolean get() = remaining == 0
+
+    companion object {
+        const val TOTAL = 3
+    }
 }
 
 /** What the panel at the top of Home is about. */

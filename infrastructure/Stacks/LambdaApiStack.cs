@@ -39,31 +39,31 @@ public sealed class LambdaApiStack : Stack
         _props = props;
 
         var api = CreateFunction("lambda", "The Keep It Blocked API", Duration.Seconds(29));
-        var blockingStatusNotifier = CreateFunction("blocking-status-notifier-lambda", "Emails partners of devices that have stopped checking in",
-            Duration.Minutes(5), job: "BlockingStatusNotifier");
+        var uninstallNotifier = CreateFunction("uninstall-notifier-lambda", "Emails partners of devices that have stopped checking in",
+            Duration.Minutes(5), job: "UninstallNotifier");
 
-        _ = new Rule(this, ResourceName("blocking-status-notifier-schedule"), new RuleProps
+        _ = new Rule(this, ResourceName("uninstall-notifier-schedule"), new RuleProps
         {
-            RuleName = ResourceName("blocking-status-notifier-schedule"),
+            RuleName = ResourceName("uninstall-notifier-schedule"),
             Schedule = Schedule.Rate(Duration.Hours(6)),
-            Targets = [new LambdaFunction(blockingStatusNotifier)]
+            Targets = [new LambdaFunction(uninstallNotifier)]
         });
 
-        var partnerEventsNotifier = CreateFunction(
-            "partner-events-notifier-lambda", 
+        var protectionEventsNotifier = CreateFunction(
+            "protection-events-notifier-lambda", 
             "Emails partners about events on a device",
             PartnerEventsNotifierTimeout, 
-            job: "PartnerEventsNotifier");
+            job: "ProtectionEventsNotifier");
         
-        var queue = CreatePartnerEventsQueue(api, partnerEventsNotifier);
+        var queue = CreatePartnerEventsQueue(api, protectionEventsNotifier);
 
-        foreach (var function in new[] { api, blockingStatusNotifier, partnerEventsNotifier })
+        foreach (var function in new[] { api, uninstallNotifier, protectionEventsNotifier })
         {
             function.AddEnvironment("PartnerAlertsOptions__EventsQueueUrl", queue.QueueUrl);
         }
 
         CreateApiGateway(api);
-        CreateAlarms(api, blockingStatusNotifier, partnerEventsNotifier, queue.DeadLetterQueue!.Queue);
+        CreateAlarms(api, uninstallNotifier, protectionEventsNotifier, queue.DeadLetterQueue!.Queue);
     }
 
     /// <param name="job">What the image runs instead of the API.</param>

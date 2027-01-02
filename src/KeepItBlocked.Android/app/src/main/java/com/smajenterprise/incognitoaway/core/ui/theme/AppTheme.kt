@@ -176,6 +176,7 @@ private val AppTypography = Typography().let { base ->
     fun TextStyle.display(weight: FontWeight = FontWeight.Bold) =
         copy(fontFamily = Display, fontWeight = weight, letterSpacing = (-0.01).em)
     base.copy(
+        displaySmall = base.displaySmall.display(),
         headlineLarge = base.headlineLarge.display(),
         headlineMedium = base.headlineMedium.display(),
         headlineSmall = base.headlineSmall.display(),

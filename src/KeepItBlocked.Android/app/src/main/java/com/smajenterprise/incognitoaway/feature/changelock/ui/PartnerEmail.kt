@@ -25,11 +25,11 @@ import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.feature.changelock.domain.PartnerToken
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
 
-private const val PARTNER_EMAIL_ERROR = "Enter a full email address, such as name@example.com"
+const val PARTNER_EMAIL_ERROR = "Enter a full email address, such as name@example.com"
 private const val USER_NAME_ERROR = "Enter a name. Use only letters, spaces, hyphens and apostrophes, up to 40 characters."
 
 @Composable
-private fun PartnerEmailField(value: String, onValueChange: (String) -> Unit, label: String, error: String?, onDone: () -> Unit) {
+fun PartnerEmailField(value: String, onValueChange: (String) -> Unit, label: String, error: String?, onDone: () -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.VpnKey
@@ -51,15 +52,19 @@ import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
 import com.smajenterprise.incognitoaway.core.ui.components.StatusHero
 import com.smajenterprise.incognitoaway.core.ui.components.StatusPill
 import com.smajenterprise.incognitoaway.core.ui.components.SwitchRow
+import com.smajenterprise.incognitoaway.core.ui.components.TileButton
 import com.smajenterprise.incognitoaway.core.ui.components.Tone
 import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySettings
 import com.smajenterprise.incognitoaway.core.ui.components.openAppNotificationSettings
 import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
+import com.smajenterprise.incognitoaway.feature.appblocking.ui.AccessibilityAccessPrompt
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 import com.smajenterprise.incognitoaway.feature.protection.domain.DeviceOwnerManager
 import com.smajenterprise.incognitoaway.feature.protection.ui.DnsFilterPicker
+import com.smajenterprise.incognitoaway.feature.tabblocking.domain.BrowserChecks
+import com.smajenterprise.incognitoaway.feature.tabblocking.domain.UnsupportedBrowser
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.AlwaysOnVpn
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.SafeSearch
 import com.smajenterprise.incognitoaway.feature.webfilter.domain.WebFilterStatus
@@ -90,6 +95,10 @@ class ContentFilterActivity : ScreenActivity() {
     private var hasAccessibility by mutableStateOf(false)
     private var explainBrowserDns by mutableStateOf(false)
     private var confirmBrowserDnsOff by mutableStateOf(false)
+    private var blockBrowsers by mutableStateOf(true)
+    private var unsupportedBrowsers by mutableStateOf(emptyList<UnsupportedBrowser>())
+    private var confirmBrowsersOff by mutableStateOf(false)
+    private val accessibilityAccess = AccessibilityAccessPrompt(this)
     /** The server set as Private DNS in Android's settings, or null if none is. */
     private var privateDnsHost by mutableStateOf<String?>(null)
     /** Null when it can't be told (filter not running, or Android older than 10). */
@@ -144,6 +153,8 @@ class ContentFilterActivity : ScreenActivity() {
         restrictYouTube = prefs.restrictYouTube
         blockBrowserDns = prefs.blockBrowserDns
         hasAccessibility = AppBlocking.hasAccess(this)
+        blockBrowsers = prefs.blockUnsupportedBrowsers
+        unsupportedBrowsers = BrowserChecks.unsupported(applicationContext)
         privateDnsHost = readPrivateDnsHost()
         notificationShown = prefs.webFilterNotificationShown
         notificationAllowed = VpnNotificationHelper.canBeShown(this)
@@ -172,6 +183,17 @@ class ContentFilterActivity : ScreenActivity() {
                 else -> "Turn on the web filter to restrict YouTube"
             }
         )
+    }
+
+    private fun updateBlockBrowsers(block: Boolean) {
+        prefs.blockUnsupportedBrowsers = block
+        DeviceOwnerManager(applicationContext).enforceBlockList()
+        refresh()
+        when {
+            !block -> showMessage("Unsupported browsers are unblocked")
+            strict || hasAccessibility -> showMessage("Unsupported browsers are blocked")
+            else -> accessibilityAccess.show()
+        }
     }
 
     private fun turnOnBlockBrowserDns() {
@@ -222,10 +244,10 @@ class ContentFilterActivity : ScreenActivity() {
             SectionHeader("Safe search and YouTube")
             SafeSearchSection()
 
-            if (!strict) { // Strict doesn't use the VPN, and turns off Chrome's own DNS
-                SectionHeader("Getting around the filter")
-                BypassSection()
+            SectionHeader("Browsers")
+            BrowserSection()
 
+            if (!strict) {
                 SectionHeader("Notification")
                 NotificationSection()
             }
@@ -240,7 +262,7 @@ class ContentFilterActivity : ScreenActivity() {
                 icon = Icons.Default.Lock,
                 eyebrow = "Web filter · Strict",
                 title = "Locked on",
-                description = "Adult sites are blocked in every app, and this can't be turned off." +
+                description = "Adult sites are blocked on this device, and this can't be turned off." +
                         (if (sites.isNotEmpty()) " Your blocked sites are blocked in Chrome." else ""),
                 tone = Tone.GOOD
             )
@@ -248,7 +270,7 @@ class ContentFilterActivity : ScreenActivity() {
                 icon = Icons.Default.CheckCircle,
                 eyebrow = "Web filter",
                 title = "Filtering",
-                description = "Adult sites$siteText are blocked in every app and browser, on Wi-Fi and mobile data." +
+                description = "Adult sites$siteText are blocked on this device." +
                         (MediaBlock.names(blockedMedia)?.let { " Pictures and videos on $it are blocked too." } ?: "") +
                         (if (forceSafeSearch) " SafeSearch is on." else "") +
                         (if (restrictYouTube) " YouTube is restricted." else ""),
@@ -266,14 +288,13 @@ class ContentFilterActivity : ScreenActivity() {
                 HeroButton("Turn back on") { webFilter.turnOn() }
                 HeroButton("Leave off", secondary = true) { webFilter.turnOff() }
             }
-            sites.isNotEmpty() || blockedMedia.isNotEmpty() || forceSafeSearch || restrictYouTube -> StatusHero(
+            sites.isNotEmpty() || blockedMedia.isNotEmpty() || restrictYouTube -> StatusHero(
                 icon = Icons.Default.Warning,
                 eyebrow = "Web filter",
                 title = "Not filtering",
                 description = when {
                     sites.isNotEmpty() -> "Your blocked sites aren't blocked until you turn on the web filter."
                     blockedMedia.isNotEmpty() -> "Pictures and videos on ${MediaBlock.names(blockedMedia)} aren't blocked until you turn on the web filter."
-                    forceSafeSearch -> "Turn on the web filter to use SafeSearch."
                     else -> "Turn on the web filter to restrict YouTube."
                 },
                 tone = Tone.WARNING
@@ -294,7 +315,7 @@ class ContentFilterActivity : ScreenActivity() {
             SwitchRow(
                 icon = Icons.Default.VpnKey,
                 title = "Web filter",
-                summary = "Blocks adult sites and your blocked sites in every app and browser",
+                summary = "Blocks adult sites and your selected sites on this device",
                 checked = filterEnabled,
                 onCheckedChange = { on -> if (on) webFilter.turnOn() else webFilter.turnOff() }
             )
@@ -335,7 +356,7 @@ class ContentFilterActivity : ScreenActivity() {
                     title = "Starts automatically",
                     summary = if (filterStatus.stopped) "Android couldn't restart the filter this time. Turn it back on above."
                     else "The filter comes back on after a restart.",
-                    onClick = { openVpnSettings(this@ContentFilterActivity) }
+                    onClick = { openVpnSettings(this@ContentFilterActivity, hint = null) }
                 ) { StatusPill("ON", Tone.GOOD) }
             }
             alwaysOn == AlwaysOnVpn.UNKNOWN -> InfoBanner(
@@ -371,7 +392,7 @@ class ContentFilterActivity : ScreenActivity() {
                         "Turn it off, but leave Always-on VPN on.",
                 tone = Tone.CRITICAL,
                 actionLabel = "Open VPN settings",
-                onAction = { openVpnSettings(this) }
+                onAction = { openVpnSettings(this, "Tap ⚙, then turn off Block connections without VPN") }
             )
         }
     }
@@ -391,7 +412,7 @@ class ContentFilterActivity : ScreenActivity() {
                 icon = Icons.AutoMirrored.Filled.ManageSearch,
                 title = "Always use SafeSearch",
                 summary = if (strict) "Locked on by Strict for Google in Chrome."
-                else "Hides explicit results on ${SafeSearch.SITES}. Yahoo Search is blocked, because it has no safe version we can use.",
+                else "Hides explicit results on ${SafeSearch.SITES}. ${SafeSearch.BLOCKED_SITES} are blocked, because they have no safe version we can use.",
                 checked = strict || forceSafeSearch,
                 enabled = !strict,
                 onCheckedChange = { on -> if (on) updateSafeSearch(true) else confirmSafeSearchOff = true }
@@ -416,8 +437,20 @@ class ContentFilterActivity : ScreenActivity() {
     }
 
     @Composable
-    private fun BypassSection() {
+    private fun BrowserSection() {
         SettingsGroup {
+            val browsersBlocked = strict || hasAccessibility
+            SwitchRow(
+                icon = Icons.Default.Public,
+                title = "Block unsupported browsers",
+                summary = if (blockBrowsers && !browsersBlocked) "Not working yet. It needs accessibility access."
+                else BrowserChecks.unsupportedSummary(unsupportedBrowsers),
+                checked = blockBrowsers,
+                onCheckedChange = { on -> if (on) updateBlockBrowsers(true) else confirmBrowsersOff = true }
+            )
+            if (blockBrowsers && !browsersBlocked) TileButton("Fix it") { accessibilityAccess.show() }
+            if (strict) return@SettingsGroup // it turns off Chrome's own DNS, and doesn't use the VPN
+            GroupDivider()
             SwitchRow(
                 icon = Icons.Default.Dns,
                 title = "Block browser DNS settings",
@@ -430,17 +463,12 @@ class ContentFilterActivity : ScreenActivity() {
                 checked = blockBrowserDns,
                 onCheckedChange = { on -> if (on) explainBrowserDns = true else confirmBrowserDnsOff = true }
             )
-            if (blockBrowserDns && !hasAccessibility) {
-                GroupDivider()
-                SettingsRow(
-                    icon = Icons.Default.Warning,
-                    title = "Allow accessibility access",
-                    summary = "Find ${AppConstants.APP_NAME} in the list and switch it on",
-                    onClick = { openAccessibilitySettings(this@ContentFilterActivity) }
-                )
-            }
+            if (blockBrowserDns && !hasAccessibility) TileButton("Fix it") { explainBrowserDns = true }
         }
-        Footnote("The web filter always blocks well-known DNS services. If pages won't load in a browser, turn off Use secure DNS in its settings.")
+        if (!strict) Footnote(
+            "The web filter always blocks well-known DNS services. If pages won't load in a browser, " +
+                    (if (blockBrowserDns) "turn off Block browser DNS settings for a moment, then " else "") + "turn off Use secure DNS in the browser's settings."
+        )
     }
 
     @Composable
@@ -479,6 +507,8 @@ class ContentFilterActivity : ScreenActivity() {
         dnsPicker.Dialogs()
         if (confirmSafeSearchOff) SafeSearchOffSheet()
         if (confirmYouTubeOff) YouTubeOffSheet()
+        accessibilityAccess.Dialog()
+        if (confirmBrowsersOff) BrowsersOffSheet()
         if (explainBrowserDns) BrowserDnsSheet()
         if (confirmBrowserDnsOff) BrowserDnsOffSheet()
         if (showMessageDialog) NotificationMessageSheet()
@@ -489,7 +519,7 @@ class ContentFilterActivity : ScreenActivity() {
     private fun SafeSearchOffSheet() {
         ApproveChangeSheet(
             title = "Turn off SafeSearch?",
-            message = "Explicit results may show on ${SafeSearch.SITES}. Yahoo Search will work again.",
+            message = "Explicit results may show on ${SafeSearch.SITES}. ${SafeSearch.BLOCKED_SITES} will work again.",
             confirmLabel = "Turn off",
             event = PartnerEvent.SAFE_SEARCH_TURNED_OFF,
             destructive = true,
@@ -509,6 +539,20 @@ class ContentFilterActivity : ScreenActivity() {
             destructive = true,
             onApproved = { confirmYouTubeOff = false; updateRestrictYouTube(false) },
             onDismiss = { confirmYouTubeOff = false }
+        )
+    }
+
+    /** Needs the same approval as unblocking an app. */
+    @Composable
+    private fun BrowsersOffSheet() {
+        ApproveChangeSheet(
+            title = "Unblock unsupported browsers?",
+            message = "Incognito tabs in them stay open. Browsers on your Block list stay blocked.",
+            confirmLabel = "Unblock",
+            event = PartnerEvent.BROWSERS_UNBLOCKED,
+            destructive = true,
+            onApproved = { confirmBrowsersOff = false; updateBlockBrowsers(false) },
+            onDismiss = { confirmBrowsersOff = false }
         )
     }
 

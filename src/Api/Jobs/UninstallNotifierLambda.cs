@@ -12,9 +12,9 @@ namespace KeepItBlocked.Api.Jobs;
 /// Runs the check for silent devices as its own Lambda function, started by a schedule. It uses the same image as the API,
 /// with the LambdaJob environment variable set.
 /// </summary>
-public static class BlockingStatusNotifierLambda
+public static class UninstallNotifierLambda
 {
-    public const string JobName = "BlockingStatusNotifier";
+    public const string JobName = "UninstallNotifier";
 
     public static bool IsRequested(IConfiguration configuration)
     {

@@ -68,6 +68,7 @@ public class SyncDeviceRequest
         UninstallProtection,
         YouTubeRestrictedOff,
         BrowserDnsUnblocked,
-        BlockHours
+        BlockHours,
+        BrowsersUnblocked
     }
 }

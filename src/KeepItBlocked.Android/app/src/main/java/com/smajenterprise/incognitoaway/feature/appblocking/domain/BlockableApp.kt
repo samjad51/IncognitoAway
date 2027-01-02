@@ -20,6 +20,9 @@ enum class BlockableApp(val title: String, val packages: List<String>, val site:
     DISCORD("Discord", listOf("com.discord"), "discord.com"),
     TELEGRAM("Telegram", listOf("org.telegram.messenger", "org.telegram.messenger.web"));
 
+    /** Whether it has a Restricted Mode that the web filter can turn on. */
+    val canBeRestricted: Boolean get() = this == YOUTUBE
+
     companion object {
         val ALL_PACKAGES: Set<String> = entries.flatMap { it.packages }.toSet()
     }

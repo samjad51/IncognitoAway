@@ -1,14 +1,13 @@
 package com.smajenterprise.incognitoaway.feature.tabblocking.ui
 
-import androidx.compose.foundation.layout.RowScope
 import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
@@ -30,13 +29,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
-import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
 import com.smajenterprise.incognitoaway.core.model.BlockingSchedule
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
-import com.smajenterprise.incognitoaway.core.ui.components.Footnote
 import com.smajenterprise.incognitoaway.core.ui.components.ClockSetByHandBanner
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
+import com.smajenterprise.incognitoaway.core.ui.components.Footnote
 import com.smajenterprise.incognitoaway.core.ui.components.GroupDivider
 import com.smajenterprise.incognitoaway.core.ui.components.HeroButton
 import com.smajenterprise.incognitoaway.core.ui.components.InfoBanner
@@ -91,6 +89,7 @@ class TabBlockingActivity : ScreenActivity() {
 
     /** Tab blocking can't help in these, so the only cover is blocking the whole app. */
     private var unsupported by mutableStateOf(emptyList<UnsupportedBrowser>())
+    /** Includes browsers that are blocked because they're unsupported. */
     private var blockedApps by mutableStateOf(emptySet<String>())
     private var appBlockingOn by mutableStateOf(false)
     private val accessibilityAccess = AccessibilityAccessPrompt(this)
@@ -146,7 +145,7 @@ class TabBlockingActivity : ScreenActivity() {
         loggingMode = prefs.activityLoggingMode
         loggingSummary = activityHistorySummary(prefs)
         unsupported = BrowserChecks.unsupported(applicationContext)
-        blockedApps = prefs.blockedApps
+        blockedApps = prefs.blockedApps + AppBlocking.blockedBrowsers(applicationContext, prefs)
         appBlockingOn = DeviceOwnerManager(applicationContext).isDeviceOwner() ||
                 AppBlocking.status(applicationContext, prefs) == AppBlockingStatus.ON
         messageSummary = when {
@@ -157,22 +156,6 @@ class TabBlockingActivity : ScreenActivity() {
     }
 
     // ---- Actions ----
-
-    private fun startTest(browser: BrowserCheck) {
-        val open = packageManager.getLaunchIntentForPackage(browser.packageName)
-        if (open == null) {
-            showMessage("Couldn't open ${browser.name}")
-            return
-        }
-        prefs.incognitoTestBrowser = browser.packageName
-        startActivity(open)
-        // A toast stays visible over the browser, unlike a snackbar.
-        Toast.makeText(
-            applicationContext,
-            "Open an incognito tab, then come back to ${AppConstants.APP_NAME}",
-            Toast.LENGTH_LONG
-        ).show()
-    }
 
     private fun finishTest(browser: BrowserCheck, tabOpened: Boolean) {
         testToFinish = null
@@ -402,7 +385,7 @@ class TabBlockingActivity : ScreenActivity() {
             title = browser.name,
             summary = when {
                 !chosen -> "Private tabs stay open"
-                appBlockingOn -> "Can't be used. Unblock it on the Block list screen."
+                appBlockingOn -> "Can't be used. Unblock it on the ${if (prefs.blockUnsupportedBrowsers) "Web filter" else "Block list"} screen."
                 else -> "Not blocked yet. App blocking is off."
             }
         ) {
@@ -542,7 +525,7 @@ class TabBlockingActivity : ScreenActivity() {
                         if (coverage?.pausedBySchedule == true) "The tab will stay open because it's outside your scheduled hours, but the test still works."
                         else "The tab should close by itself.",
                 confirmLabel = "Open ${browser.name}",
-                onConfirm = { testToStart = null; startTest(browser) },
+                onConfirm = { testToStart = null; startIncognitoTest(this, browser) },
                 onDismiss = { testToStart = null }
             )
         }

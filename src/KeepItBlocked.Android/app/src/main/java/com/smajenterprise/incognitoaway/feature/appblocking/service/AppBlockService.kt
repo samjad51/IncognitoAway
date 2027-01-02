@@ -65,8 +65,9 @@ class AppBlockService : AccessibilityService() {
         val isBrowserDns = browserDns.onWindow(className, texts)
         watchTaps(browserDns.inBrowserSettings && shouldCoverBrowserDns())
         // Checked again here because the default home screen, phone app or keyboard can change after an app is blocked.
-        val isListed = pkg in prefs.blockedApps && !AppBlocking.isEssential(this, pkg)
-        val isBlockedNow = isListed && BlockHours.isAppBlocked(prefs, pkg)
+        val isBrowser = AppBlocking.isBlockedBrowser(this, prefs, pkg)
+        val isListed = (isBrowser || pkg in prefs.blockedApps) && !AppBlocking.isEssential(this, pkg)
+        val isBlockedNow = isListed && (isBrowser || BlockHours.isAppBlocked(prefs, pkg))
         // Android's own classes are dialogs, keyboards and the notification shade. Apps can also send one just after they're closed.
         if (!className.startsWith("android")) waitFor(pkg.takeIf { isListed && !isBlockedNow })
         if (removalScreens.isRemovalScreen(pkg, className, texts)

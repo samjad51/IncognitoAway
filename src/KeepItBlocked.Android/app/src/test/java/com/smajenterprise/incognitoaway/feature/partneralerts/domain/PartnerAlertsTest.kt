@@ -2,13 +2,14 @@ package com.smajenterprise.incognitoaway.feature.partneralerts.domain
 
 import com.smajenterprise.incognitoaway.core.model.DnsProvider
 import com.smajenterprise.incognitoaway.core.model.MediaBlock
+import com.smajenterprise.incognitoaway.core.model.SetupFor
 import com.smajenterprise.incognitoaway.feature.partneralerts.data.PartnerAlertsApi
+import java.io.IOException
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
-import java.io.IOException
-import java.util.TimeZone
 
 class PartnerAlertsTest {
     private val hour = 60 * 60 * 1000L
@@ -34,9 +35,12 @@ class PartnerAlertsTest {
 
     @Test fun warnsOnlyIfThePartnerHasAccepted() {
         val partner = "sam@example.com"
-        assertEquals("$partner will be emailed about this.", PartnerAlerts.emailWarning(partner, PartnerStatus.CONFIRMED))
-        listOf(PartnerStatus.PENDING, PartnerStatus.STOPPED, null).forEach { assertNull(PartnerAlerts.emailWarning(partner, it)) }
-        assertNull(PartnerAlerts.emailWarning("", PartnerStatus.CONFIRMED))
+        assertEquals(
+            "Your accountability partner will be emailed about this, at $partner.",
+            PartnerAlerts.emailWarning(partner, PartnerStatus.CONFIRMED, SetupFor.SELF)
+        )
+        listOf(PartnerStatus.PENDING, PartnerStatus.STOPPED, null).forEach { assertNull(PartnerAlerts.emailWarning(partner, it, SetupFor.SELF)) }
+        assertNull(PartnerAlerts.emailWarning("", PartnerStatus.CONFIRMED, SetupFor.SELF))
     }
 
     @Test fun eachSettingHasItsOwnEvent() {

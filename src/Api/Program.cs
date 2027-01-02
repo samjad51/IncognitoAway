@@ -10,15 +10,15 @@ var app = builder.Build();
 app.ConfigureRequestPipeline();
 
 
-if (BlockingStatusNotifierLambda.IsRequested(app.Configuration))
+if (UninstallNotifierLambda.IsRequested(app.Configuration))
 {
-    await BlockingStatusNotifierLambda.Run(app.Services);
+    await UninstallNotifierLambda.Run(app.Services);
     return;
 }
 
-if (PartnerEventsNotifierLambda.IsRequested(app.Configuration))
+if (ProtectionEventsNotifierLambda.IsRequested(app.Configuration))
 {
-    await PartnerEventsNotifierLambda.Run(app.Services);
+    await ProtectionEventsNotifierLambda.Run(app.Services);
     return;
 }
 

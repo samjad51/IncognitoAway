@@ -11,16 +11,16 @@ using Microsoft.Extensions.Options;
 namespace KeepItBlocked.Api.Jobs;
 
 /// <summary>Checks for silent devices every 6 hours, or more often if the silence limit has been shortened for testing.</summary>
-public class BlockingStatusNotifierBackgroundService : BackgroundService
+public class UninstallNotifierBackgroundService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IOptions<PartnerAlertsOptions> _options;
-    private readonly ILogger<BlockingStatusNotifierBackgroundService> _logger;
+    private readonly ILogger<UninstallNotifierBackgroundService> _logger;
 
-    public BlockingStatusNotifierBackgroundService(
+    public UninstallNotifierBackgroundService(
         IServiceScopeFactory scopeFactory,
         IOptions<PartnerAlertsOptions> options,
-        ILogger<BlockingStatusNotifierBackgroundService> logger)
+        ILogger<UninstallNotifierBackgroundService> logger)
     {
         _scopeFactory = scopeFactory;
         _options = options;

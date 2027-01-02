@@ -137,7 +137,7 @@ class DashboardActivity : ScreenActivity() {
 
     private data class HomeState(
         val stage: HomeStage = HomeStage.COVERED,
-        val steps: SetupSteps = SetupSteps(webFilter = true, incognito = true, lock = true),
+        val steps: SetupSteps = SetupSteps(webFilter = true, incognito = true, guard = true, lock = true),
         val level: ProtectionLevel = ProtectionLevel.BASIC,
         /** Protection that has stopped, most important first. */
         val problems: List<Issue> = emptyList(),
@@ -237,6 +237,7 @@ class DashboardActivity : ScreenActivity() {
         val steps = SetupSteps(
             webFilter = strict || filterStatus != WebFilterStatus.OFF,
             incognito = coverage.tabBlockingWorking,
+            guard = strict || UninstallProtection.isGuarded(this, prefs),
             lock = strict || prefs.changeMethod.needsCode || prefs.hasAppPassword
         )
         if (steps.complete) prefs.setupFinished = true
@@ -317,7 +318,7 @@ class DashboardActivity : ScreenActivity() {
             )
             strictStatus != null -> FeatureState("Not blocked. Open Protection level to fix it.", Tone.CRITICAL)
             filterStatus.stopped -> FeatureState("Not blocked. The web filter has stopped.", Tone.CRITICAL)
-            filterStatus == WebFilterStatus.ON -> FeatureState("In every app and browser" + if (prefs.forceSafeSearch) " · SafeSearch on" else "", Tone.GOOD)
+            filterStatus == WebFilterStatus.ON -> FeatureState("On this device" + if (prefs.forceSafeSearch) " · SafeSearch on" else "", Tone.GOOD)
             else -> FeatureState("Not blocked. The web filter is off.", Tone.WARNING)
         }
         val uninstallProtected = UninstallProtection.status(this, prefs) == UninstallProtectionStatus.ON
@@ -333,7 +334,8 @@ class DashboardActivity : ScreenActivity() {
             blockList = blockListState(Blocks(
                 site = strictStatus != null || filterStatus == WebFilterStatus.ON,
                 app = strictStatus != null || appBlockingStatus == AppBlockingStatus.ON,
-                media = strictStatus == null && filterStatus == WebFilterStatus.ON
+                media = strictStatus == null && filterStatus == WebFilterStatus.ON,
+                restricted = strictStatus == null && filterStatus == WebFilterStatus.ON
             )),
             lockTitle = when {
                 prefs.changeMethod.needsCode -> prefs.changeMethod.title(prefs.setupFor)
@@ -479,7 +481,7 @@ class DashboardActivity : ScreenActivity() {
                 title = "Finish setting up",
                 description = if (s.steps.remaining == 1) "1 step to go." else "${s.steps.remaining} steps to go.",
                 tone = Tone.GOOD
-            ) { StepBars(total = 3, done = 3 - s.steps.remaining) }
+            ) { StepBars(total = SetupSteps.TOTAL, done = SetupSteps.TOTAL - s.steps.remaining) }
             HomeStage.PARTIAL -> StatusHero(
                 icon = Icons.Default.Warning,
                 eyebrow = eyebrow,
@@ -550,11 +552,17 @@ class DashboardActivity : ScreenActivity() {
     private fun SetupStepsCard(steps: SetupSteps) {
         val next = if (!steps.webFilter) 1 else if (!steps.incognito) 2 else 3
         SettingsGroup {
-            SetupStep(1, "Block adult sites", "In every app and browser. Android will ask you to allow a VPN.", steps.webFilter, next, "Turn on", webFilter::turnOn)
+            SetupStep(1, "Block adult sites", "On this device. Android will ask you to allow a VPN.", steps.webFilter, next, "Turn on", webFilter::turnOn)
             GroupDivider(inset = 64.dp)
             SetupStep(2, "Close incognito tabs", "Needs notification access.", steps.incognito, next, "Allow access", ::blockIncognito)
             GroupDivider(inset = 64.dp)
-            SetupStep(3, "Lock it", "Choose a password, a 3-day delay or a partner, so it can't be turned off on impulse.", steps.lock, next, "Choose", ::openLockSetup)
+            if (UninstallProtection.isSupported(this@DashboardActivity)) {
+                SetupStep(3, "Stop it being uninstalled", "Needs accessibility access and device admin.", steps.guard, next, "Turn on") {
+                    startActivity(LockActivity.uninstallProtectionIntent(this@DashboardActivity))
+                }
+            } else {
+                SetupStep(3, "Get ready to block apps", "Needs accessibility access.", steps.guard, next, "Allow access", accessibilityAccess::show)
+            }
         }
         TextButton(onClick = { prefs.setupFinished = true; refresh() }, modifier = Modifier.fillMaxWidth()) { Text("Do this later") }
     }

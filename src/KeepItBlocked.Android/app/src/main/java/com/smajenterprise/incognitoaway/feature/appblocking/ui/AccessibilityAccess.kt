@@ -36,7 +36,8 @@ private fun AccessibilityAccessSheet(onAgree: () -> Unit, onDismiss: () -> Unit)
     ConfirmSheet(
         title = "Allow accessibility access",
         message = "To block apps, ${AppConstants.APP_NAME} uses Android's Accessibility API. It sees which app is opened and the title of the screen, " +
-                "and covers it with a block screen if you've blocked it.\n\n" +
+                "and covers it with a block screen if you've blocked it. Browsers that we can't close incognito tabs in are covered too, unless you turn that off.\n\n" +
+                "While the web filter is on, it also sees what's tapped in a browser's settings, so it can cover the DNS setting that skips the filter.\n\n" +
                 "It can't see what you type, and it never stores or sends which apps you open.\n\n" +
                 "If you agree, find ${AppConstants.APP_NAME} on the next screen (it may be under Installed or Downloaded apps), switch it on, then come back.",
         confirmLabel = "Agree",

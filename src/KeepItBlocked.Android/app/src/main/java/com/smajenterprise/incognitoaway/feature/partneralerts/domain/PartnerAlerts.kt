@@ -1,6 +1,7 @@
 package com.smajenterprise.incognitoaway.feature.partneralerts.domain
 
 import android.content.Context
+import com.smajenterprise.incognitoaway.core.model.SetupFor
 import com.smajenterprise.incognitoaway.core.network.ApiClient
 import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.feature.health.domain.ProtectionProblem
@@ -21,13 +22,11 @@ object PartnerAlerts {
 
     fun status(prefs: AppPreferences): PartnerStatus? = PartnerStatus.entries.firstOrNull { it.name == prefs.partnerStatus }
 
-    /** [message], and a warning that the partner will be emailed if they've accepted alerts. */
-    fun withEmailWarning(prefs: AppPreferences, message: String): String =
-        listOfNotNull(message, emailWarning(prefs.alertsPartner, status(prefs))).joinToString("\n\n")
+    /** Says that the partner will be emailed. Null unless they've accepted alerts. */
+    fun emailWarning(prefs: AppPreferences): String? = emailWarning(prefs.alertsPartner, status(prefs), prefs.setupFor)
 
-    /** Null unless [partner] has accepted alerts. */
-    fun emailWarning(partner: String, status: PartnerStatus?): String? =
-        if (partner.isNotEmpty() && status == PartnerStatus.CONFIRMED) "$partner will be emailed about this." else null
+    fun emailWarning(partner: String, status: PartnerStatus?, setupFor: SetupFor): String? =
+        if (partner.isNotEmpty() && status == PartnerStatus.CONFIRMED) "Your ${setupFor.contact} will be emailed about this, at $partner." else null
 
     /** Queues [event] and sends it as soon as there's a connection. Does nothing if no partner gets alerts. */
     fun record(context: Context, event: PartnerEvent) {

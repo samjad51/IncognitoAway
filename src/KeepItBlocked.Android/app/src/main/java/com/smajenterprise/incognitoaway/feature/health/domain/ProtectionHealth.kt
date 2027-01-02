@@ -62,7 +62,7 @@ object ProtectionHealth {
                 if (AppBlocking.status(context, prefs) == AppBlockingStatus.STOPPED) {
                     add(ProtectionProblem(
                         ProtectionProblem.Kind.APP_BLOCKING_STOPPED, "App blocking has stopped",
-                        "Accessibility access was turned off, so your blocked apps can be opened.", Tone.CRITICAL
+                        "Accessibility access was turned off, so blocked apps and browsers can be opened.", Tone.CRITICAL
                     ))
                 } else if (prefs.blockBrowserDns && prefs.contentFilterEnabled && prefs.appBlockingWasOn && !AppBlocking.hasAccess(context)) {
                     add(ProtectionProblem(
