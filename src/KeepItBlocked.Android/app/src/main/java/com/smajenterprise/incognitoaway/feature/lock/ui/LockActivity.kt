@@ -29,10 +29,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.lifecycleScope
 import com.smajenterprise.incognitoaway.BuildConfig
@@ -42,15 +40,12 @@ import com.smajenterprise.incognitoaway.core.AppConstants
 import com.smajenterprise.incognitoaway.core.model.ChangeMethod
 import com.smajenterprise.incognitoaway.core.model.SetupFor
 import com.smajenterprise.incognitoaway.core.network.ApiClient
-import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 import com.smajenterprise.incognitoaway.core.ui.components.GroupDivider
 import com.smajenterprise.incognitoaway.core.ui.components.InfoBanner
 import com.smajenterprise.incognitoaway.core.ui.components.Links
-import com.smajenterprise.incognitoaway.core.ui.components.PasswordField
-import com.smajenterprise.incognitoaway.core.ui.components.PasswordPromptSheet
 import com.smajenterprise.incognitoaway.core.ui.components.RadioRow
 import com.smajenterprise.incognitoaway.core.ui.components.ScreenColumn
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
@@ -63,12 +58,16 @@ import com.smajenterprise.incognitoaway.core.ui.components.openAccessibilitySett
 import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
 import com.smajenterprise.incognitoaway.feature.activityweb.domain.ActivityWebView
 import com.smajenterprise.incognitoaway.feature.appblocking.domain.AppBlocking
+import com.smajenterprise.incognitoaway.feature.changelock.domain.AppPassword
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ApproveChangeSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
 import com.smajenterprise.incognitoaway.feature.changelock.ui.CreateTokenSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.EmailAlertsSheet
+import com.smajenterprise.incognitoaway.feature.changelock.ui.NewPasswordFields
 import com.smajenterprise.incognitoaway.feature.changelock.ui.PartnerPurpose
 import com.smajenterprise.incognitoaway.feature.changelock.ui.PartnerSheet
+import com.smajenterprise.incognitoaway.feature.changelock.ui.PasswordPromptSheet
+import com.smajenterprise.incognitoaway.feature.changelock.ui.rememberNewPassword
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerAlerts
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerEvent
 import com.smajenterprise.incognitoaway.feature.partneralerts.domain.PartnerStatus
@@ -227,15 +226,9 @@ class LockActivity : ScreenActivity() {
         passwordStep = if (prefs.hasAppPassword) PasswordStep.VERIFY_CURRENT else PasswordStep.SET_NEW
     }
 
-    private fun clearPassword() {
-        prefs.appPassword = ""
-        ActivityWebView.turnOff(this) // it's encrypted with the password
-        prefs.askPasswordOnOpen = true // the default for the next password
-    }
-
     private fun removePassword() {
         PartnerAlerts.record(this, PartnerEvent.PASSWORD_REMOVED)
-        clearPassword()
+        AppPassword.clear(this)
         passwordStep = PasswordStep.NONE
         refresh()
         showMessage("Password removed")
@@ -245,7 +238,7 @@ class LockActivity : ScreenActivity() {
         if (changeMethod.needsCode) PartnerAlerts.record(this, PartnerEvent.CHANGED_TO_PASSWORD)
         if (hasPassword) PartnerAlerts.record(this, PartnerEvent.PASSWORD_REMOVED)
         prefs.changeMethod = ChangeMethod.PASSWORD
-        clearPassword()
+        AppPassword.clear(this)
         removingUnlockMethod = false
         refresh()
         showMessage("Unlock method removed")
@@ -765,32 +758,24 @@ class LockActivity : ScreenActivity() {
 
     @Composable
     private fun NewPasswordSheet() {
-        var password by remember { mutableStateOf("") }
-        var confirm by remember { mutableStateOf("") }
-        var error by remember { mutableStateOf<String?>(null) }
         val exists = hasPassword
-
-        fun save() {
-            error = Authentication.newPasswordError(password, confirm, ActivityWebView.minPasswordLength(prefs))
-            if (error == null) {
-                prefs.appPassword = password
-                if (switchingToPassword) {
-                    PartnerAlerts.record(this, PartnerEvent.CHANGED_TO_PASSWORD)
-                    prefs.changeMethod = ChangeMethod.PASSWORD
-                    switchingToPassword = false
-                }
-                passwordStep = PasswordStep.NONE
-                refresh()
-                showMessage(if (exists) "Password changed" else "Password set")
+        val fields = rememberNewPassword(ActivityWebView.minPasswordLength(prefs)) {
+            if (switchingToPassword) {
+                PartnerAlerts.record(this, PartnerEvent.CHANGED_TO_PASSWORD)
+                prefs.changeMethod = ChangeMethod.PASSWORD
+                switchingToPassword = false
             }
+            passwordStep = PasswordStep.NONE
+            refresh()
+            showMessage(if (exists) "Password changed" else "Password set")
         }
 
         AppSheet(
             title = if (exists) "Change password" else "Create an app password",
             confirmLabel = "Save",
-            onConfirm = ::save,
+            onConfirm = fields::save,
             onDismiss = { passwordStep = PasswordStep.NONE; switchingToPassword = false },
-            confirmEnabled = password.isNotEmpty()
+            confirmEnabled = fields.canSave
         ) {
             Text(
                 if (changeMethod.needsCode && !switchingToPassword) "You'll need this to open ${AppConstants.APP_NAME}. Turning protection off needs an unlock code instead."
@@ -804,13 +789,12 @@ class LockActivity : ScreenActivity() {
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
-            PasswordField(password, { password = it; error = null }, "New password", imeAction = ImeAction.Next)
-            PasswordField(confirm, { confirm = it; error = null }, "Confirm password", error = error, onImeAction = ::save)
+            NewPasswordFields(fields)
             if (exists) {
                 TextButton(
                     onClick = {
                         if (strictActive) {
-                            error = "Remove Strict protection before turning off the password"
+                            fields.error = "Remove Strict protection before turning off the password"
                         } else {
                             passwordStep = PasswordStep.CONFIRM_REMOVE
                         }

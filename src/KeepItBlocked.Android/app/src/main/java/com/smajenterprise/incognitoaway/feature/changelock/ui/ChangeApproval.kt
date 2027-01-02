@@ -33,7 +33,6 @@ import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
 import com.smajenterprise.incognitoaway.core.ui.components.AppSheet
 import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
 import com.smajenterprise.incognitoaway.core.ui.components.Links
-import com.smajenterprise.incognitoaway.core.ui.components.PasswordPromptSheet
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.components.openDateSettings
 import com.smajenterprise.incognitoaway.feature.changelock.domain.DelayToken
@@ -82,7 +81,7 @@ fun ApproveChangeSheet(
             message = fullMessage,
             confirmLabel = confirmLabel,
             destructive = destructive,
-            onCorrect = approved,
+            onCorrect = { approved() },
             onDismiss = onDismiss
         )
         else -> AppSheet(title, confirmLabel, onConfirm = approved, onDismiss = onDismiss, destructive = destructive) {
@@ -280,7 +279,7 @@ fun CreateTokenSheet(onDismiss: () -> Unit) {
     }
 }
 
-private const val CLOCK_MESSAGE =
+internal const val CLOCK_MESSAGE =
     "Unlock codes only work when your phone sets its date and time automatically. Turn that on in Android's settings first."
 
 private fun dateTime(context: Context, time: Long): String = DateUtils.formatDateTime(
@@ -289,5 +288,5 @@ private fun dateTime(context: Context, time: Long): String = DateUtils.formatDat
 
 private fun clipboard(context: Context) = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
 
-private fun clipboardText(context: Context): String? =
+internal fun clipboardText(context: Context): String? =
     clipboard(context)?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()

@@ -19,6 +19,8 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+      elasticmq:
+        condition: service_started
   db:
     image: postgres:17-alpine
     ports:
@@ -38,6 +40,14 @@ services:
     image: axllent/mailpit:v1.27
     ports:
       - "8025:8025"
+  # A local SQS. See what's queued at http://localhost:9325
+  sqs:
+    image: softwaremill/elasticmq-native:1.7.1
+    ports:
+      - "9324:9324"
+      - "9325:9325"
+    volumes:
+      - ./elasticmq.conf:/opt/elasticmq.conf:ro
   # Shows the API's logs, traces and metrics at http://localhost:18888
   monitoring-dashboard:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:13

@@ -55,6 +55,7 @@ public static class HostingExtensions
             .RegisterIdentity()
             .RegisterAuthentication()
             .RegisterMailProxy(builder.Configuration, builder.Environment)
+            .RegisterPartnerEventsQueueProxy(builder.Environment)
             .ConfigureDatabase(builder.Configuration)
             .ConfigureOpenTelemetry(builder.Configuration)
             .AddHealthChecks();

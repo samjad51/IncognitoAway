@@ -1,11 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ACTIVITY_EMAIL_SUBJECT, BROWSERS, DIAL_CODE, RECOVER_URL, SITE } from "./site";
+import { ACTIVITY_EMAIL_SUBJECT, BROWSERS, DIAL_CODE } from "./site";
 
 export type FaqItem = { id: string; question: string; answer: ReactNode };
 export type FaqGroup = { id: string; title: string; items: FaqItem[] };
-
-const email = <a href={`mailto:${SITE.email}`}>{SITE.email}</a>;
 
 // Adapted from the help text in the Android app (res/values/strings.xml). Keep the two in step.
 export const FAQ: FaqGroup[] = [
@@ -374,8 +372,8 @@ export const FAQ: FaqGroup[] = [
         question: "I forgot my app password. What now?",
         answer: (
           <p>
-            Have your Google Play order number ready and <a href={RECOVER_URL}>request a temporary password</a>. If that
-            doesn&rsquo;t work, email {email}.
+            In the app, tap Forgot password?, then Get a reset code. We&rsquo;ll email you a code that lets you choose a new password.{" "}
+            <Link href="/forgot-app-password">How it works</Link>.
           </p>
         ),
       },

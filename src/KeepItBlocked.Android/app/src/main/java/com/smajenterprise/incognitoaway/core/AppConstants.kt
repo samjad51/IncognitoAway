@@ -14,7 +14,8 @@ object AppConstants {
     const val REQUEST_UNLOCK_CODE_WEBSITE = "$WEBSITE/request-unlock-code"
     /** Play flavour only: explains Strict mode, which that build doesn't have. */
     const val STRICT_MODE_WEBSITE = "$WEBSITE/strict-mode?ei=com.smajenterprise.incognitoaway"
-    const val PASSWORD_RECOVERY_WEBSITE = "http://www.smajenterprise.com/apps/incognitoaway/recover"
+    /** Explains how to get a password reset code. Add the phone's ID as `phone`. */
+    const val FORGOT_PASSWORD_WEBSITE = "$WEBSITE/forgot-app-password"
 
     const val SECRET_CODE_TO_LAUNCH_APP = "*#*#20017#*#*"
     const val URL_TO_LAUNCH_APP = "www.smajenterprise.com/apps/incognitoaway/launch"

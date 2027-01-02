@@ -61,7 +61,7 @@ public class DevicesService
             device.LastSeenAt = _timeProvider.GetUtcNow();
             await _devicesRepository.Update(device);
             await SaveEvents(device, request.Events);
-            await _partnerAlertsService.NotifyEvents(device);
+            await _partnerAlertsService.QueueEvents(device);
             return device;
         });
     }

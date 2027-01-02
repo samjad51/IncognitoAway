@@ -66,16 +66,16 @@ public class SetPartnerTests : PartnerAlertsControllerTestsBase
     }
 
     [Fact]
-    public async Task SetPartner_WhenPartnerIsReplaced_TellsOldPartnerAndAsksNewOne()
+    public async Task SetPartner_WhenPartnerIsReplaced_SendsWaitingEventsThenTellsOldPartnerAndAsksNewOne()
     {
         var oldLink = await SetUpConfirmedPartner();
         await Sync(Default(events: Event()));
-        _mailProxy.Sent.Clear();
 
         var response = await SetPartner("b@example.com");
 
         response.Status.Should().Be(PartnerAlertStatus.Pending);
         _mailProxy.Sent.Select(x => (x.To, x.Subject)).Should().Equal(
+            ("a@example.com", "Protection update for Alex's phone"),
             ("a@example.com", "You won't get any more alerts about Alex's phone"),
             ("b@example.com", "Get alerts about Alex's phone?"));
         await Assert.ThrowsAsync<NotFoundException>(() => Respond(oldLink, PartnerAnswer.Confirmed));

@@ -1,6 +1,5 @@
 package com.smajenterprise.incognitoaway.core.ui.components
 
-import android.app.Activity
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -75,7 +74,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -88,9 +86,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.smajenterprise.incognitoaway.core.AppConstants
-import com.smajenterprise.incognitoaway.core.preferences.AppPreferences
-import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.theme.AppTheme
 import com.smajenterprise.incognitoaway.core.ui.theme.ToneColors
 import kotlinx.coroutines.launch
@@ -619,37 +614,6 @@ private fun SheetChoice(modifier: Modifier, title: String, summary: String?, con
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
-}
-
-/** Asks for the app password, and calls [onCorrect] once it's been entered. Otherwise the sheet stays open and shows an error. */
-@Composable
-fun PasswordPromptSheet(
-    title: String,
-    message: String,
-    confirmLabel: String,
-    destructive: Boolean = false,
-    onCorrect: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
-    val submit = {
-        val expected = AppPreferences(context.applicationContext).appPassword
-        if (Authentication.validatePassword(expected, password)) onCorrect() else error = "Incorrect password. Try again."
-    }
-    AppSheet(title, confirmLabel, onConfirm = submit, onDismiss = onDismiss, confirmEnabled = password.isNotEmpty(), destructive = destructive) {
-        Text(message, style = MaterialTheme.typography.bodyMedium)
-        PasswordField(
-            value = password,
-            onValueChange = { password = it; error = null },
-            label = "App password",
-            error = error,
-            onImeAction = submit
-        )
-        // The unlock screen has this link too, but it's skipped if the app opens without the password.
-        TextButton(onClick = { (context as? Activity)?.let { Links.open(it, AppConstants.PASSWORD_RECOVERY_WEBSITE) } }) { Text("Forgot password?") }
     }
 }
 

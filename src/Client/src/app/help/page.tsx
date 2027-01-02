@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ButtonLink, Container, PageHeader } from "@/components/ui";
-import { ACTIVITY_EMAIL_SUBJECT, DIAL_CODE, RECOVER_URL, SITE } from "@/content/site";
+import { ACTIVITY_EMAIL_SUBJECT, DIAL_CODE, SITE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Help",
@@ -87,14 +87,11 @@ const TOPICS: { id: string; title: string; body: ReactNode }[] = [
     body: (
       <>
         <p>
-          You can get a temporary password with your Google Play order number, which looks like{" "}
-          <code>GPA.1234-5678-9012-34567</code>. Search your email for &ldquo;Google Play receipt Keep It Blocked&rdquo;, or look
-          in your <a href="https://payments.google.com">Google payments history</a>.
+          In the app, tap Forgot password?, then Get a reset code. We&rsquo;ll email you a code that lets you choose a new password.
         </p>
-        <p><a href={RECOVER_URL}>Request a temporary password</a></p>
+        <p><Link href="/forgot-app-password">Get a reset code</Link></p>
         <p>
-          Once you&rsquo;re in, set a new password straight away. If your order number isn&rsquo;t recognised, email us. If you
-          use the 3-day delay or an accountability partner, a temporary password opens the app, but you&rsquo;ll still need an unlock code to turn anything off.
+          If you use the 3-day delay or an accountability partner, you&rsquo;ll still need an unlock code to turn anything off.
         </p>
       </>
     ),

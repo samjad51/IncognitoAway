@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using KeepItBlocked.Api.Configuration.Options;
@@ -17,12 +18,17 @@ public class PartnerAlertsService
 {
     private const int ConfirmationsPerAddressPerDay = 3;
 
+    /// <summary>Keeps a difference between two servers' clocks from making events look too recent when their message arrives.</summary>
+    private static readonly TimeSpan QueueMargin = TimeSpan.FromSeconds(5);
+
     private readonly IDevicesRepository _devicesRepository;
     private readonly IPartnersRepository _partnersRepository;
     private readonly IDeviceEventsRepository _deviceEventsRepository;
     private readonly IRateLimitsRepository _rateLimitsRepository;
     private readonly AccessTokensService _accessTokensService;
     private readonly IMailProxy _mailProxy;
+    private readonly IPartnerEventsQueueProxy _partnerEventsQueueProxy;
+    private readonly IOptions<PartnerAlertsOptions> _options;
     private readonly IOptions<WebClientOptions> _webClientOptions;
     private readonly TimeProvider _timeProvider;
 
@@ -33,6 +39,8 @@ public class PartnerAlertsService
         IRateLimitsRepository rateLimitsRepository,
         AccessTokensService accessTokensService,
         IMailProxy mailProxy,
+        IPartnerEventsQueueProxy partnerEventsQueueProxy,
+        IOptions<PartnerAlertsOptions> options,
         IOptions<WebClientOptions> webClientOptions,
         TimeProvider timeProvider)
     {
@@ -42,36 +50,64 @@ public class PartnerAlertsService
         _rateLimitsRepository = rateLimitsRepository;
         _accessTokensService = accessTokensService;
         _mailProxy = mailProxy;
+        _partnerEventsQueueProxy = partnerEventsQueueProxy;
+        _options = options;
         _webClientOptions = webClientOptions;
         _timeProvider = timeProvider;
     }
 
-    public async Task NotifyEvents(Device device)
+    private TimeSpan GroupEventsFor => TimeSpan.FromMinutes(_options.Value.GroupEventsMinutes);
+
+    public async Task QueueEvents(Device device)
     {
-        if (device.Partner is not { Status: Partner.PartnerStatus.Confirmed, ConfirmedAt: { } confirmedAt })
+        var events = await GetUnsentEvents(device);
+
+        if (events.Count > 0)
         {
-            return;
+            await _partnerEventsQueueProxy.Queue(device.Id!, GroupEventsFor + QueueMargin);
         }
-
-        var unsent = await _deviceEventsRepository.GetUnsent(device.Id!, confirmedAt);
-        var events = unsent.Where(x => x.ToPartnerNotification() != null).ToList();
-
-        if (events.Count == 0)
-        {
-            return;
-        }
-
-        var notifications = events.Select(x => x.ToPartnerNotification()!);
-        await _mailProxy.SendEmail(PartnerAlertEmails.Events(GetRecipient(device), notifications));
-        await _deviceEventsRepository.MarkAsSent(events);
     }
 
+    /// <summary>Emails all of the device's unsent events together, if the oldest has waited long enough.</summary>
+    public async Task NotifyDueEvents(string deviceId)
+    {
+        await _devicesRepository.WithLock(deviceId, async () =>
+        {
+            var device = await _devicesRepository.GetById(deviceId);
+
+            if (device == null)
+            {
+                return false;
+            }
+
+            var events = await GetUnsentEvents(device);
+
+            if (events.Count == 0 || events.Min(x => x.CreatedAt) > _timeProvider.GetUtcNow() - GroupEventsFor)
+            {
+                return false;
+            }
+
+            await SendEvents(device, events);
+            return true;
+        });
+    }
+
+    /// <summary>Also emails any events that are still waiting, because they're deleted with the partner.</summary>
     public async Task NotifyRemoved(Device device)
     {
-        if (device.Partner?.Status == Partner.PartnerStatus.Confirmed)
+        if (device.Partner?.Status != Partner.PartnerStatus.Confirmed)
         {
-            await _mailProxy.SendEmail(PartnerAlertEmails.Removed(device.Partner.Email, device.Name!));
+            return;
         }
+
+        var events = await GetUnsentEvents(device);
+
+        if (events.Count > 0)
+        {
+            await SendEvents(device, events);
+        }
+
+        await _mailProxy.SendEmail(PartnerAlertEmails.Removed(device.Partner.Email, device.Name!));
     }
 
     public async Task NotifyInvitation(Device device)
@@ -165,6 +201,25 @@ public class PartnerAlertsService
         await _mailProxy.SendEmail(PartnerAlertEmails.Confirmation(GetRecipient(device)));
         partner.InvitationLastSentAt = _timeProvider.GetUtcNow();
         await _partnersRepository.Update(partner);
+    }
+
+    /// <returns>Nothing if the partner hasn't accepted.</returns>
+    private async Task<IReadOnlyList<DeviceEvent>> GetUnsentEvents(Device device)
+    {
+        if (device.Partner is not { Status: Partner.PartnerStatus.Confirmed, ConfirmedAt: { } confirmedAt })
+        {
+            return [];
+        }
+
+        var unsent = await _deviceEventsRepository.GetUnsent(device.Id!, confirmedAt);
+        return [.. unsent.Where(x => x.ToPartnerNotification() != null)];
+    }
+
+    private async Task SendEvents(Device device, IReadOnlyCollection<DeviceEvent> events)
+    {
+        var notifications = events.Select(x => x.ToPartnerNotification()!);
+        await _mailProxy.SendEmail(PartnerAlertEmails.Events(GetRecipient(device), notifications));
+        await _deviceEventsRepository.MarkAsSent(events);
     }
 
     private PartnerRecipient GetRecipient(Device device)

@@ -10,9 +10,6 @@ export const SITE = {
 export const PLAY_URL =
   "https://play.google.com/store/apps/details?id=com.smajenterprise.incognitoaway";
 
-/** Password recovery still lives on the company site. Use the bare domain: www currently redirects to itself forever. */
-export const RECOVER_URL = "https://smajenterprise.com/apps/incognitoaway/recover";
-
 /** Opens the installed app from Chrome on Android, or Google Play if it isn't installed. */
 export const LAUNCH_INTENT = `intent://LauncherActivity/#Intent;action=android.intent.action.VIEW;scheme=smaj;package=com.smajenterprise.incognitoaway;S.browser_fallback_url=${encodeURIComponent(PLAY_URL)};end`;
 
@@ -45,7 +42,7 @@ export const FOOTER = [
     links: [
       { href: "/faq", label: "FAQ" },
       { href: "/help", label: "Help" },
-      { href: "/help#password", label: "Forgot password" },
+      { href: "/forgot-app-password", label: "Forgot password" },
       { href: "/request-unlock-code", label: "Request an unlock code" },
       { href: `mailto:${SITE.email}`, label: "Email us" },
     ],

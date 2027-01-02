@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using KeepItBlocked.Api.EmailTemplates;
+using KeepItBlocked.Api.Jobs;
 using KeepItBlocked.Api.Proxies;
 using KeepItBlocked.Api.Repositories.Contexts;
 using Microsoft.AspNetCore.Builder;
@@ -21,7 +23,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace KeepItBlocked.IntegrationTests;
 
 /// <summary>
-/// The real API with the Postgres in docker-compose.yml, using its own database. Emails are kept in memory.
+/// The real API with the Postgres in docker-compose.yml, using its own database. Emails and queued messages are kept in memory.
 /// Run `docker compose up -d` first.
 /// </summary>
 public class ApiFactory : WebApplicationFactory<KeepItBlocked.Api.Controllers.PartnerAlertsController>
@@ -33,6 +35,8 @@ public class ApiFactory : WebApplicationFactory<KeepItBlocked.Api.Controllers.Pa
     public static JsonWebKey SigningKey { get; } = CreateKey();
 
     public RecordingMailProxy Mail { get; } = new();
+
+    public RecordingPartnerEventsQueueProxy EventsQueue { get; } = new();
 
     public static JsonWebKey CreateKey()
     {
@@ -48,13 +52,20 @@ public class ApiFactory : WebApplicationFactory<KeepItBlocked.Api.Controllers.Pa
         builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:Postgres"] = $"Host=localhost;Port=5434;Database={DatabaseName};Username=app;Password=P@ssw0rd01",
+            ["partnerAlertsOptions:groupEventsMinutes"] = "0",
             ["tokenSigningOptions:issuer"] = Issuer,
             ["tokenSigningOptions:signingKeys"] =
                 $$"""[{"kty":"EC","crv":"P-256","kid":"{{SigningKey.Kid}}","x":"{{SigningKey.X}}","y":"{{SigningKey.Y}}","d":"{{SigningKey.D}}"}]"""
         }));
-        builder.ConfigureTestServices(services => services
-            .AddSingleton<IMailProxy>(Mail)
-            .AddSingleton<IStartupFilter, RandomIpAddressFilter>());
+        builder.ConfigureTestServices(services =>
+        {
+            // It would take messages meant for an API that's running locally.
+            services.Remove(services.Single(x => x.ImplementationType == typeof(PartnerEventsNotifierBackgroundService)));
+            services
+                .AddSingleton<IMailProxy>(Mail)
+                .AddSingleton<IPartnerEventsQueueProxy>(EventsQueue)
+                .AddSingleton<IStartupFilter, RandomIpAddressFilter>();
+        });
     }
 
     protected override IHost CreateHost(IHostBuilder builder)
@@ -89,6 +100,17 @@ public class ApiFactory : WebApplicationFactory<KeepItBlocked.Api.Controllers.Pa
                 });
                 next(app);
             };
+        }
+    }
+
+    public class RecordingPartnerEventsQueueProxy : IPartnerEventsQueueProxy
+    {
+        public ConcurrentQueue<string> DeviceIds { get; } = new();
+
+        public Task Queue(string deviceId, TimeSpan delay)
+        {
+            DeviceIds.Enqueue(deviceId);
+            return Task.CompletedTask;
         }
     }
 

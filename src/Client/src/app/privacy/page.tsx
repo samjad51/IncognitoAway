@@ -109,8 +109,9 @@ export default function Privacy() {
 
         <h2>Contacting us and password recovery</h2>
         <p>
-          If you email us, we use your message and address to reply. If you ask for a temporary password, we check the order number
-          you enter against our Google Play sales records.
+          If you email us, we use your message and address to reply. If you ask for a password reset code, we use
+          the phone ID you send to make a code that only works on that phone. It&rsquo;s a random ID that the app makes, and it
+          changes when the password does. If you send a Google Play order number, we check it against our sales records.
         </p>
 
         <h2>Requesting an unlock code</h2>

@@ -32,10 +32,13 @@ class AppPreferences(private val context: Context) {
 
     // ---- Lock ----
 
-    /** Empty if there isn't one. */
-    var appPassword by preferences.string()
+    /** Empty if there isn't a password. Change it with AppPassword. */
+    var appPasswordHash by preferences.string()
 
-    val hasAppPassword: Boolean get() = appPassword.isNotEmpty()
+    val hasAppPassword: Boolean get() = appPasswordHash.isNotEmpty()
+
+    /** Use PasswordResets.phoneId, which creates it. */
+    var passwordResetId by preferences.string()
 
     /** Ask for the app password when the app is opened. Weakening protection asks for it either way. */
     var askPasswordOnOpen by preferences.boolean(default = true)
@@ -125,6 +128,12 @@ class AppPreferences(private val context: Context) {
 
     /** New activity is uploaded for the website. Use ActivityWebView to change it. */
     var activityWebOn by preferences.boolean()
+
+    /** The app password is long enough to encrypt activity with. */
+    var activityWebPasswordSuitable by preferences.boolean()
+
+    /** The app password, encrypted by ActivityWebView, which needs it to encrypt activity. Empty while web viewing is off. */
+    var activityWebPassword by preferences.string()
 
     /** The device token that the API last saved the web view under. Empty if it has none. */
     var activityWebToken by preferences.string()

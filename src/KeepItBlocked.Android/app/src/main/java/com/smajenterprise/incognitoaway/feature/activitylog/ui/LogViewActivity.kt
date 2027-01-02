@@ -2,7 +2,6 @@ package com.smajenterprise.incognitoaway.feature.activitylog.ui
 
 import android.content.Intent
 import android.net.Uri
-import androidx.core.net.toUri
 import android.os.Bundle
 import android.text.format.DateFormat
 import androidx.activity.compose.setContent
@@ -18,8 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -49,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import com.smajenterprise.incognitoaway.app.navigation.AppScaffold
 import com.smajenterprise.incognitoaway.core.model.ActivityLoggingMode
@@ -59,7 +59,6 @@ import com.smajenterprise.incognitoaway.core.ui.components.EmptyState
 import com.smajenterprise.incognitoaway.core.ui.components.GroupDivider
 import com.smajenterprise.incognitoaway.core.ui.components.IconBadge
 import com.smajenterprise.incognitoaway.core.ui.components.InfoBanner
-import com.smajenterprise.incognitoaway.core.ui.components.PasswordPromptSheet
 import com.smajenterprise.incognitoaway.core.ui.components.SectionHeader
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsGroup
 import com.smajenterprise.incognitoaway.core.ui.components.SettingsRow
@@ -75,6 +74,7 @@ import com.smajenterprise.incognitoaway.feature.activityweb.service.ActivitySync
 import com.smajenterprise.incognitoaway.feature.activityweb.ui.ActivityWebSheet
 import com.smajenterprise.incognitoaway.feature.activityweb.ui.TurnOnActivityWebSheet
 import com.smajenterprise.incognitoaway.feature.changelock.ui.ChangeGate
+import com.smajenterprise.incognitoaway.feature.changelock.ui.PasswordPromptSheet
 import com.smajenterprise.incognitoaway.feature.lock.ui.LockActivity
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.ActivityLoggingSheet
 import com.smajenterprise.incognitoaway.feature.tabblocking.ui.NotificationAccessPrompt
@@ -116,6 +116,7 @@ class LogViewActivity : ScreenActivity() {
     private var sendingWebLink by mutableStateOf(false)
     private var webLinkMessage by mutableStateOf<String?>(null)
     private var showWebSheet by mutableStateOf(false)
+    private var confirmWebPassword by mutableStateOf(false)
     private var turningOnWeb by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -192,10 +193,10 @@ class LogViewActivity : ScreenActivity() {
         if (prefs.activityWebOn) ActivitySyncWorker.runSoon(this)
     }
 
-    private fun turnOnWeb() {
+    private fun turnOnWeb(password: String) {
         turningOnWeb = true
         lifecycleScope.launch {
-            val failure = withContext(Dispatchers.IO) { runCatching { ActivityWebView.turnOn(applicationContext) } }.exceptionOrNull()
+            val failure = withContext(Dispatchers.IO) { runCatching { ActivityWebView.turnOn(applicationContext, password) } }.exceptionOrNull()
             turningOnWeb = false
             refresh()
             when (failure) {
@@ -421,13 +422,22 @@ class LogViewActivity : ScreenActivity() {
                 TurnOnActivityWebSheet(
                     partner = partner,
                     setupFor = prefs.setupFor,
-                    passwordLongEnough = ActivityWebView.isPasswordLongEnough(prefs),
-                    onTurnOn = { showWebSheet = false; turnOnWeb() },
+                    passwordLongEnough = prefs.activityWebPasswordSuitable,
+                    onTurnOn = { showWebSheet = false; confirmWebPassword = true },
                     onAddPartner = { showWebSheet = false; startActivity(LockActivity.editPartnerIntent(this)) },
                     onSetPassword = { showWebSheet = false; startActivity(LockActivity.setPasswordIntent(this)) },
                     onDismiss = { showWebSheet = false }
                 )
             }
+        }
+        if (confirmWebPassword) {
+            PasswordPromptSheet(
+                title = "View activity on the web",
+                message = "Enter your app password. Activity is encrypted with it.",
+                confirmLabel = "Turn on",
+                onCorrect = { confirmWebPassword = false; turnOnWeb(it) },
+                onDismiss = { confirmWebPassword = false }
+            )
         }
         pendingDelete?.let { delete ->
             PasswordPromptSheet(

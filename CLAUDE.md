@@ -27,7 +27,7 @@ tools/
 ## Build and Run Commands
 
 ```bash
-docker compose up -d --wait              # Postgres on 5434, Mailpit on 8025, Aspire dashboard on 18888
+docker compose up -d --wait              # Postgres on 5434, Mailpit on 8025, ElasticMQ on 9324, Aspire dashboard on 18888
 cd src/Api && dotnet run                 # API (localhost:5080, /swagger)
 cd src/Client && npm run dev             # Website (localhost:3000)
 cd src/KeepItBlocked.Android && ./gradlew installPlayDebug && adb reverse tcp:5080 tcp:5080
@@ -47,8 +47,9 @@ cd infrastructure && cdk synth --context environment=development
 - **Settings**: `appsettings.*.json`, user secrets locally, and SSM parameters under `/keep-it-blocked` on AWS.
 - **API key**: on AWS, API Gateway refuses requests without the right `X-API-Key` header (`LambdaApiStack.cs`). The app, website and Bruno send it. Not checked locally.
 - **Email**: Mailpit locally, SES on AWS.
+- **Queue**: ElasticMQ locally (`elasticmq.conf`), SQS on AWS.
 - **Telemetry**: OpenTelemetry locally, to Rider and the Aspire dashboard (`TelemetryConfiguration.cs`). CloudWatch and X-Ray on AWS.
-- **Kept in step by hand**: event names (`PartnerEvent.kt`, `SyncDeviceRequest.cs`, `DeviceEvent.cs` and `DeviceEventExtensions.cs`), name and email rules, unlock code claims (`PartnerToken.kt`, `UnlockCodesService.cs` and `TokenAudiences.cs`), the API's address (`API_BASE_URL` in the app's `build.gradle` and `tokenSigningOptions:issuer` in `appsettings.*.json`), the public key (`UnlockKeys.kt` and production's `tokenSigningOptions:signingKeys`), the encryption of activity (`ActivityCrypto.kt`, `ActivityEntries.kt`, `activity-crypto.ts` and `ActivityHistoryFormat.cs`), and the subject of the activity link email (`ActivityLinkEmails.cs`, `ActivityWebView.kt` and `site.ts`).
+- **Kept in step by hand**: event names (`PartnerEvent.kt`, `SyncDeviceRequest.cs`, `DeviceEvent.cs` and `DeviceEventExtensions.cs`), name and email rules, unlock code claims (`PartnerToken.kt`, `UnlockCodesService.cs` and `TokenAudiences.cs`), password reset code claims (`PasswordResetToken.kt`, `PasswordResetCodes.cs` and `TokenAudiences.cs`), the phone ID's form (`PasswordResets.kt`, `PasswordResetCodes.cs` and `forgot-app-password/page.tsx`), the API's address (`API_BASE_URL` in the app's `build.gradle` and `tokenSigningOptions:issuer` in `appsettings.*.json`), the public key (`UnlockKeys.kt` and production's `tokenSigningOptions:signingKeys`), the encryption of activity (`ActivityCrypto.kt`, `ActivityEntries.kt`, `activity-crypto.ts` and `ActivityHistoryFormat.cs`), and the subject of the activity link email (`ActivityLinkEmails.cs`, `ActivityWebView.kt` and `site.ts`).
 - **Package versions**: Centralized in `Directory.Packages.props`.
 - **Privacy**: sites visited and app names must never be sent to the API in a form it can read. The only exception to sending them at all is activity history, which the app encrypts with the app password if View on the web is on. If what's sent or stored changes, update the privacy policy, FAQ and `privacy_answer` together.
 

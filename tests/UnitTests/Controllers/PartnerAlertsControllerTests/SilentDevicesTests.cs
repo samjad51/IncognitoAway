@@ -60,12 +60,16 @@ public class SilentDevicesTests : PartnerAlertsControllerTestsBase
     }
 
     [Fact]
-    public async Task Check_WhenAnEventEmailFailed_SendsItOnce()
+    public async Task Check_WhenAnEventIsOverdue_SendsItOnce()
     {
         await SetUpConfirmedPartner();
-        _mailProxy.IsDown = true;
         var request = SyncDeviceRequestFixtures.Default(events: SyncDeviceRequestFixtures.Event(at: SyncDeviceRequestFixtures.Now.ToOffset(TimeSpan.FromHours(11))));
-        await Assert.ThrowsAsync<HttpRequestException>(() => Sync(request));
+        await Sync(request);
+        await UninstalledDevicesService.Check();
+        _mailProxy.Sent.Should().BeEmpty();
+
+        _mailProxy.IsDown = true;
+        await Assert.ThrowsAsync<HttpRequestException>(() => Wait(TimeSpan.FromMinutes(6)));
         await UninstalledDevicesService.Check();
 
         _mailProxy.IsDown = false;

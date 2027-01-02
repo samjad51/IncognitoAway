@@ -24,6 +24,7 @@ public abstract class PartnerAlertsControllerTestsBase
 {
     protected readonly DevicesController _devicesController;
     protected readonly PartnerAlertsController _controller;
+    protected readonly PartnerAlertsService _partnerAlertsService;
     protected readonly Device _device;
     protected readonly IRequestContext _requestContext = RequestContextFakes.Default;
     protected readonly UninstalledDevicesService UninstalledDevicesService;
@@ -33,27 +34,35 @@ public abstract class PartnerAlertsControllerTestsBase
     protected readonly IRateLimitsRepository _rateLimitsRepository = RateLimitsRepositoryFakes.Default;
     protected readonly ISilenceChecksRepository _silenceChecksRepository = Substitute.For<ISilenceChecksRepository>();
     protected readonly FakeMailProxy _mailProxy = new();
+    protected readonly FakePartnerEventsQueueProxy _partnerEventsQueueProxy;
     protected readonly FakeTimeProvider _timeProvider = new(SyncDeviceRequestFixtures.Now);
 
     protected PartnerAlertsControllerTestsBase()
     {
         _deviceEventsRepository = new InMemoryDeviceEventsRepository(_timeProvider);
+        _partnerEventsQueueProxy = new FakePartnerEventsQueueProxy(_timeProvider);
         _activityRepository = new InMemoryActivityHistoriesRepository(_timeProvider);
+        var partnerAlertsOptions = Options.Create(new PartnerAlertsOptions
+        {
+            SilenceMinutes = 1440,
+            GroupEventsMinutes = 5,
+            EventsQueueUrl = "https://example.test/partner-events"
+        });
         var webClientOptions = Options.Create(new WebClientOptions { BaseUrl = "https://example.test" });
         var accessTokensService = new AccessTokensService(TokenSigningOptionsFixtures.Default(), _timeProvider);
-        var service = new PartnerAlertsService(
+        _partnerAlertsService = new PartnerAlertsService(
             _devicesRepository, _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, accessTokensService, _mailProxy,
-            webClientOptions, _timeProvider);
+            _partnerEventsQueueProxy, partnerAlertsOptions, webClientOptions, _timeProvider);
 
         var devicesService = new DevicesService(
-            _devicesRepository, _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, service, accessTokensService, _timeProvider);
+            _devicesRepository, _devicesRepository, _deviceEventsRepository, _rateLimitsRepository, _partnerAlertsService, accessTokensService, _timeProvider);
         _devicesController = new DevicesController(_requestContext, devicesService);
 
-        _controller = new PartnerAlertsController(_requestContext, service);
+        _controller = new PartnerAlertsController(_requestContext, _partnerAlertsService);
 
         UninstalledDevicesService = new UninstalledDevicesService(
-            _devicesRepository, _deviceEventsRepository, _activityRepository, _rateLimitsRepository, _silenceChecksRepository, service, accessTokensService, _mailProxy,
-            Options.Create(new PartnerAlertsOptions()), webClientOptions, _timeProvider, NullLogger<UninstalledDevicesService>.Instance);
+            _devicesRepository, _deviceEventsRepository, _activityRepository, _rateLimitsRepository, _silenceChecksRepository, _partnerAlertsService, accessTokensService, _mailProxy,
+            partnerAlertsOptions, webClientOptions, _timeProvider, NullLogger<UninstalledDevicesService>.Instance);
 
         _device = new Device { Id = "device-1", LastSeenAt = _timeProvider.Now };
         _devicesRepository.Update(_device);
@@ -64,6 +73,21 @@ public abstract class PartnerAlertsControllerTestsBase
     protected Task Sync(SyncDeviceRequest? request = null)
     {
         return _devicesController.Sync(request ?? SyncDeviceRequestFixtures.Default());
+    }
+
+    /// <summary>Moves time on, delivering queued messages when they're due. One that fails stays queued.</summary>
+    protected async Task Wait(TimeSpan duration)
+    {
+        var until = _timeProvider.Now + duration;
+
+        foreach (var message in _partnerEventsQueueProxy.Messages.Where(x => x.DueAt <= until).OrderBy(x => x.DueAt).ToList())
+        {
+            _timeProvider.Now = message.DueAt > _timeProvider.Now ? message.DueAt : _timeProvider.Now;
+            await _partnerAlertsService.NotifyDueEvents(message.DeviceId);
+            _partnerEventsQueueProxy.Messages.Remove(message);
+        }
+
+        _timeProvider.Now = until;
     }
 
     protected Task<SetPartnerResponse> SetPartner(string partnerEmail = "a@example.com", string name = "Alex")

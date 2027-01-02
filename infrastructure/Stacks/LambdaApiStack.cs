@@ -8,11 +8,13 @@ using Amazon.CDK.AWS.Events;
 using Amazon.CDK.AWS.Events.Targets;
 using Amazon.CDK.AWS.IAM;
 using Amazon.CDK.AWS.Lambda;
+using Amazon.CDK.AWS.Lambda.EventSources;
 using Amazon.CDK.AWS.Logs;
 using Amazon.CDK.AWS.Route53;
 using Amazon.CDK.AWS.Route53.Targets;
 using Amazon.CDK.AWS.SNS;
 using Amazon.CDK.AWS.SNS.Subscriptions;
+using Amazon.CDK.AWS.SQS;
 using Amazon.CDK.AWS.SSM;
 using Amazon.CDK.AwsApigatewayv2Authorizers;
 using Amazon.CDK.AwsApigatewayv2Integrations;
@@ -23,11 +25,13 @@ using LogGroupProps = Amazon.CDK.AWS.Logs.LogGroupProps;
 namespace KeepItBlocked.Infrastructure.Stacks;
 
 /// <summary>
-/// The API and the scheduled check for silent devices, as two Lambda functions that run the same Docker image.
+/// The API, the scheduled check for silent devices and the emails about events, as three Lambda functions that run the same Docker image.
 /// The Postgres database is hosted elsewhere, and must accept connections from the internet.
 /// </summary>
 public sealed class LambdaApiStack : Stack
 {
+    private static readonly Duration PartnerEventsNotifierTimeout = Duration.Seconds(30);
+
     private readonly ApiStackProps _props;
 
     internal LambdaApiStack(Construct scope, string id, ApiStackProps props) : base(scope, id, props)
@@ -45,8 +49,21 @@ public sealed class LambdaApiStack : Stack
             Targets = [new LambdaFunction(blockingStatusNotifier)]
         });
 
+        var partnerEventsNotifier = CreateFunction(
+            "partner-events-notifier-lambda", 
+            "Emails partners about events on a device",
+            PartnerEventsNotifierTimeout, 
+            job: "PartnerEventsNotifier");
+        
+        var queue = CreatePartnerEventsQueue(api, partnerEventsNotifier);
+
+        foreach (var function in new[] { api, blockingStatusNotifier, partnerEventsNotifier })
+        {
+            function.AddEnvironment("PartnerAlertsOptions__EventsQueueUrl", queue.QueueUrl);
+        }
+
         CreateApiGateway(api);
-        CreateAlarms(api, blockingStatusNotifier);
+        CreateAlarms(api, blockingStatusNotifier, partnerEventsNotifier, queue.DeadLetterQueue!.Queue);
     }
 
     /// <param name="job">What the image runs instead of the API.</param>
@@ -105,6 +122,31 @@ public sealed class LambdaApiStack : Stack
         }));
 
         return function;
+    }
+
+    /// <summary>Lets <paramref name="sender"/> queue messages that start <paramref name="receiver"/>.</summary>
+    private Queue CreatePartnerEventsQueue(Function sender, IFunction receiver)
+    {
+        var failed = new Queue(this, ResourceName("partner-events-failed-queue"), new QueueProps
+        {
+            QueueName = ResourceName("partner-events-failed-queue"),
+            RetentionPeriod = Duration.Days(14),
+            EnforceSSL = true
+        });
+
+        var queue = new Queue(this, ResourceName("partner-events-queue"), new QueueProps
+        {
+            QueueName = ResourceName("partner-events-queue"),
+            // AWS recommends at least 6 times the function's timeout.
+            VisibilityTimeout = Duration.Seconds(PartnerEventsNotifierTimeout.ToSeconds() * 6),
+            DeadLetterQueue = new DeadLetterQueue { Queue = failed, MaxReceiveCount = 5 },
+            EnforceSSL = true
+        });
+
+        queue.GrantSendMessages(sender);
+        receiver.AddEventSource(new SqsEventSource(queue, new SqsEventSourceProps { BatchSize = 1 }));
+
+        return queue;
     }
 
     private void CreateApiGateway(IFunction target)
@@ -206,7 +248,7 @@ public sealed class LambdaApiStack : Stack
         });
     }
 
-    private void CreateAlarms(IFunction api, IFunction blockingStatusNotifier)
+    private void CreateAlarms(IFunction api, IFunction blockingStatusNotifier, IFunction partnerEventsNotifier, IQueue failedPartnerEvents)
     {
         var topic = new Topic(this, ResourceName("alarms-topic"), new TopicProps
         {
@@ -220,6 +262,11 @@ public sealed class LambdaApiStack : Stack
             ErrorLogMetric("blocking-status-notifier-errors", blockingStatusNotifier));
         AddAlarm("blocking-status-notifier-failed-alarm", "The check for silent devices failed or timed out", topic,
             blockingStatusNotifier.MetricErrors(new MetricOptions { Period = Duration.Minutes(15) }));
+
+        AddAlarm("partner-events-notifier-errors-alarm", "Couldn't email a partner about events, so check the logs", topic,
+            partnerEventsNotifier.MetricErrors());
+        AddAlarm("partner-events-failed-alarm", "Emailing a partner about events failed 5 times. The next check for silent devices tries again", topic,
+            failedPartnerEvents.MetricApproximateNumberOfMessagesVisible());
 
         var notRunning = new Alarm(this, ResourceName("blocking-status-notifier-not-running-alarm"), new AlarmProps
         {

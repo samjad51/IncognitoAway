@@ -8,4 +8,7 @@ public static class TokenAudiences
 
     /// <summary>The Android app checks this (PartnerToken.kt).</summary>
     public const string UnlockCode = "incognito-away-unlock";
+
+    /// <summary>The Android app checks this (PasswordResetToken.kt).</summary>
+    public const string PasswordReset = "keep-it-blocked-password-reset";
 }

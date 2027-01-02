@@ -5,9 +5,9 @@ AWS CDK stacks in C#. Settings for each environment are in `Configuration.cs`.
 | Stack | Contains |
 |---|---|
 | `keep-it-blocked-shared-stack` | Docker image repository (ECR). Looks up the Route 53 zone |
-| `keep-it-blocked-api-stack` | HTTP API Gateway, the function that checks API keys, the API function, the scheduled blocking status notifier function, certificate, DNS record, alarms |
+| `keep-it-blocked-api-stack` | HTTP API Gateway, the function that checks API keys, the API function, the scheduled blocking status notifier function, the partner events notifier function and its SQS queues, certificate, DNS record, alarms |
 
-Both functions run the image built from `src/Api/lambda.Dockerfile`. They aren't in a VPC, so there's no NAT gateway to pay
+All three .NET functions run the image built from `src/Api/lambda.Dockerfile`. They aren't in a VPC, so there's no NAT gateway to pay
 for. The Postgres database is hosted separately and must accept connections from the internet, over TLS.
 
 ## Before the first deployment
@@ -78,11 +78,12 @@ dotnet ef database update --connection "<connection string>"
 Use the **Deploy API to Lambda** workflow, or push a new image and run:
 
 ```bash
-for f in keep-it-blocked-api-lambda keep-it-blocked-api-blocking-status-notifier-lambda; do
+for f in keep-it-blocked-api-lambda keep-it-blocked-api-blocking-status-notifier-lambda keep-it-blocked-api-partner-events-notifier-lambda; do
   aws lambda update-function-code --function-name $f --image-uri $IMAGE
 done
 ```
 
+If the stack changed too, run `cdk deploy` first, because new code may need new resources.
 `cdk deploy` alone doesn't pick up a new image. Functions read SSM only when they start, so also run this after changing a parameter.
 
 ## Logs
@@ -90,4 +91,5 @@ done
 ```bash
 aws logs tail keep-it-blocked-api-lambda-log-group --follow
 aws logs tail keep-it-blocked-api-blocking-status-notifier-lambda-log-group --follow
+aws logs tail keep-it-blocked-api-partner-events-notifier-lambda-log-group --follow
 ```

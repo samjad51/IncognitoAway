@@ -36,21 +36,23 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.smajenterprise.incognitoaway.BuildConfig
+import androidx.lifecycle.lifecycleScope
 import com.smajenterprise.incognitoaway.R
 import com.smajenterprise.incognitoaway.core.AppConstants
-import com.smajenterprise.incognitoaway.core.security.Authentication
 import com.smajenterprise.incognitoaway.core.ui.ScreenActivity
-import com.smajenterprise.incognitoaway.core.ui.components.ConfirmSheet
-import com.smajenterprise.incognitoaway.core.ui.components.Links
 import com.smajenterprise.incognitoaway.core.ui.components.PasswordField
 import com.smajenterprise.incognitoaway.core.ui.components.Spacing
 import com.smajenterprise.incognitoaway.core.ui.theme.KeepItBlockedTheme
 import com.smajenterprise.incognitoaway.core.util.leaveToHomeScreen
+import com.smajenterprise.incognitoaway.feature.changelock.domain.AppPassword
+import com.smajenterprise.incognitoaway.feature.changelock.ui.ForgotPasswordSheet
 import com.smajenterprise.incognitoaway.feature.dashboard.ui.DashboardActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class LoginActivity : ScreenActivity() {
-    private var showForgotDialog by mutableStateOf(false)
+    private var showForgotSheet by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,19 +68,8 @@ class LoginActivity : ScreenActivity() {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     LoginScreen()
                 }
-                if (showForgotDialog) {
-                    ConfirmSheet(
-                        title = "Forgot your password?",
-                        message = "Get a temporary password on our website." +
-                                // The direct build isn't on Google Play, so there's no order number.
-                                if (BuildConfig.STRICT_MODE) "" else " Have your Google Play order number ready.",
-                        confirmLabel = "Open website",
-                        onConfirm = {
-                            showForgotDialog = false
-                            Links.open(this, AppConstants.PASSWORD_RECOVERY_WEBSITE)
-                        },
-                        onDismiss = { showForgotDialog = false }
-                    )
+                if (showForgotSheet) {
+                    ForgotPasswordSheet(onReset = ::goHome, onDismiss = { showForgotSheet = false })
                 }
             }
         }
@@ -93,17 +84,24 @@ class LoginActivity : ScreenActivity() {
     private fun LoginScreen() {
         var password by remember { mutableStateOf("") }
         var error by remember { mutableStateOf<String?>(null) }
+        var checking by remember { mutableStateOf(false) }
         var attempts by remember { mutableIntStateOf(0) }
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
         fun submit() {
-            if (Authentication.validatePassword(prefs.appPassword, password)) {
-                goHome()
-            } else {
-                attempts++
-                password = ""
-                error = if (attempts >= 3) "Incorrect password. Forgot it? Use the link below." else "Incorrect password. Try again."
+            if (checking || password.isEmpty()) return
+            checking = true
+            lifecycleScope.launch {
+                val correct = withContext(Dispatchers.Default) { AppPassword.matches(applicationContext, password) }
+                checking = false
+                if (correct) {
+                    goHome()
+                } else {
+                    attempts++
+                    password = ""
+                    error = if (attempts >= 3) "Incorrect password. Forgot it? Use the link below." else "Incorrect password. Try again."
+                }
             }
         }
 
@@ -139,10 +137,10 @@ class LoginActivity : ScreenActivity() {
                     modifier = Modifier.focusRequester(focus)
                 )
                 Spacer(Modifier.height(Spacing.md))
-                Button(onClick = ::submit, enabled = password.isNotEmpty(), modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Button(onClick = ::submit, enabled = password.isNotEmpty() && !checking, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                     Text("Unlock")
                 }
-                TextButton(onClick = { showForgotDialog = true }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = Spacing.sm)) {
+                TextButton(onClick = { showForgotSheet = true }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = Spacing.sm)) {
                     Text("Forgot password?")
                 }
             }

@@ -5,18 +5,20 @@ ASP.NET Core on .NET 10, with PostgreSQL. It runs on AWS Lambda from a Docker im
 ## Running
 
 ```sh
-docker compose up -d --wait   # from the repo root: Postgres on 5434, Mailpit on 8025, Aspire dashboard on 18888
+docker compose up -d --wait   # from the repo root: Postgres on 5434, Mailpit on 8025, ElasticMQ on 9324, Aspire dashboard on 18888
 cd src/Api
 dotnet run                    # http://localhost:5080
 ```
 
 - Swagger: http://localhost:5080/swagger
 - Emails: http://localhost:8025. Mailpit catches them all and never delivers any.
+- Queues: http://localhost:9325 (ElasticMQ, a local SQS). Its queues are set up in `elasticmq.conf`, and are emptied when it restarts.
 - Logs, traces and metrics: http://localhost:18888 (Aspire dashboard). They're only kept until it restarts. If you run the API
   from Rider with its OpenTelemetry receiver on, they're also in Rider's OpenTelemetry tool window.
 - Migrations aren't applied when the API starts. Run `dotnet ef database update` first, and after pulling new ones.
 
-To see a silence email without waiting a day, run `PartnerAlertsOptions__SilenceMinutes=3 dotnet run`.
+To see a silence email without waiting a day, run `PartnerAlertsOptions__SilenceMinutes=3 dotnet run`. To see event emails
+sooner, set `PartnerAlertsOptions__GroupEventsMinutes=1`.
 
 ## Endpoints
 
@@ -58,9 +60,15 @@ A check-in with a category or detail that the API doesn't know is refused. To ad
 app, and never remove or rename one that a released app sends.
 
 Events from a device that has a partner are saved in `DeviceEvents`, but only emailed if the partner has accepted. Ones from
-before that aren't emailed later. `NotifiedAt` is when the partner was emailed. If an email fails, it's tried again at the
-device's next check-in or the next scheduled check, whichever is first. Silence is saved too once it's been emailed, which is how the API knows not to email about
+before that aren't emailed later. `NotifiedAt` is when the partner was emailed. Silence is saved too once it's been emailed, which is how the API knows not to email about
 it twice. Events are deleted 90 days after the API receives them, or sooner if the partner is changed or removed.
+
+Events are grouped, so a partner gets one email for everything received in the 5 minutes after the first one
+(`PartnerAlertsOptions:GroupEventsMinutes`). Each check-in with unsent events queues a message holding the device's ID. When it
+arrives 5 minutes later, all of the device's unsent events are emailed if the oldest is due, and otherwise nothing happens. On AWS
+the queue is SQS, which starts `Jobs/PartnerEventsNotifierLambda.cs`. On your computer it's ElasticMQ, read by
+`Jobs/PartnerEventsNotifierBackgroundService.cs`. If an email fails, it's tried 5 times. After that, the device's next check-in or the next scheduled check tries again. Changing or removing the partner
+emails them the waiting events straight away.
 
 ## Partner accounts
 
@@ -103,6 +111,20 @@ dotnet test tests/IntegrationTests --filter "FullyQualifiedName~SupportTests" --
 
 The code unlocks every phone with that partner, and can't be cancelled. Check who's asking first: a partner's own user may
 be trying to get around them.
+
+### Password resets
+
+If someone forgets their app password, the app sends them to `/forgot-app-password` on the website, which asks them to email us the
+ID that the app shows. The same file creates a code that lets them choose a new password:
+
+```bash
+SUPPORT_PHONE_ID="K7QM-2XHD" \
+SUPPORT_SIGNING_KEYS="$(aws ssm get-parameter --with-decryption --name /keep-it-blocked/TokenSigningOptions/SigningKeys --query Parameter.Value --output text)" \
+dotnet test tests/IntegrationTests --filter "FullyQualifiedName~SupportTests" --logger "console;verbosity=detailed"
+```
+
+It works once, on that phone only, for 3 days. It doesn't replace an unlock code. Check who's asking first: on a child's phone, the
+ID is shown to the child too.
 
 ### Changing the key
 

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using FluentAssertions;
@@ -13,16 +14,17 @@ namespace KeepItBlocked.UnitTests.Controllers.DevicesControllerTests;
 public class RemovePartnerTests : PartnerAlertsControllerTestsBase
 {
     [Fact]
-    public async Task RemovePartner_WhenPartnerHasAccepted_TellsThemOnceAndKeepsOnlyTheDevice()
+    public async Task RemovePartner_WhenPartnerHasAccepted_SendsWaitingEventsThenTellsThemOnceAndKeepsOnlyTheDevice()
     {
         var link = await SetUpConfirmedPartner();
         await Sync(Default(events: Event()));
-        _mailProxy.Sent.Clear();
 
         await _devicesController.RemovePartner();
         await _devicesController.RemovePartner();
 
-        _mailProxy.Sent.Should().ContainSingle().Which.Subject.Should().Be("You won't get any more alerts about Alex's phone");
+        _mailProxy.Sent.Select(x => x.Subject).Should().Equal(
+            "Protection update for Alex's phone",
+            "You won't get any more alerts about Alex's phone");
         var device = await _devicesRepository.GetById(_device.Id!);
         device.Should().BeEquivalentTo(new Device { Id = _device.Id, LastSeenAt = Now });
         _deviceEventsRepository.Events.Should().BeEmpty();

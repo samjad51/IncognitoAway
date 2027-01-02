@@ -17,8 +17,9 @@ public static class SyncDeviceRequestFixtures
     public static SyncDeviceRequest.Event Event(
         SyncDeviceRequest.EventCategory category = SyncDeviceRequest.EventCategory.ProtectionReduced,
         SyncDeviceRequest.EventDetail detail = SyncDeviceRequest.EventDetail.WebFilter,
-        DateTimeOffset? at = null)
+        DateTimeOffset? at = null,
+        Guid? id = null)
     {
-        return new SyncDeviceRequest.Event { Id = EventId, Category = category, Detail = detail, At = at ?? Now };
+        return new SyncDeviceRequest.Event { Id = id ?? EventId, Category = category, Detail = detail, At = at ?? Now };
     }
 }

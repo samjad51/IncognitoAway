@@ -44,6 +44,7 @@ public class InvitationTests : PartnerAlertsControllerTestsBase
         _timeProvider.Now += TimeSpan.FromMinutes(1);
         await Respond(link, PartnerAnswer.Confirmed);
         await Sync();
+        await Wait(TimeSpan.FromMinutes(10));
         await UninstalledDevicesService.Check();
 
         _mailProxy.Sent.Should().BeEmpty();
@@ -53,13 +54,14 @@ public class InvitationTests : PartnerAlertsControllerTestsBase
     public async Task Respond_WhenPartnerAcceptsAgain_StillSendsEventsThatFailed()
     {
         var link = await SetUpConfirmedPartner();
+        await Sync(Default(events: Event()));
         _mailProxy.IsDown = true;
-        await Assert.ThrowsAsync<HttpRequestException>(() => Sync(Default(events: Event())));
+        await Assert.ThrowsAsync<HttpRequestException>(() => Wait(TimeSpan.FromMinutes(6)));
         _mailProxy.IsDown = false;
 
         _timeProvider.Now += TimeSpan.FromMinutes(1);
         await Respond(link, PartnerAnswer.Confirmed);
-        await Sync();
+        await Wait(TimeSpan.FromMinutes(3));
 
         _mailProxy.Sent.Should().ContainSingle();
     }
@@ -69,9 +71,9 @@ public class InvitationTests : PartnerAlertsControllerTestsBase
     {
         var link = await SetUpConfirmedPartner();
 
-        var stopped = await Respond(link, PartnerAnswer.Stopped);
         await Sync(Default(events: Event()));
-        _timeProvider.Now += TimeSpan.FromHours(25);
+        var stopped = await Respond(link, PartnerAnswer.Stopped);
+        await Wait(TimeSpan.FromHours(25));
         await UninstalledDevicesService.Check();
 
         stopped.Status.Should().Be(PartnerAlertStatus.Stopped);

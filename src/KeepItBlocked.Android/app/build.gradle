@@ -4,6 +4,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// From ~/.gradle/gradle.properties. See README.md.
+def releaseApiKey = providers.gradleProperty('keepItBlockedApiKey').orNull
+
 android {
     namespace "com.smajenterprise.incognitoaway"
     compileSdk 36
@@ -21,11 +24,11 @@ android {
         debug {
             // The API on your computer: run `adb reverse tcp:5080 tcp:5080`.
             buildConfigField "String", "API_BASE_URL", '"http://localhost:5080"'
-            buildConfigField "String", "API_KEY", '"local"'
+            buildConfigField "String", "API_KEY", '""' // the local API doesn't check it
         }
         release {
             buildConfigField "String", "API_BASE_URL", '"https://api.prod.keepitblocked.com"'
-            buildConfigField "String", "API_KEY", '"y@AO4HS$gYJ%rf9O"'
+            buildConfigField "String", "API_KEY", "\"${releaseApiKey ?: ''}\""
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }
@@ -60,6 +63,17 @@ android {
     lint {
         // Screens read Chrome's policies on the main thread at Strict.
         warning 'ThreadConstraint'
+    }
+}
+
+tasks.configureEach {
+    if (name ==~ /generate\w+ReleaseBuildConfig/) {
+        def hasKey = releaseApiKey as boolean
+        doFirst {
+            if (!hasKey) {
+                throw new GradleException("Release builds need keepItBlockedApiKey in ~/.gradle/gradle.properties. See README.md.")
+            }
+        }
     }
 }
 

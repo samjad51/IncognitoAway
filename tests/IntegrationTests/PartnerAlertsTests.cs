@@ -11,6 +11,7 @@ using FluentAssertions;
 using KeepItBlocked.Api.Models;
 using KeepItBlocked.Api.Repositories;
 using KeepItBlocked.Api.Repositories.Contexts;
+using KeepItBlocked.Api.Services;
 using KeepItBlocked.Dtos.Devices;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +49,11 @@ public class PartnerAlertsTests : IClassFixture<ApiFactory>
 
         var deviceEvent = new { id = Guid.NewGuid(), category = "protectionReduced", detail = "webFilter", at = "1970-01-01T00:00:00+11:00" };
         await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Sync(deviceToken, deviceEvent)));
+        SentToPartner().Should().ContainSingle();
+        var deviceId = new JsonWebToken(deviceToken).Subject;
+        var queued = _factory.EventsQueue.DeviceIds.Where(x => x == deviceId).ToList();
+        queued.Should().HaveCount(5);
+        await Task.WhenAll(queued.Select(NotifyDueEvents));
         SentToPartner().Should().HaveCount(2);
 
         using var scope = _factory.Services.CreateScope();
@@ -316,6 +322,12 @@ public class PartnerAlertsTests : IClassFixture<ApiFactory>
 
         var key = ApiFactory.SigningKey;
         body.Should().StartWith($$"""{"keys":[{"kid":"{{key.Kid}}","kty":"EC","alg":"ES256","use":"sig","crv":"P-256","x":"{{key.X}}","y":"{{key.Y}}"}""");
+    }
+
+    private async Task NotifyDueEvents(string deviceId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<PartnerAlertsService>().NotifyDueEvents(deviceId);
     }
 
     private async Task<string> Register()

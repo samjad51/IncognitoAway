@@ -20,6 +20,7 @@ public class SyncTests : PartnerAlertsControllerTestsBase
         _mailProxy.Sent.Clear();
 
         await Sync(Default(events: Event()));
+        await Wait(TimeSpan.FromMinutes(6));
 
         _mailProxy.Sent.Should().BeEmpty();
         _deviceEventsRepository.Events.Should().ContainSingle().Which.Id.Should().Be(EventId.ToString());
@@ -34,6 +35,9 @@ public class SyncTests : PartnerAlertsControllerTestsBase
 
         await Sync(request);
         await Sync(request);
+        await Wait(TimeSpan.FromMinutes(6));
+        await Sync(request);
+        await Wait(TimeSpan.FromMinutes(6));
 
         var email = _mailProxy.Sent.Should().ContainSingle().Subject;
         email.To.Should().Be("a@example.com");
@@ -48,25 +52,90 @@ public class SyncTests : PartnerAlertsControllerTestsBase
             Detail = DeviceEvent.EventDetail.WebFilter,
             OccurredAt = Now,
             UtcOffsetMinutes = 330,
-            NotifiedAt = Now,
+            NotifiedAt = Now + new TimeSpan(0, 5, 5),
             CreatedAt = Now
         }]);
     }
 
     [Fact]
-    public async Task Sync_WhenEventEmailFails_SendsItAtTheNextCheckIn()
+    public async Task Sync_WhenEventsAreWithin5Minutes_EmailsThemTogether()
     {
         await SetUpConfirmedPartner();
+
+        await Sync(Default(events: NewEvent(SyncDeviceRequest.EventDetail.WebFilterOff)));
+        await Wait(TimeSpan.FromMinutes(2));
+        await Sync(Default(events: NewEvent(SyncDeviceRequest.EventDetail.SafeSearchOff)));
+        await Wait(TimeSpan.FromMinutes(2));
+        await Sync(Default(events: NewEvent(SyncDeviceRequest.EventDetail.AppUnblocked)));
+        await Wait(TimeSpan.FromSeconds(59));
+        _mailProxy.Sent.Should().BeEmpty();
+
+        await Wait(TimeSpan.FromHours(1));
+
+        _mailProxy.Sent.Should().ContainSingle().Which.Text.Should()
+            .Contain("The web filter was turned off in the app.")
+            .And.Contain("SafeSearch is no longer locked on.")
+            .And.Contain("An app was unblocked.");
+    }
+
+    [Fact]
+    public async Task Sync_WhenAnEventComesAfterTheEmail_GroupsItSeparately()
+    {
+        await SetUpConfirmedPartner();
+        await Sync(Default(events: NewEvent(SyncDeviceRequest.EventDetail.WebFilterOff)));
+        await Wait(TimeSpan.FromMinutes(4));
+        await Sync(Default(events: NewEvent(SyncDeviceRequest.EventDetail.SafeSearchOff)));
+        await Wait(TimeSpan.FromMinutes(2));
+        _mailProxy.Sent.Should().ContainSingle();
+
+        // The message queued for the second event arrives 3 minutes after this one.
+        await Sync(Default(events: NewEvent(SyncDeviceRequest.EventDetail.AppUnblocked)));
+        await Wait(TimeSpan.FromMinutes(4));
+        _mailProxy.Sent.Should().ContainSingle();
+
+        await Wait(TimeSpan.FromMinutes(2));
+        _mailProxy.Sent.Should().HaveCount(2);
+        _mailProxy.Sent[1].Text.Should().Contain("An app was unblocked.").And.NotContain("SafeSearch");
+    }
+
+    [Fact]
+    public async Task Sync_WhenThereAreNoUnsentEvents_QueuesNothing()
+    {
+        await SetUpConfirmedPartner();
+
+        await Sync();
+
+        _partnerEventsQueueProxy.Messages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Sync_WhenEventEmailFails_SendsItWhenTheMessageIsRetried()
+    {
+        await SetUpConfirmedPartner();
+        await Sync(Default(events: Event()));
         _mailProxy.IsDown = true;
-        await Assert.ThrowsAsync<HttpRequestException>(() => Sync(Default(events: Event())));
+        await Assert.ThrowsAsync<HttpRequestException>(() => Wait(TimeSpan.FromMinutes(6)));
         _deviceEventsRepository.Events.Should().ContainSingle().Which.NotifiedAt.Should().BeNull();
 
         _mailProxy.IsDown = false;
-        await Sync();
-        await Sync();
+        await Wait(TimeSpan.FromMinutes(3));
 
         _mailProxy.Sent.Should().ContainSingle();
-        _deviceEventsRepository.Events.Should().ContainSingle().Which.NotifiedAt.Should().Be(Now);
+        _deviceEventsRepository.Events.Should().ContainSingle().Which.NotifiedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Sync_WhenEveryAttemptToEmailFailed_QueuesTheEventsAgain()
+    {
+        await SetUpConfirmedPartner();
+        await Sync(Default(events: Event()));
+        _partnerEventsQueueProxy.Messages.Clear();
+        _timeProvider.Now += TimeSpan.FromHours(1);
+
+        await Sync();
+        await Wait(TimeSpan.FromMinutes(6));
+
+        _mailProxy.Sent.Should().ContainSingle();
     }
 
     [Fact]
@@ -75,6 +144,7 @@ public class SyncTests : PartnerAlertsControllerTestsBase
         await SetUpConfirmedPartner();
 
         await Sync(Default(events: Event(SyncDeviceRequest.EventCategory.UnlockCodeCreated, SyncDeviceRequest.EventDetail.Strict)));
+        await Wait(TimeSpan.FromMinutes(6));
 
         _mailProxy.Sent.Should().BeEmpty();
         _deviceEventsRepository.Events.Should().ContainSingle();
@@ -93,6 +163,7 @@ public class SyncTests : PartnerAlertsControllerTestsBase
         await SetUpConfirmedPartner();
 
         await Sync(Default(events: Event(detail: detail)));
+        await Wait(TimeSpan.FromMinutes(6));
 
         _mailProxy.Sent.Should().ContainSingle().Which.Text.Should().Contain(description);
     }
@@ -121,5 +192,10 @@ public class SyncTests : PartnerAlertsControllerTestsBase
         await Assert.ThrowsAsync<UnauthorizedException>(() => Sync());
 
         _mailProxy.Sent.Should().BeEmpty();
+    }
+
+    private static SyncDeviceRequest.Event NewEvent(SyncDeviceRequest.EventDetail detail)
+    {
+        return Event(detail: detail, id: Guid.NewGuid());
     }
 }

@@ -1,5 +1,7 @@
 using System;
+using Amazon.Runtime;
 using Amazon.SimpleEmail;
+using Amazon.SQS;
 using KeepItBlocked.Api.Configuration.Constants;
 using KeepItBlocked.Api.Configuration.Options;
 using KeepItBlocked.Api.Exceptions;
@@ -35,10 +37,12 @@ public static class DependencyConfiguration
             .AddTransient<UninstalledDevicesService>()
             .AddTransient<UnlockCodesService>();
 
-        // Lambda only runs during requests, so on AWS a schedule starts BlockingStatusNotifierLambda instead.
+        // Lambda only runs during requests, so on AWS a schedule starts BlockingStatusNotifierLambda and SQS starts PartnerEventsNotifierLambda instead.
         if (!environment.IsAws())
         {
-            services.AddHostedService<BlockingStatusNotifierBackgroundService>();
+            services
+                .AddHostedService<BlockingStatusNotifierBackgroundService>()
+                .AddHostedService<PartnerEventsNotifierBackgroundService>();
         }
 
         return services;
@@ -65,10 +69,15 @@ public static class DependencyConfiguration
             .Validate(x => x.HasValidKeys(), "tokenSigningOptions:signingKeys must be private keys as JWKs, either P-256 or RSA of at least 2048 bits, each with a kid")
             .ValidateOnStart();
 
+        services
+            .AddOptions<PartnerAlertsOptions>()
+            .Bind(configuration.GetSection("partnerAlertsOptions"))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         return services
             .Configure<SystemEmailOptions>(configuration.GetSection("systemEmailOptions"))
-            .Configure<WebClientOptions>(configuration.GetSection("webClientOptions"))
-            .Configure<PartnerAlertsOptions>(configuration.GetSection("partnerAlertsOptions"));
+            .Configure<WebClientOptions>(configuration.GetSection("webClientOptions"));
     }
 
     public static IServiceCollection RegisterMailProxy(
@@ -87,6 +96,25 @@ public static class DependencyConfiguration
             client.BaseAddress = new Uri(configuration["mailpit:baseUrl"]!));
 
         return services;
+    }
+
+    public static IServiceCollection RegisterPartnerEventsQueueProxy(this IServiceCollection services, IHostEnvironment environment)
+    {
+        return services
+            .AddSingleton<IAmazonSQS>(provider => environment.IsAws() ? new AmazonSQSClient() : CreateLocalSqsClient(provider))
+            .AddTransient<IPartnerEventsQueueProxy, PartnerEventsQueueProxy>();
+    }
+
+    /// <summary>For ElasticMQ, which accepts any credentials.</summary>
+    private static AmazonSQSClient CreateLocalSqsClient(IServiceProvider provider)
+    {
+        var queueUrl = new Uri(provider.GetRequiredService<IOptions<PartnerAlertsOptions>>().Value.EventsQueueUrl);
+
+        return new AmazonSQSClient(new BasicAWSCredentials("local", "local"), new AmazonSQSConfig
+        {
+            ServiceURL = queueUrl.GetLeftPart(UriPartial.Authority),
+            AuthenticationRegion = "us-east-2"
+        });
     }
 
     public static IServiceCollection RegisterIdentity(this IServiceCollection services)
